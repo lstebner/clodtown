@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  addressOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsOf, calendar, comboOf, dayOf, defOf,
+  addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsOf, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
 import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
-import { send, set, ui, useUi, type Tab } from './store';
+import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { freeBeds, lakePicture, lookAt } from './Map';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -50,10 +50,10 @@ function Build() {
   const locked = STRUCTURE_LIST.filter((d) => !s.unlocked.includes(d.id)).length;
   const choose = (def: string) => {
     if (!lot) return set({ placing: ui.placing === def ? null : def });
-    if (send({ type: 'build', def, c: lot.c, r: lot.r }).ok) set({ selection: null });
+    if (send({ type: 'build', def, c: lot.c, r: lot.r }).ok) set({ selection: null, sheet: 'closed' });
   };
   return <>
-    <p class="hint">{ui.placing ? `Click an empty block to build: ${STRUCTURES[ui.placing].name}. Press Esc to cancel.` : lot ? 'Pick what to build on this block.' : 'Pick a structure, then click an empty block.'}</p>
+    <p class="hint">{ui.placing ? `${tap()} an empty block to build: ${STRUCTURES[ui.placing].name}.${isTouch() ? '' : ' Press Esc to cancel.'}` : lot ? 'Pick what to build on this block.' : `Pick a structure, then ${tap().toLowerCase()} an empty block.`}</p>
     {(Object.keys(CATEGORY) as Category[]).map((cat) => {
       const defs = STRUCTURE_LIST.filter((d) => d.category === cat && s.unlocked.includes(d.id));
       return defs.length > 0 && <Section key={cat} title={CATEGORY[cat].label}>
@@ -76,6 +76,7 @@ function Town() {
   const s = st(), days = s.history.slice(-14), top = Math.max(1, ...days.flatMap((d) => [d.in, d.out]));
   const buzz = Object.entries(s.buzz).sort((a, b) => b[1].n - a[1].n).slice(0, 7);
   const lv = levelProgress(s), held = [...s.taken].map((id) => CARD[id]);
+  const touring = guideSteps(s).some((q) => q.state !== 'done');
   return <>
     <Section title={`Level ${lv.level}`}>
       <Bar v={lv.now} max={lv.need} />
@@ -84,8 +85,8 @@ function Town() {
       <p class="hint">How the town earns XP:</p>
       {xpParts(s).map((p) => <div class="row" key={p.label}><span>{p.label}<small class="each"> {p.each}</small></span><em>{p.value.toLocaleString('en-US')}</em></div>)}
     </Section>
-    <Section title={s.guide ? 'Getting started' : 'Goals'}>
-      {s.guide ? guideSteps(s).map((q) => <div class={`row step-${q.state}`} key={q.id}><span>{q.title}</span><em>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : q.reward ? money(q.reward) : 'To do'}</em></div>) : activeGoals(s).map(({ i, goal, now }) => <div class="goal" key={i}>
+    <Section title={touring ? 'Getting started' : 'Goals'}>
+      {touring ? guideSteps(s).map((q) => <div class={`row step-${q.state}`} key={q.id}><span>{q.title}</span><em>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : 'To do'}</em></div>) : activeGoals(s).map(({ i, goal, now }) => <div class="goal" key={i}>
         <span>{goal.text}</span><em>{money(goal.cash)}, {XP.goal} XP</em><Bar v={now} max={goal.target} />
       </div>)}
     </Section>
@@ -94,7 +95,7 @@ function Town() {
     </Section>
     <Section title={`Town rating: ${Math.round(s.rating)}`}>
       {ratingParts(s).map((p) => <div class="row" key={p.label}><span>{p.label}</span><em>{Math.round(p.value)}{p.max ? ` of ${p.max}` : ''}</em></div>)}
-      <p class="hint">About {Math.round(expectedVisitors(s))} visitors a day at this rating and weather.</p>
+      <p class="hint">About {Math.round(expectedVisitors(s))} visitors a day at this rating and weather. Today the sun rises at {clockText(sunOf(s.time).rise)} and sets at {clockText(sunOf(s.time).set)}.</p>
     </Section>
     <Section title="Money in and out, by day">
       {days.length ? <div class="chart" role="img" aria-label={`Yesterday: ${money(days.at(-1)!.in)} in, ${money(days.at(-1)!.out)} out`}>
@@ -230,7 +231,7 @@ function StructurePanel({ x }: { x: Structure }) {
       </ul></Section>}
       {x.upgrading ? <p class="status warn">{camp ? 'Building apartments' : 'Upgrading'} once {x.lumberDue} lumber arrives.</p> : up && <><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>{camp ? 'Turn into Apartments' : `Upgrade to level ${x.level + 1}`} for {money(up.cost)}</button><p class="hint">{lumberText(up)}.</p></>}
     </>}
-    <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : 'Demolish it for good?'} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null }); }} /></p>
+    <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : 'Demolish it for good?'} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
   </>;
 }
 
@@ -271,12 +272,27 @@ function DistrictPanel({ id }: { id: string }) {
     <h2>{d.name} district</h2>
     <p>Sixty new blocks, all yours to build on straight away. The town keeps running as one: people and trucks travel between districts.</p>
     {later ? <p class="status warn">Buy {d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.</p>
-      : <button class="main" aria-disabled={s.cash < cost} onClick={() => { if (send({ type: 'buyDistrict', id }).ok) { set({ tab: 'build', selection: null }); lookAt({ x: d.dc * 10 + 5, y: d.dr * 6 + 3 }, true); } }}>Buy for {money(cost)}</button>}
+      : <button class="main" aria-disabled={s.cash < cost} onClick={() => { if (send({ type: 'buyDistrict', id }).ok) { set({ tab: 'build', selection: null, sheet: 'closed' }); lookAt({ x: d.dc * 10 + 5, y: d.dr * 6 + 3 }, true); } }}>Buy for {money(cost)}</button>}
     <p class="hint gap">Each district costs more than the last. Long trips are made by bike, but a warehouse and a few shops nearby will help it thrive.</p>
   </>;
 }
 
-const TABS: [Tab, string][] = [['build', 'Build'], ['town', 'Town'], ['people', 'People'], ['trade', 'Trade'], ['bank', 'Bank']];
+const TABS: [Tab, string, string][] = [['build', 'Build', '[+]'], ['town', 'Town', '/^\\'], ['people', 'People', ':-)'], ['trade', 'Trade', '<=>'], ['bank', 'Bank', '$$$']];
+/** The top edge of the sheet on phones. Swipe it up or down, or tap to switch between half and full height. */
+function Grip() {
+  const from = useRef<number | null>(null);
+  const end = (e: PointerEvent) => {
+    if (from.current === null) return;
+    const dy = e.clientY - from.current;
+    from.current = null;
+    if (Math.abs(dy) < 12) set({ sheet: ui.sheet === 'full' ? 'half' : 'full' });
+    else if (dy < 0) set({ sheet: 'full' });
+    else set(ui.sheet === 'full' && dy < 260 ? { sheet: 'half' } : { sheet: 'closed', selection: null });
+  };
+  return <button class="grip" aria-label={ui.sheet === 'full' ? 'Shrink panel' : 'Expand panel'}
+    onPointerDown={(e) => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerUp={end} onPointerCancel={() => { from.current = null; }}
+    onKeyDown={(e) => { if (e.key === 'Enter') set({ sheet: ui.sheet === 'full' ? 'half' : 'full' }); }} />;
+}
 export function Panel() {
   const { selection: sel, tab } = useUi(), s = st();
   const x = sel?.kind === 'structure' ? s.structures[sel.id] : undefined, p = sel?.kind === 'person' ? s.people[sel.id] : undefined;
@@ -285,11 +301,12 @@ export function Panel() {
     <h2>Land for sale</h2><p>Buying this block lets you build here and reach the blocks beyond it.</p>
     <button class="main" aria-disabled={s.cash < landCost(s)} onClick={() => { if (send({ type: 'buyLand', c: land.c, r: land.r }).ok) set({ tab: 'build' }); }}>Buy for {money(landCost(s))}</button>
   </> : sel?.kind === 'district' && districtState(s, sel.id) !== 'open' ? <DistrictPanel id={sel.id} /> : null;
-  return <aside class="panel">
-    <nav>{TABS.map(([id, label]) => <button key={id} aria-current={!inspect && tab === id ? 'page' : undefined} onClick={() => set({ tab: id, selection: null, placing: null })}>{label}{id === 'trade' && s.orders.some((o) => !o.accepted) || id === 'bank' && isBehind(s) ? <i class="badge">!</i> : null}</button>)}</nav>
+  return <aside class={`panel ${ui.sheet}`}>
+    <Grip />
+    <nav>{TABS.map(([id, label, icon]) => <button key={id} aria-current={!inspect && tab === id ? 'page' : undefined} onClick={() => set({ tab: id, selection: null, placing: null, sheet: ui.sheet !== 'closed' && !inspect && tab === id ? 'closed' : ui.sheet === 'full' ? 'full' : 'half' })}><i class="icon" aria-hidden="true">{icon}</i>{label}{id === 'trade' && s.orders.some((o) => !o.accepted) || id === 'bank' && isBehind(s) ? <i class="badge">!</i> : null}</button>)}</nav>
     <div class="body" key={inspect ? `${sel!.kind}` : tab}>
-      {inspect ? <><button class="link back" onClick={() => set({ selection: null })}>Close</button>{inspect}</>
-        : sel && sel.kind === 'person' ? <><p>They have left town.</p><button onClick={() => set({ selection: null })}>Close</button></>
+      {inspect ? <><button class="link back" onClick={() => set({ selection: null, sheet: 'closed' })}>Close</button>{inspect}</>
+        : sel && sel.kind === 'person' ? <><p>They have left town.</p><button onClick={() => set({ selection: null, sheet: 'closed' })}>Close</button></>
         : { build: Build, town: Town, people: People, trade: Trade, bank: Bank }[tab]()}
     </div>
   </aside>;

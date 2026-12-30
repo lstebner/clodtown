@@ -28,6 +28,7 @@ export function botTurn(g: Game, upgrades = true) {
     // Do as the guide says until it has nothing left to ask for.
     if (!s.guide.met) g.dispatch({ type: 'meet', person: ix.people[0]?.id ?? 0 });
     const step = guideNow(s);
+    if (step?.id === 'end') g.dispatch({ type: 'endGuide' });
     if (step?.short && step.loan) g.dispatch({ type: 'borrow', amount: Math.ceil(step.short / 100) * 100 });
     if (step?.def && step.state === 'todo') {
       const i = s.owned.findIndex((own, k) => own && !ix.grid.has(k));

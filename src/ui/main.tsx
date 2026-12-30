@@ -8,11 +8,9 @@ import '@fontsource/overpass-mono/700.css';
 import './style.css';
 import { CARD, clockText, sunOf, calendar, index, levelProgress, owed, type CardDef } from '../sim';
 import { ART, WEATHER } from './theme';
-import { newTown, send, set, startLoop, ui, useUi } from './store';
-import { Stage, drawFrame } from './Map';
+import { isTouch, newTown, send, set, startLoop, ui, useUi } from './store';
+import { Speeds, Stage, drawFrame } from './Map';
 import { Panel, money } from './Panel';
-
-const SPEEDS: [number, string, string][] = [[0, '||', 'Pause'], [1, '>', 'Normal speed'], [3, '>>', 'Fast'], [8, '>>>', 'Very fast']];
 
 function TopBar() {
   const s = ui.game.state, c = calendar(s.time), w = WEATHER[s.weather], lv = levelProgress(s), pop = index(s).people.filter((p) => p.kind === 'resident').length;
@@ -21,12 +19,12 @@ function TopBar() {
     <button class="level" onClick={() => set({ tab: 'town', selection: null, placing: null })} title={`${lv.need - lv.now} XP to level ${lv.level + 1}. Every level lets you pick a card.`}>
       <b>Level {lv.level}</b><span class="bar"><i style={{ width: `${(lv.now / lv.need) * 100}%` }} /></span><small>{lv.need - lv.now} XP to go</small>
     </button>
-    <div class="stat"><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{s.loans.length ? `owes ${money(owed(s))}` : 'treasury'}</small></div>
-    <div class="stat"><b>{Math.round(s.rating)}</b><small>rating</small></div>
+    <div class="stat cash"><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{s.loans.length ? `owes ${money(owed(s))}` : 'treasury'}</small></div>
+    <div class="stat rate"><b>{Math.round(s.rating)}</b><small>rating</small></div>
     <div class="stat clock" title={`Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}`}><b>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}</b><small>{c.month} {c.day}, year {c.year}</small></div>
-    <div class="stat"><b class="mono">{w.icon}</b><small>{w.label}, {c.season}</small></div>
+    <div class="stat sky-now"><b class="mono">{w.icon}</b><small>{w.label}, {c.season}</small></div>
     {s.offers.length > 0 && <button class="cardbtn" onClick={() => set({ dialog: 'cards' })}>{s.offers[0].reason}! Pick a card{s.offers.length > 1 ? ` (${s.offers.length})` : ''}</button>}
-    <div class="speeds" role="group" aria-label="Game speed">{SPEEDS.map(([v, l, t]) => <button key={v} aria-pressed={ui.speed === v} aria-label={t} title={t} onClick={() => set({ speed: v })}>{l}</button>)}</div>
+    <Speeds />
   </header>;
 }
 
@@ -37,7 +35,11 @@ function CardFace({ c, go }: { c: CardDef; go: () => void }) {
 
 function Dialog() {
   const s = ui.game.state, ref = useRef<HTMLDialogElement>(null), name = useRef<HTMLInputElement>(null), settled = useRef<HTMLInputElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => {
+    ref.current?.showModal();
+    // Focusing the name field would throw up a keyboard over the welcome.
+    if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card')?.focus({ preventScroll: true });
+  }, []);
   const close = () => set({ dialog: null });
   const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
@@ -59,7 +61,7 @@ function Dialog() {
       <h2>Town menu</h2>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} /></label>
       <label class="check"><input type="checkbox" checked={ui.fastNights} onChange={(e) => set({ fastNights: e.currentTarget.checked })} /> Speed through quiet nights</label>
-      <p class="hint">Space pauses, 1 to 3 set the speed, Esc cancels. Your town saves itself in this browser.</p>
+      <p class="hint">{isTouch() ? 'Pinch the map to zoom, and drag to look around. ' : 'Space pauses, 1 to 3 set the speed, Esc cancels. '}Your town saves itself in this browser.</p>
       <button class="main" onClick={() => { send({ type: 'renameTown', name: name.current!.value }); close(); }}>Done</button>
       <NewTown />
     </>}
@@ -78,7 +80,6 @@ function App() {
     <main><Stage /><Panel /></main>
     <footer><b>News</b><span key={s.log[0]?.t + s.log[0]?.text}>{s.log[0]?.text}</span></footer>
     {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>Pick a card</span></div>}
-    <div class="toasts" role="status">{u.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div>
     {u.dialog && <Dialog key={u.dialog} />}
   </>;
 }

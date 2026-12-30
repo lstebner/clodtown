@@ -1,4 +1,4 @@
-import { checkGuide, helpGuide } from './guide';
+import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, LEVEL_RENT, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
 import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
@@ -250,7 +250,7 @@ export function updateTown(s: GameState, emit: Emit) {
   if (s.time >= s.weatherUntil) nextWeather(s);
   updateScenes(s);
   if (s.time % 10 === 0) { checkGoals(s, emit);
-  if (s.guide && s.time % 10 === 0) checkGuide(s, emit); checkLevel(s, emit); }
+  checkLevel(s, emit); }
   if (s.time % 60 === 0) hourly(s, emit);
   if (s.time % DAY === 0) daily(s, emit);
 }

@@ -58,7 +58,8 @@ records how its open questions were settled and what was added.
   empty block, pays nothing, and packs up once everyone has a bed. It can also be turned into apartments cheaply.
 
 - **An empty start:** four founders walk in and camp, and the player builds the first home and farm. A guide
-  (`guide.ts`) reads the town's state, so its steps can be done in any order. It pays through the first goals.
+  (`guide.ts`) reads the town's state, so its steps can be done in any order. A step is done when
+  its building opens. Harvests take days, so the guide only explains them, then leaves the player to it.
   The older opening, with both already built, is a choice on the welcome screen.
 
 ## Architecture
@@ -77,6 +78,13 @@ src/ui/    Preact and CSS. Reads state, sends commands.
 The world is 20 x 18 blocks (`WORLD` in `config.ts`), six districts of 10 x 6. Only what is on screen is
 drawn. A test fills all six districts and checks the speed. To add a ring of districts, enlarge `WORLD`
 and add rows to `DISTRICTS`. Old saves then need their `owned` list moved, as `migrate3` does.
+
+## Phones and touch
+
+- On a phone the map fills the screen, the tabs sit at the bottom, and the panel is a sheet that slides up between them (`ui.sheet`: closed, half, full). On its side, a phone keeps the side panel.
+- The phone layout is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
+- Drag to look around, pinch to zoom. On touch screens the first tap only marks a block, and a Build button confirms it.
+- Speed and zoom controls float within reach of a thumb. Buttons outside the map aim for 44px.
 
 ## Later
 Trading and booster packs, temperature, truck upgrades, more structures, sound,

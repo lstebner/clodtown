@@ -674,13 +674,29 @@ describe('a fresh start', () => {
     g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
     expect(state(g, 'meet')).toBe('done');
   });
-  it('is finished within a few days by following it, on several seeds', () => {
+  it('never waits for a harvest, then says what comes next and leaves', () => {
+    const g = fresh();
+    for (const def of ['apartment', 'farm', 'warehouse', 'stand']) expect(g.dispatch({ type: 'build', def, ...lots(g)[0] }).ok, def).toBe(true);
+    g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
+    expect(guideNow(g.state)?.state).toBe('wait');
+    let m = 0;
+    while (guideNow(g.state)?.id !== 'end' && m < 2 * DAY) { g.step(); m++; }
+    expect(m).toBeLessThan(DAY);
+    expect(g.state.stats.harvests).toBe(0);
+    expect(guideNow(g.state)?.text).toMatch(/Crops take a day or two/);
+    g.step(DAY);
+    expect(guideNow(g.state)?.id).toBe('end');
+    g.dispatch({ type: 'endGuide' });
+    expect(guideNow(g.state)).toBeUndefined();
+  });
+  it('is finished within two days by following it, and the first goals follow, on several seeds', () => {
     for (const seed of [1, 2, 3, 4]) {
       const g = fresh(seed);
       let day = 0;
       while (g.state.guide && day < 10) { run(g, 1); day++; }
       expect(g.state.guide, `seed ${seed}`).toBeUndefined();
-      expect(day).toBeLessThanOrEqual(6);
+      expect(day).toBeLessThanOrEqual(2);
+      run(g, 6 - day);
       expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     }
   }, 20000);

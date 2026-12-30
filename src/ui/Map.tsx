@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, guideNow, guideSteps, avenueName, isCamp, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, bedsOf, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
+  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, bedsOf, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
 import { FLAMES, colorOf, lakeArt, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
-import { onSim, send, set, ui, useUi } from './store';
+import { isPhone, isTouch, onSim, send, set, tap, ui, useUi } from './store';
 
 const ROAD = 0.2;
 /** Pixels per block, shared with the movement layer. */
@@ -66,12 +66,15 @@ function Lot({ c, r }: { c: number; r: number }) {
     );
   }
   const looks = Math.round(appealAt(s, c, r));
+  const waiting = ui.spot?.c === c && ui.spot.r === r;
   const click = () => {
     if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, tab: 'build' });
+    // A finger is easy to misplace, so the first tap only marks the block.
+    if (isTouch() && !waiting) return set({ spot: { c, r } });
     if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
   };
   return (
-    <button class={`lot ${ui.placing ? 'ready' : ''} ${on ? 'on' : ''}`} style={at} onClick={click} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
+    <button class={`lot ${ui.placing ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={click} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
       {ui.placing ? <><b>{STRUCTURES[ui.placing].name}</b><span>looks {looks > 0 ? '+' : ''}{looks}</span></> : <b>+</b>}
     </button>
   );
@@ -188,6 +191,8 @@ let screen: HTMLDivElement | null = null;
 /** The point in town at the middle of the screen, kept steady while zooming or growing. */
 let centre: Point = { x: COLS / 2, y: ROWS / 2 };
 let handsOn = 0;
+/** Block size at zoom 1, and the size that would show the whole town. */
+let baseUnit = unit, fitUnit = unit;
 function scrollTo(p: Point, smooth: boolean) {
   if (!screen) return;
   const map = screen.firstElementChild as HTMLElement, t = px(p);
@@ -196,8 +201,8 @@ function scrollTo(p: Point, smooth: boolean) {
 /** Brings a place into view. Leaves the map alone if it is already visible. */
 export function lookAt(p: Point, always = false) {
   if (!screen) return;
-  const map = screen.firstElementChild as HTMLElement, t = px(p), x = map.offsetLeft + t.x - screen.scrollLeft, y = map.offsetTop + t.y - screen.scrollTop, edge = 50;
-  if (!always && x > edge && y > edge && x < screen.clientWidth - edge && y < screen.clientHeight - edge) return;
+  const map = screen.firstElementChild as HTMLElement, t = px(p), x = map.offsetLeft + t.x - screen.scrollLeft, y = map.offsetTop + t.y - screen.scrollTop, edge = 50, foot = isPhone() ? 105 : edge; // the floating controls cover the foot of a phone's map
+  if (!always && x > edge && y > edge && x < screen.clientWidth - edge && y < screen.clientHeight - foot) return;
   if (always) centre = p;
   // Wait for a newly bought district to be laid out first.
   requestAnimationFrame(() => scrollTo(p, !always));
@@ -211,7 +216,8 @@ function follow() {
 
 function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => number) => void }) {
   const { game } = useUi(), s = game.state, box = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null);
-  const [base, setBase] = useState(unit), [, redraw] = useState(0);
+  const [base, setBase] = useState(unit), [, redraw] = useState(0), zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
   const b = openBounds(s), u = clamp(Math.round(base * zoom), 24, 220);
   if (u !== unit || b.c0 !== origin.c || b.r0 !== origin.r) { sprites.forEach((q) => { q.x = NaN; }); unit = u; origin = { c: b.c0, r: b.r0 }; }
 
@@ -227,13 +233,40 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     layer = over.current; screen = box.current;
     const fit = () => {
       const q = box.current!.getBoundingClientRect();
-      setBase(Math.max(78, Math.floor(Math.min((q.width - 24) / (COLS + ROAD), (q.height - 24) / (ROWS + ROAD)))));
+      // On a phone the five blocks a town starts with fill the width.
+      baseUnit = Math.max(isPhone() ? clamp(Math.floor((q.width - 8) / 5.2), 62, 100) : 78, Math.floor(Math.min((q.width - 24) / (COLS + ROAD), (q.height - 24) / (ROWS + ROAD))));
+      setBase(baseUnit);
       look(false);
     };
     const ro = new ResizeObserver(fit);
+    if (isPhone()) {
+      // The whole town won't fit, so open on the part that is owned.
+      const st = ui.game.state, own = st.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : []));
+      if (own.length) centre = { x: own.reduce((n, q) => n + q.c + 0.5, 0) / own.length, y: own.reduce((n, q) => n + q.r + 0.5, 0) / own.length };
+    }
     ro.observe(box.current!); fit();
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey) { handsOn = performance.now(); return; } e.preventDefault(); setZoom((z) => z * Math.exp(-e.deltaY * 0.004)); };
     box.current!.addEventListener('wheel', wheel, { passive: false });
+    // Two fingers zoom around the point between them. One finger scrolls natively.
+    let pinch: { gap: number; zoom: number; at: Point } | null = null;
+    const two = (e: TouchEvent) => {
+      const q = box.current!.getBoundingClientRect(), [a, b] = [e.touches[0], e.touches[1]];
+      return { gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left - q.width / 2, y: (a.clientY + b.clientY) / 2 - q.top - q.height / 2 };
+    };
+    const touch = (e: TouchEvent) => {
+      handsOn = performance.now();
+      if (e.touches.length !== 2) { pinch = null; return; }
+      e.preventDefault();
+      const t = two(e);
+      if (!pinch) { pinch = { gap: t.gap, zoom: zoomNow.current, at: { x: centre.x + t.x / unit, y: centre.y + t.y / unit } }; return; }
+      const z = clamp(pinch.zoom * (t.gap / pinch.gap), ZOOM[0], ZOOM[1]), size = clamp(Math.round(baseUnit * z), 24, 220);
+      centre = { x: pinch.at.x - t.x / size, y: pinch.at.y - t.y / size };
+      if (size === unit) scrollTo(centre, false); else setZoom(() => z);
+    };
+    const lift = () => { pinch = null; };
+    box.current!.addEventListener('touchstart', touch, { passive: false });
+    box.current!.addEventListener('touchmove', touch, { passive: false });
+    box.current!.addEventListener('touchend', lift);
     return () => ro.disconnect();
   }, []);
   useLayoutEffect(() => { scrollTo(centre, false); look(false); }, [u, b.c0, b.c1, b.r0, b.r1]);
@@ -254,10 +287,14 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     drag.current = null;
     if (ui.placing || !layer || !e.detail) return;
     const q0 = layer.getBoundingClientRect(), x = e.clientX - q0.left, y = e.clientY - q0.top;
-    let hit = 0, near = 13;
+    let hit = 0, near = isTouch() ? 18 : 13;
     for (const [k, q] of sprites) if (k[0] === 'p') { const d = Math.hypot(q.x - x, q.y - y); if (d < near) { near = d; hit = +k.slice(1); } }
     if (hit) { e.stopPropagation(); set({ selection: { kind: 'person', id: hit } }); }
   };
+  {
+    const el = box.current;
+    if (el) fitUnit = Math.min((el.clientWidth - 12) / (b.c1 - b.c0 + ROAD), (el.clientHeight - 12) / (b.r1 - b.r0 + ROAD));
+  }
   const night = nightness(s.time);
   return (
     <div class={`viewport ${seasonOf(s.time)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
@@ -274,41 +311,70 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   );
 }
 
+const SPEEDS: [number, string, string][] = [[0, '||', 'Pause'], [1, '>', 'Normal speed'], [3, '>>', 'Fast'], [8, '>>>', 'Very fast']];
+export const Speeds = () => <div class="speeds" role="group" aria-label="Game speed">{SPEEDS.map(([v, l, t]) =>
+  <button key={v} aria-pressed={ui.speed === v} aria-label={t} title={t} onClick={() => set({ speed: v })}>{l}</button>)}</div>;
+
+/** Phones only: what is being placed, and a yes or no once a block is chosen. */
+function Placing() {
+  const s = ui.game.state, def = STRUCTURES[ui.placing!], at = ui.spot, looks = at ? Math.round(appealAt(s, at.c, at.r)) : 0;
+  const build = () => { if (at && send({ type: 'build', def: def.id, ...at }).ok) set({ placing: null, selection: null, sheet: 'closed' }); };
+  return <div class="placing" role="status">
+    <p><b>{def.name}</b> {at ? `${addressOf(s, at)}, looks ${looks > 0 ? '+' : ''}${looks}` : `${tap()} an empty block`}</p>
+    {at && <button class="main" onClick={build}>Build ${Math.round(quote(s, def.id).cost).toLocaleString('en-US')}</button>}
+    <button onClick={() => set({ placing: null })}>Cancel</button>
+  </div>;
+}
+
 /** What to do next in a new town. It sits above the map so it never covers a block. */
 function Guide() {
   const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
   if (!now) return null;
-  const def = now.state === 'todo' ? now.def : undefined;
+  const def = now.state === 'todo' ? now.def : undefined, end = now.id === 'end';
   return <div class="guide" role="status">
     <ol>{steps.map((q) => <li key={q.id} class={`${q.state} ${q === steps.find((k) => k.id === now.id) ? 'now' : ''}`} title={q.title}>{q.state === 'done' ? 'ok' : q.state === 'wait' ? '..' : steps.indexOf(q) + 1}</li>)}</ol>
-    <p><b>{now.title}</b> {now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}{!now.short && now.reward > 0 && now.state === 'todo' && <em> Worth ${now.reward}.</em>}</p>
+    <p><b>{now.title}</b>{!end && <i class="count">{steps.findIndex((k) => k.id === now.id) + 1} of {steps.length}</i>} {now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}</p>
     {now.short && now.loan && <button class="main" onClick={() => set({ tab: 'bank', selection: null, placing: null })}>Open the bank</button>}
-    {def && !now.short && <button class="main" aria-pressed={ui.placing === def} onClick={() => set({ placing: ui.placing === def ? null : def, tab: 'build', selection: null })}>{ui.placing === def ? 'Now click a block' : `Place ${STRUCTURES[def].name}`}</button>}
-    <button class="quiet" onClick={() => send({ type: 'endGuide' })}>Skip the guide</button>
+    {def && !now.short && <button class="main" aria-pressed={ui.placing === def} onClick={() => set({ placing: ui.placing === def ? null : def, tab: 'build', selection: null })}>{ui.placing === def ? `Now ${tap().toLowerCase()} a block` : `Place ${STRUCTURES[def].name}`}</button>}
+    <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button>
   </div>;
 }
 
+const ZOOM = [0.3, 2];
 /** The map, with a bar beneath it for getting around and buying districts. */
 export function Stage() {
   const { game } = useUi(), s = game.state, [zoom, set1] = useState(1);
-  const setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), 0.3, 2));
+  const setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), ZOOM[0], ZOOM[1]));
   const b = openBounds(s), here = districtAt(Math.floor(centre.x), Math.floor(centre.y))?.id;
   const wide = b.c1 - b.c0 > COLS || b.r1 - b.r0 > ROWS;
-  const fitAll = () => { centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.min(COLS / (b.c1 - b.c0), ROWS / (b.r1 - b.r0))); };
+  const fitAll = () => { centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.floor(fitUnit) / baseUnit); };
+  // The sheet takes room from the map, so bring whatever was picked back into view.
+  const sel = ui.selection, key = sel ? JSON.stringify(sel) : '';
+  useEffect(() => {
+    if (!sel || !isPhone() || ui.sheet === 'closed') return;
+    const x = sel.kind === 'structure' ? s.structures[sel.id] : sel.kind === 'lot' ? sel : undefined;
+    const at = x ? { x: x.c + 0.6, y: x.r + 0.6 } : sel.kind === 'person' ? s.people[sel.id]?.pos : undefined;
+    if (at) setTimeout(() => lookAt(at), 60);
+  }, [key, ui.sheet]);
+  const zoomer = <div class="zoom" role="group" aria-label="Zoom">
+    <button aria-label="Zoom out" onClick={() => setZoom((z) => z / 1.3)}>-</button>
+    <button aria-label="Whole town" onClick={fitAll}><span class="wide">Whole town</span><span class="slim">All</span></button>
+    <button aria-label="Zoom in" onClick={() => setZoom((z) => z * 1.3)}>+</button>
+  </div>;
   return <div class="stage">
     <Guide />
-    <TownMap zoom={zoom} setZoom={setZoom} />
-    <div class="getabout">
+    <div class="mapwrap">
+      <TownMap zoom={zoom} setZoom={setZoom} />
+      <div class="toasts" role="status">{ui.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div>
+      <div class="thumbs">{ui.placing ? <Placing /> : <><Speeds />{zoomer}</>}</div>
+    </div>
+    <div class={`getabout ${s.districts.length > 1 || s.cash >= districtCost(s) ? '' : 'early'}`}>
       <div class="places">{DISTRICTS.map((d) => {
         const state = districtState(s, d.id);
         if (state === 'open') return <button key={d.id} class="open" aria-current={wide && here === d.id ? 'true' : undefined} onClick={() => { handsOn = performance.now(); lookAt({ x: (d.dc + 0.5) * COLS, y: (d.dr + 0.5) * ROWS }, true); }}>{d.name}</button>;
         return <button key={d.id} class={state} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}>{d.name}{state === 'sale' && <small> ${districtCost(s).toLocaleString('en-US')}</small>}</button>;
       })}</div>
-      <div class="zoom" role="group" aria-label="Zoom">
-        <button aria-label="Zoom out" onClick={() => setZoom((z) => z / 1.3)}>-</button>
-        <button onClick={fitAll}>Whole town</button>
-        <button aria-label="Zoom in" onClick={() => setZoom((z) => z * 1.3)}>+</button>
-      </div>
+      {zoomer}
     </div>
   </div>;
 }

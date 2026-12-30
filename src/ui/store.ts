@@ -16,6 +16,10 @@ export const ui = {
   game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
   speed: 1, fastNights: true,
   tab: 'build' as Tab, selection: null as Selection, placing: null as string | null,
+  /** How far the panel is pulled up on a phone. Wide screens always show it. */
+  sheet: 'closed' as 'closed' | 'half' | 'full',
+  /** On touch screens, the block tapped for building, waiting for a yes. */
+  spot: null as { c: number; r: number } | null,
   dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'menu' | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
   /** Level to announce over the map, briefly. */
@@ -27,7 +31,23 @@ export const isPaused = () => ui.speed === 0 || ui.dialog !== null;
 
 const subs = new Set<() => void>();
 export function refresh() { for (const f of subs) f(); }
-export function set(patch: Partial<typeof ui>) { Object.assign(ui, patch); refresh(); }
+/** The phone layout. Keep in step with the media query in style.css. */
+const PHONE = matchMedia('(max-width: 600px), (max-width: 860px) and (orientation: portrait)');
+export const isPhone = () => PHONE.matches;
+const COARSE = matchMedia('(pointer: coarse)');
+export const isTouch = () => COARSE.matches;
+export const tap = () => (isTouch() ? 'Tap' : 'Click');
+
+export function set(patch: Partial<typeof ui>) {
+  if (patch.placing !== undefined) ui.spot = null;
+  // Choosing something opens the sheet, and placing a structure clears it out of the way.
+  if (patch.sheet === undefined) {
+    if (patch.placing) ui.sheet = 'closed';
+    else if ((patch.selection || patch.tab) && ui.sheet === 'closed') ui.sheet = 'half';
+  }
+  Object.assign(ui, patch);
+  refresh();
+}
 export function useUi() {
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
@@ -64,7 +84,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, tab: 'build', speed: 1 });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, tab: 'build', speed: 1, sheet: 'closed', spot: null });
   save(); refresh();
 }
 

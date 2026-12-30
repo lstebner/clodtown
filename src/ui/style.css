@@ -5,6 +5,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body, #app { height: 100%; margin: 0; }
+html { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; } button { touch-action: manipulation; }
 body { font: 15px/1.45 Overpass, system-ui, sans-serif; color: var(--ink); background: #5d9a58; overflow: hidden; }
 #app { display: flex; flex-direction: column; }
 button, input, select { font: inherit; color: inherit; }
@@ -37,7 +38,7 @@ header { background: var(--sign); color: #fff; display: flex; align-items: cente
 @keyframes nudge { 0%, 86%, 100% { transform: none; } 90% { transform: rotate(-2.5deg); } 95% { transform: rotate(2.5deg); } }
 
 main { flex: 1; display: flex; min-height: 0; }
-.stage { flex: 1; display: flex; flex-direction: column; }
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .guide { display: flex; align-items: center; gap: 8px 16px; padding: 9px 14px; background: var(--line); color: var(--ink); }
 .guide ol { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; flex: none; } .guide li { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-content: center; font: 700 12px var(--mono); } .guide li.done { background: var(--sign); color: #fff; border-color: var(--sign); } .guide li.now { background: var(--ink); color: #fff; }
 .guide p { flex: 1; margin: 0; line-height: 1.3; } .guide p b { margin-right: 4px; } .guide em { font-style: normal; font-weight: 700; } .guide button { flex: none; margin: 0; } .guide .quiet { color: var(--ink); }
@@ -152,7 +153,8 @@ footer { background: #1d2a24; color: #fff; padding: 6px 14px; display: flex; gap
 .banner b { display: block; font-size: 46px; font-weight: 800; line-height: 1; } .banner span { font-size: 18px; color: var(--line); font-weight: 700; }
 @keyframes drop { 0% { transform: translateY(-40px); opacity: 0; } 8%, 88% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 .each { color: var(--soft); font-size: 13px; }
-.toasts { position: fixed; left: 16px; bottom: 92px; display: grid; gap: 7px; justify-items: start; pointer-events: none; z-index: 5; } .toasts div { background: var(--ink); color: #fff; font-weight: 700; padding: 9px 14px; border-radius: 7px; border-left: 7px solid #9fb0a6; box-shadow: 0 3px 10px #0004; } .toasts .good { border-color: #6fcf6b; } .toasts .bad { border-color: #ff7b5c; }
+.mapwrap { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.toasts { position: absolute; left: 16px; bottom: 14px; display: grid; gap: 7px; justify-items: start; pointer-events: none; z-index: 5; } .toasts div { background: var(--ink); color: #fff; font-weight: 700; padding: 9px 14px; border-radius: 7px; border-left: 7px solid #9fb0a6; box-shadow: 0 3px 10px #0004; } .toasts .good { border-color: #6fcf6b; } .toasts .bad { border-color: #ff7b5c; }
 
 dialog { border: 0; border-radius: 14px; padding: 26px 28px; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: inherit; box-shadow: 0 16px 60px #0007; } dialog::backdrop { background: #0a2018a0; } dialog.cards { width: min(780px, calc(100vw - 32px)); }
 dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; } dialog .check { display: flex; align-items: center; gap: 9px; font-weight: 400; } dialog > .quiet { display: block; margin-top: 10px; }
@@ -160,10 +162,58 @@ dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
 .card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #bcd9ea; } .card.perk { --k: #ffd967; } .card.notable { --k: #f7b6a0; }
 .card:hover { transform: translateY(-6px) rotate(-1deg); } .card pre { background: #fff; border-radius: 7px; height: 116px; display: grid; place-content: center; font-size: 15px; line-height: 1.1; font-weight: 700; } .card b { font-size: 20px; line-height: 1.1; }
 
-@media (max-width: 860px) {
-  .guide { flex-wrap: wrap; padding: 7px 10px; } .guide p { flex: 1 0 100%; order: 3; } .guide .quiet { margin-left: auto; }
-  .banner { left: 50%; }
-  body { overflow: auto; } main { flex-direction: column; } .stage { flex: 0 0 50vh; min-height: 0; } .zoom button:nth-child(2) { display: none; } .panel { width: 100%; flex: 1; min-height: 0; } .map { margin: 0; }
-  header { gap: 6px 16px; padding: 7px 10px; } .sign b { font-size: 19px; } .sign { padding: 4px 10px 2px; } .stat b { font-size: 16px; } input, select { font-size: 16px; }
+.grip, .thumbs, .icon, .count, .slim { display: none; }
+
+/* phones: the map fills the screen, tabs sit at the bottom, and the panel slides up between them.
+   Keep this query in step with PHONE in store.ts. */
+@media (max-width: 600px), (max-width: 860px) and (orientation: portrait) {
+  #app { height: 100dvh; }
+  input:not([type=checkbox]), select { font-size: 16px; min-height: 44px; }
+  .wide { display: none; } .slim { display: inline; }
+
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px 16px; padding: calc(7px + env(safe-area-inset-top)) 12px 7px; }
+  header .speeds { display: none; }
+  .sign { display: block; padding: 4px 10px 2px; line-height: 1.15; } .sign small { display: block; } .sign b { display: block; line-height: 1.15; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sign small { font-size: 13px; flex: none; }
+  .level { grid-row: 2; display: flex; align-items: center; gap: 8px; padding: 2px 0; min-height: 32px; } .level b { font-size: 14px; flex: none; } .level .bar { width: auto; flex: 1; } .level small { display: none; }
+  .stat b { font-size: 17px; } .stat small { font-size: 12px; white-space: nowrap; } .stat.clock { min-width: 0; } .cash { text-align: right; }
+  .rate, .sky-now { display: flex; align-items: baseline; gap: 5px; grid-row: 2; align-self: center; } .rate { justify-content: end; } .rate b, .sky-now b { font-size: 14px; }
+  .cardbtn { grid-column: 1 / -1; min-height: 42px; }
+  footer { order: 1; padding: 4px 12px; font-size: 13px; } main { order: 2; flex-direction: column; }
+
+  .guide { flex-wrap: wrap; gap: 6px 12px; padding: 8px 12px; font-size: 14px; } .guide ol { display: none; } .guide p { flex: 1 0 100%; } .guide .count { display: inline; font-style: normal; font-size: 12px; margin-right: 5px; }
+  .guide button { min-height: 40px; } .guide .quiet { margin-left: auto; padding: 0; }
+  .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; scrollbar-width: none; } .viewport { padding-bottom: 66px; } .lot.ready b { display: none; }
+  .thumbs { position: absolute; inset: auto 8px 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; } .thumbs > * { pointer-events: auto; }
+  .thumbs .speeds, .thumbs .zoom { margin: 0; gap: 2px; padding: 3px; background: var(--sign-deep); border-radius: 11px; box-shadow: 0 3px 12px #0006; }
+  .thumbs button { min-width: 42px; height: 44px; } .thumbs .speeds button, .thumbs .zoom button { border: 0; border-radius: 8px; background: none; color: #fff; padding: 0 4px; font: 700 15px var(--mono); } .thumbs .speeds [aria-pressed=true] { background: var(--line); color: var(--ink); }
+  .placing { flex: 1; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 13px; background: #fff; border-radius: 12px; box-shadow: 0 3px 14px #0007; } .placing p { flex: 1; margin: 0; font-size: 13px; line-height: 1.25; } .placing b { display: block; font-size: 15px; }
+  .toasts { inset: 8px 8px auto; justify-items: center; } .toasts div { font-size: 14px; padding: 7px 12px; } .toasts div:nth-last-child(n + 3) { display: none; }
+  .getabout { padding: 5px 8px; } .getabout .zoom, .getabout.early { display: none; } .getabout .places { scrollbar-width: none; } .getabout button { min-height: 40px; }
+
+  .panel { width: 100%; flex: none; box-shadow: 0 -4px 18px #0003; z-index: 2; }
+  .panel .grip { order: 1; display: block; height: 26px; border: 0; border-radius: 0; background: none; padding: 0; touch-action: none; } .grip::after { content: ''; display: block; width: 44px; height: 5px; margin: auto; border-radius: 3px; background: #aab5ac; }
+  .panel .body { order: 2; padding: 2px 16px 22px; overscroll-behavior: contain; scrollbar-gutter: auto; }
+  .panel nav { order: 3; padding: 0 4px env(safe-area-inset-bottom); gap: 0; }
+  .panel nav button { display: grid; justify-items: center; gap: 1px; position: relative; min-height: 54px; align-content: center; padding: 4px 0 2px; font-size: 13px; border-radius: 0; line-height: 1.2; } .icon { display: block; font: 700 15px/1.2 var(--mono); }
+  .panel nav [aria-current] { background: none; color: var(--line); box-shadow: inset 0 3px var(--line); } .panel.closed nav [aria-current] { color: #fff; box-shadow: none; }
+  .badge { position: absolute; top: 4px; right: 14px; }
+  /* An open sheet needs the room more than the guide does; the sheet marks what is next. */
+  main:has(.panel.half) .guide, .panel.half .plate { display: none; }
+  .panel.half { height: 54%; } .panel.full { height: 100%; } .panel.closed .body, .panel.closed .grip { display: none; }
+  .body button:not(.link):not(.who):not(.option):not(.loan), .loan, .who { min-height: 44px; } .body .link { padding: 6px 0; } .back { margin: 0; } .step button { width: 48px; } .row { min-height: 36px; }
+
+  dialog { padding: 20px 18px; max-height: calc(100dvh - 24px); width: calc(100vw - 24px); } dialog.cards { width: calc(100vw - 24px); } dialog button { min-height: 44px; } dialog .check { min-height: 44px; } dialog input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+  .hand { grid-template-columns: 1fr; gap: 10px; margin: 10px 0 4px; } .card { display: grid; grid-template-columns: 104px 1fr; gap: 1px 12px; padding: 9px; align-content: center; } .card pre { grid-row: 1 / 4; grid-column: 1; height: 88px; font-size: 11px; } .card small, .card b, .card span { grid-column: 2; } .card small { align-self: end; } .card b { font-size: 18px; } .card span { font-size: 14px; line-height: 1.3; }
+  .banner { left: 50%; top: 120px; padding: 14px 32px 11px; width: max-content; } .banner b { font-size: 34px; }
 }
+@media (max-width: 350px) { .thumbs .speeds button { min-width: 36px; } .thumbs .zoom button { min-width: 38px; } header { column-gap: 10px; } }
+/* phones on their side keep the side panel, with everything slimmer */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 601px) {
+  #app { height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sign-deep); }
+  header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; }
+  footer { display: none; } .panel { width: 290px; } .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; } .getabout { padding: 4px 8px; } .getabout button { min-height: 38px; } .guide { padding: 5px 10px; font-size: 14px; } .guide ol { display: none; }
+  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .hand { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
+  input:not([type=checkbox]), select { font-size: 16px; }
+}
+@media (hover: none) { .card:hover { transform: none; } .tile:hover, .lot.buy:hover, .lot.ready:hover { filter: none; } .night .tile.build:hover { filter: brightness(.55); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } .float { animation-duration: 1.5s !important; } .banner { animation: none; } }
