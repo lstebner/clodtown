@@ -1,0 +1,81 @@
+import { isCamp } from './camp';
+import { CROPS, GOODS, TAG_NAMES } from './data';
+import { inputsOf } from './logistics';
+import { lakeActivity, venueOpen } from './people';
+import { growthFactor } from './production';
+import type { GameState, Person, Structure, Vehicle } from './types';
+import { nightMachines } from './production';
+import { bedsOf, defOf, index, isBuilt, isDepot, seatsOf, stockTotal, storageOf, roadAt } from './util';
+
+export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
+export interface Status { tone: Tone; short: string; long: string }
+const st = (tone: Tone, short: string, long = short): Status => ({ tone, short, long });
+
+/** Says what a structure is doing and, if it is stuck, why. */
+export function statusOf(s: GameState, x: Structure): Status {
+  const d = defOf(x), ix = index(s);
+  if (!isBuilt(x) && x.lumberDue) return st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber. It is on its way by truck.`);
+  if (!isBuilt(x)) { const p = Math.floor((1 - x.buildLeft / x.buildTotal) * 100); return st('build', `building ${p}%`, `Under construction, ${p}% done`); }
+  if (x.fire) {
+    const cover = ix.structures.some((q) => q.def === 'fire' && isBuilt(q) && ix.staff.get(q.id)?.length);
+    return st('alert', 'on fire!', cover ? 'On fire. A crew is on the way.' : 'On fire, and there is no staffed fire station.');
+  }
+  if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
+  const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
+  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber to build apartments`) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
+  if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
+  if (d.jobs && !staff) return x.slots ? st('warn', 'needs staff', 'Nobody works here. Every resident may already have a job: add housing.') : st('idle', 'no positions', 'You have closed all positions here.');
+  if (x.farm) {
+    const f = x.farm, name = GOODS[f.crop].name, pc = `${Math.floor(f.progress)}%`;
+    if (f.phase === 'grow') {
+      const g = growthFactor(s, x);
+      return st('good', `growing ${pc}`, `Growing ${name}, ${pc}. ${g === 0 ? 'Nothing grows in snow.' : g < 0.5 ? 'Slow right now.' : g > 1.35 ? 'Growing fast!' : 'Growing steadily.'}`);
+    }
+    if (f.phase === 'harvest' && f.progress >= 100 && storageOf(x) - (x.stock[f.crop] ?? 0) < CROPS[f.crop]!.min * 0.5) return st('warn', 'barn full', 'The barn is full. It needs a truck from a staffed warehouse.');
+    const verb = { till: 'tilling', plant: 'planting', harvest: 'harvesting' }[f.phase];
+    return st(duty ? 'good' : 'idle', duty ? `${verb} ${pc}` : 'off shift', duty ? `Workers are ${verb} ${name}, ${pc}` : `Waiting for the morning shift to start ${verb}`);
+  }
+  if (d.recipe) {
+    if ((x.stock[d.recipe.in] ?? 0) < d.recipe.inQty) return st('warn', `needs ${GOODS[d.recipe.in].name}`, `Waiting for a delivery of ${GOODS[d.recipe.in].name}`);
+    if ((x.stock[d.recipe.out] ?? 0) + d.recipe.outQty > storageOf(x) / 2) return st('warn', 'full', 'Finished goods are piling up. It needs a pickup.');
+    if (!duty && nightMachines(s, x)) return st('good', 'night machines', `Night machines are slowly making ${GOODS[d.recipe.out].name}`);
+    return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? `Making ${GOODS[d.recipe.out].name}` : 'Closed until the next shift');
+  }
+  if (d.venue) {
+    const n = ix.guests.get(x.id) ?? 0;
+    if (d.venue.uses && stockTotal(x) < 1) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
+    if (!venueOpen(s, x)) return st('idle', 'closed', d.venue.free ? 'Closed for the night, or for the storm' : 'Closed until someone is on shift');
+    return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
+  }
+  const queue = s.jobs.filter((j) => j.vehicle === null).length;
+  if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. More staff, an upgrade or another warehouse would help.`);
+  if (isDepot(x)) return st(duty ? 'good' : 'idle', `${stockTotal(x)}/${storageOf(x)}`, `${duty ? 'Open' : 'Closed until the next shift'}, holding ${stockTotal(x)} of ${storageOf(x)} items`);
+  if (x.def === 'fire') return st('good', 'on call', 'Crew on call, day and night');
+  return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? 'Crew at work' : 'Closed until the next shift');
+}
+
+export function activityOf(s: GameState, p: Person): string {
+  const name = (id: number | null) => (id && s.structures[id]?.name) || 'town';
+  const going = p.trip !== null && p.trip.len > 0;
+  switch (p.doing) {
+    case 'work': return going ? `Walking to work at ${name(p.target)}` : `Working at ${name(p.at)}`;
+    case 'drive': { const v = Object.values(s.vehicles).find((q) => q.crew.includes(p.id)); return v ? `In a truck, ${vehicleText(s, v).toLowerCase()}` : 'Driving'; }
+    case 'sleep': return going ? 'Heading home to bed' : 'Asleep';
+    case 'visit': if (!going && p.at && s.structures[p.at]?.def === 'lake') return `${{ swim: 'Swimming', fish: 'Fishing', skate: 'Ice skating' }[lakeActivity(s, p)]} at ${name(p.at)}`;
+      return going ? `On the way to ${name(p.target)}` : `At ${name(p.at)}, enjoying ${TAG_NAMES[defOf(s.structures[p.at!])?.venue?.tag ?? 'nature']}`;
+    case 'home': return going ? 'Heading home' : 'Relaxing at home';
+    case 'stroll': return going ? `Out for a stroll on ${roadAt(s, p.pos)}` : 'Watching the world go by';
+    case 'leave': return 'Leaving town';
+    default: return 'Deciding what to do';
+  }
+}
+
+export function vehicleText(s: GameState, v: Vehicle): string {
+  const j = s.jobs.find((q) => q.id === v.job);
+  if (v.kind === 'supplier' && v.state !== 'toHome') return `Bringing ${v.cargo} lumber to ${(v.target && s.structures[v.target]?.name) || 'town'}`;
+  const name = (id: number) => (id === 0 ? 'the town gate' : s.structures[id]?.name ?? 'nowhere');
+  if (v.state === 'idle') return 'Parked';
+  if (v.state === 'toHome' || !j) return 'Heading back';
+  const g = GOODS[j.good].name;
+  return { toSource: `Going to ${name(j.from)} for ${g}`, loading: `Loading ${g} at ${name(j.from)}`, toDest: `Taking ${v.cargo} ${g} to ${name(j.to)}`, unloading: `Unloading ${g} at ${name(j.to)}` }[v.state as 'loading'];
+}

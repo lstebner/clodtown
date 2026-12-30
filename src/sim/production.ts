@@ -1,0 +1,123 @@
+import { isCamp } from './camp';
+import { DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, MAX_PLANTING_TIME, TILL_TIME } from './config';
+import { CROPS, GOODS } from './data';
+import { comboOf, productivity } from './people';
+import type { Emit, GameState, Structure } from './types';
+import {
+  clamp, defOf, doorOf, earn, index, isBuilt, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
+
+/** Work done here this minute: the sum of everyone on duty. */
+export function labour(s: GameState, x: Structure): number {
+  const staff = index(s).onDuty.get(x.id) ?? [];
+  return staff.reduce((n, p) => n + productivity(p, x), 0) * (comboOf(s, x) ? 1.2 : 1);
+}
+
+/** Growth multiplier from time of day and weather, per the design doc. */
+export function growthFactor(s: GameState, x: Structure): number {
+  const crop = CROPS[x.farm!.crop]!;
+  let f = isDaytime(s.time) ? 1 : crop.night;
+  if (crop.indoor) f *= isTop(x) ? 1.25 : 1;
+  else {
+    const sky = s.weather === 'snow' ? crop.snow ?? 0 : s.weather === 'rain' || s.weather === 'storm' ? crop.rain ?? 0.6 : s.rainedUntil > s.time ? 1.5 : 1;
+    // Top farms shrug off bad weather and still enjoy the good.
+    f *= isTop(x) ? Math.max(1, sky) : sky;
+  }
+  return f * mod(s, 'growth') * (1 + Math.min(5, x.farm!.harvests) * 0.05) * (x.farm!.compost ? 1.4 : 1);
+}
+
+function updateFarm(s: GameState, x: Structure, emit: Emit) {
+  const f = x.farm!, crop = CROPS[f.crop]!;
+  if (f.phase === 'grow') {
+    if (s.time % GROW_EVERY) return;
+    const factor = growthFactor(s, x);
+    // The roll is capped at certain, so anything above that becomes extra growth.
+    const chance = crop.rate * factor;
+    if (rand(s) < chance) f.progress += crop.rate * GROW_AMOUNT * Math.max(1, chance);
+    if (f.progress >= 100) { f.phase = 'harvest'; f.progress = 0; }
+    return;
+  }
+  const work = labour(s, x);
+  if (!work) return;
+  if (f.phase === 'harvest' && f.progress >= 100) { bringIn(s, x, emit); return; }
+  const need = f.phase === 'till' ? TILL_TIME : f.phase === 'plant' ? Math.max(20, crop.plant * MAX_PLANTING_TIME) : HARVEST_TIME;
+  f.progress = Math.min(100, f.progress + (work / need) * 100);
+  if (f.progress < 100) return;
+  if (f.phase === 'till') { f.phase = 'plant'; f.progress = 0; }
+  else if (f.phase === 'plant') {
+    f.phase = 'grow'; f.progress = 0;
+    f.compost = (x.stock.compost ?? 0) >= 4;
+    if (f.compost) x.stock.compost! -= 4;
+  } else bringIn(s, x, emit);
+}
+function bringIn(s: GameState, x: Structure, emit: Emit) {
+  const f = x.farm!, crop = CROPS[f.crop]!;
+  const room = storageOf(x) - (x.stock[f.crop] ?? 0);
+  // Wait for a truck rather than waste a crop.
+  if (room < crop.min * 0.5) return;
+  const bonus = 1 + Math.min(10, f.harvests) * 0.03;
+  const n = Math.min(room, Math.round(randInt(s, crop.min, crop.max) * bonus * yieldScale(x) * mod(s, 'yield')));
+  x.stock[f.crop] = (x.stock[f.crop] ?? 0) + n;
+  f.harvests++; f.phase = 'till'; f.progress = 0; f.compost = false;
+  s.stats.harvests++;
+  emit({ type: 'pop', at: doorOf(x), text: `+${n} ${GOODS[f.crop].name}` });
+}
+
+/** Top-level factories tick over on their own while their staff are away. */
+export const nightMachines = (s: GameState, x: Structure) => isTop(x) && !!index(s).staff.get(x.id)?.length && !index(s).onDuty.get(x.id)?.length;
+function updateFactory(s: GameState, x: Structure) {
+  const r = defOf(x).recipe!;
+  if ((x.stock[r.in] ?? 0) < r.inQty || (x.stock[r.out] ?? 0) + r.outQty > storageOf(x) / 2) return;
+  x.progress += ((nightMachines(s, x) ? 0.8 : labour(s, x)) * yieldScale(x) / r.work) * 100;
+  if (x.progress < 100) return;
+  x.progress = 0;
+  x.stock[r.in]! -= r.inQty;
+  x.stock[r.out] = (x.stock[r.out] ?? 0) + r.outQty;
+}
+
+export const BURN_TIME = 240;
+export function repairCost(x: Structure) { return Math.round(defOf(x).cost * 0.15); }
+
+export function buildSpeed(s: GameState): number {
+  const crew = index(s).structures.filter((x) => x.def === 'builders').reduce((n, x) => n + (index(s).onDuty.get(x.id)?.length ?? 0) * (isTop(x) ? 2 : 1), 0);
+  return (1 + Math.min(12, crew) * 0.35) * mod(s, 'build');
+}
+
+export function updateStructures(s: GameState, emit: Emit) {
+  const ix = index(s), speed = buildSpeed(s);
+  const canBurn = s.unlocked.includes('fire') && ix.structures.length > 6;
+  const safe = ix.structures.filter((x) => x.def === 'fire' && isTop(x));
+  for (const x of ix.structures) {
+    if (!isBuilt(x)) {
+      if (x.lumberDue > 0) continue;
+      x.buildLeft -= speed;
+      if (isBuilt(x)) {
+        x.buildLeft = 0; s.stats.built++; s.rev++;
+        log(s, `${x.name} is open at ${addressOf(s, x)}.`, 'good');
+        emit({ type: 'pop', at: doorOf(x), text: '* open *' });
+      }
+      continue;
+    }
+    if (x.fire > 0) {
+      x.fire += 1;
+      if (s.weather === 'rain' || s.weather === 'storm') x.fire += 1;
+      if (x.fire >= BURN_TIME) {
+        x.fire = 0; x.repairLeft = DAY;
+        earn(s, -repairCost(x), x);
+        log(s, `${x.name} was damaged by fire. Repairs cost $${repairCost(x)}.`, 'bad');
+        emit({ type: 'toast', text: `${x.name} needs a day of repairs`, mood: 'bad' });
+      }
+      continue;
+    }
+    if (x.repairLeft > 0) { x.repairLeft = Math.max(0, x.repairLeft - speed); continue; }
+    if (canBurn && !isCamp(x) && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
+      x.fire = 1;
+      log(s, `Fire at ${x.name} on ${streetName(s, x.r + 1)}!`, 'bad');
+      emit({ type: 'toast', text: `Fire at ${x.name}!`, mood: 'bad' });
+    }
+    if (!isUsable(x)) continue;
+    if (x.farm) updateFarm(s, x, emit);
+    else if (defOf(x).recipe) updateFactory(s, x);
+    if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6, 0, 100);
+    if (!s.unlocked.includes('dump')) x.trash = Math.min(x.trash, 40);
+  }
+}

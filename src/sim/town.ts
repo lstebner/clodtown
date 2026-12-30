@@ -1,0 +1,253 @@
+import { isCamp } from './camp';
+import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, LEVEL_RENT, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
+import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { trackPeak, xpFor, xpOf } from './level';
+import { canBorrow, collectLoans, isBehind } from './bank';
+import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
+import type { Emit, GameState, Good, Weather } from './types';
+import {
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, openBounds, pick, rand, randInt, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+
+// ---- weather
+function nextWeather(s: GameState) {
+  const odds: Record<string, [Weather, number][]> = {
+    spring: [['clear', 4], ['cloudy', 3], ['rain', 3]],
+    summer: [['clear', 7], ['cloudy', 2], ['rain', 1], ['storm', 1]],
+    autumn: [['clear', 3], ['cloudy', 4], ['rain', 3], ['storm', 1]],
+    winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
+  };
+  const table = odds[seasonOf(s.time)];
+  let roll = rand(s) * table.reduce((n, [, w]) => n + w, 0);
+  const was = s.weather;
+  s.weather = table.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'clear';
+  s.weatherUntil = s.time + randInt(s, 180, s.weather === 'clear' ? 900 : 480);
+  if ((was === 'rain' || was === 'storm') && s.weather !== 'rain' && s.weather !== 'storm') s.rainedUntil = s.time + 360;
+}
+
+// ---- rating
+export function ratingParts(s: GameState) {
+  const ix = index(s);
+  const res = ix.people.filter((p) => p.kind === 'resident');
+  const built = ix.structures.filter(isBuilt);
+  const happy = res.length ? res.reduce((n, p) => n + p.happiness, 0) / res.length : 50;
+  const variety = new Set(built.filter((x) => !isCamp(x)).map((x) => x.def)).size;
+  const looks = built.length ? built.reduce((n, x) => n + appealAt(s, x.c, x.r), 0) / built.length : 0;
+  const mess = built.length ? built.reduce((n, x) => n + Math.max(0, x.trash - 40), 0) / built.length : 0;
+  return [
+    { label: 'Happy residents', value: happy * 0.35, max: 35 },
+    { label: 'Happy visitors', value: s.visitorSat * 0.35, max: 35 },
+    { label: 'Variety', value: Math.min(20, variety * 1.4), max: 20 },
+    { label: 'Looks', value: clamp(looks, -5, 10), max: 10 },
+    { label: 'Litter', value: -clamp(mess * 0.3, 0, 10), max: 0 },
+    ...(isBehind(s) ? [{ label: 'Behind on a loan', value: -6, max: 0 }] : []),
+  ];
+}
+
+// ---- milestones and cards
+export function metric(s: GameState, m: Metric): number {
+  if (m === 'pop') return index(s).people.filter((p) => p.kind === 'resident').length;
+  if (m === 'rating') return s.rating;
+  return s.stats[m];
+}
+/** Later goals: each step is bigger than the last, so a large town doesn't rush through them. */
+const far = (from: number, step: number, k: number) => { const n = from + step * k * (1 + k * 0.25), unit = from < 1000 ? 5 : 1000; return Math.round(n / unit) * unit; };
+export function milestoneAt(i: number): Milestone {
+  if (i < MILESTONES.length) return MILESTONES[i];
+  const n = i - MILESTONES.length, k = Math.floor(n / 3) + 1;
+  return [
+    { metric: 'pop' as const, target: far(40, 15, k), text: `Reach ${far(40, 15, k)} residents`, cash: 1000 + k * 200 },
+    { metric: 'sales' as const, target: far(15000, 20000, k), text: `Earn $${far(15000, 20000, k).toLocaleString('en-US')} in sales`, cash: 1000 + k * 200 },
+    { metric: 'exports' as const, target: far(5000, 8000, k), text: `Export $${far(5000, 8000, k).toLocaleString('en-US')} of goods`, cash: 1000 + k * 200 },
+  ][n % 3];
+}
+export function drawOffer(s: GameState, reason: string) {
+  const pop = metric(s, 'pop');
+  const pending = new Set(s.offers.flatMap((o) => o.cards));
+  const free = CARDS.filter((c) => c.id !== 'c-cash' && !s.taken.includes(c.id) && !pending.has(c.id) && pop >= (c.minPop ?? 0) && s.level >= (c.minLevel ?? 0));
+  const blue = free.filter((c) => c.kind === 'blueprint'), rest = free.filter((c) => c.kind !== 'blueprint');
+  // Two blueprints and one other, topped up from whatever is left.
+  const ids = [...sample(s, blue, 2), ...sample(s, rest, 1)].map((c) => c.id);
+  for (const c of sample(s, free, free.length)) if (ids.length < 3 && !ids.includes(c.id)) ids.push(c.id);
+  if (ids.length < 3) ids.push('c-cash');
+  s.offers.push({ id: s.nextId++, reason, cards: ids });
+}
+export function takeCard(s: GameState, id: string) {
+  const c = CARD[id];
+  if (id !== 'c-cash') s.taken.push(id);
+  for (const u of c.unlock ?? []) if (!s.unlocked.includes(u)) s.unlocked.push(u);
+  for (const g of c.crop ? [c.crop].flat() : []) if (!s.crops.includes(g)) s.crops.push(g);
+  if (c.cash) earn(s, c.cash);
+  if (c.kind === 'notable') { s.waitingStars.push(id); log(s, `${c.name} will move in as soon as there is a free bed.`, 'good'); }
+  else if (c.mods) s.perks.push(id);
+}
+/** The first three unfinished goals, so one slow goal never blocks the rest. */
+export function activeGoals(s: GameState): { i: number; goal: Milestone; now: number }[] {
+  const out = [];
+  for (let i = 0; out.length < 3; i++) if (!s.goalsDone.includes(i)) {
+    const goal = milestoneAt(i);
+    out.push({ i, goal, now: Math.min(goal.target, metric(s, goal.metric)) });
+  }
+  return out;
+}
+function checkGoals(s: GameState, emit: Emit) {
+  const hit = activeGoals(s).find((q) => q.now >= q.goal.target);
+  if (!hit) return;
+  const m = hit.goal;
+  s.goalsDone.push(hit.i);
+  earn(s, m.cash);
+  log(s, `Goal reached: ${m.text}. +$${m.cash} and ${XP.goal} XP.`, 'good');
+  emit({ type: 'toast', text: `Goal reached: +$${m.cash}, +${XP.goal} XP`, mood: 'good' });
+}
+/** Every level brings a card, and some bring new structures too. */
+function checkLevel(s: GameState, emit: Emit) {
+  trackPeak(s);
+  if (xpOf(s) < xpFor(s.level + 1)) return;
+  s.level++;
+  const news = (LEVEL_UNLOCKS[s.level] ?? []).filter((u) => !s.unlocked.includes(u));
+  s.unlocked.push(...news);
+  drawOffer(s, `Level ${s.level}`);
+  log(s, `${s.town} reached level ${s.level}! Pick a card.${news.length ? ` You can now build: ${news.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}`, 'good');
+  emit({ type: 'level', level: s.level });
+}
+
+function findCombos(s: GameState, emit: Emit) {
+  for (const x of index(s).structures) {
+    const id = comboOf(s, x);
+    if (!id || s.combos.includes(id)) continue;
+    s.combos.push(id);
+    const c = COMBOS.find((q) => q.id === id)!;
+    log(s, `Combo found: ${c.name}! ${STRUCTURES[c.a].name} next to ${STRUCTURES[c.b].name} earns or works 20% better.`, 'good');
+    emit({ type: 'toast', text: `Combo found: ${c.name}`, mood: 'good' });
+  }
+}
+
+// ---- street life
+function owned(s: GameState) {
+  const cells = s.owned.map((o, i) => (o ? i : -1)).filter((i) => i >= 0);
+  const at = cellPos(pick(s, cells));
+  return { x: at.c, y: at.r + 1 };
+}
+export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'ducks' | 'balloon') {
+  if (kind === 'bus') {
+    const id = s.nextId++, pos = { ...GATE };
+    s.vehicles[id] = { id, kind: 'bus', home: 0, state: 'toDest', pos, trip: makeTrip(s, pos, owned(s), DRIVE_SPEED), job: null, target: null, good: null, cargo: 0, crew: [], timer: 0, load: randInt(s, 7, 13) };
+    log(s, 'A tour bus is pulling into town.', 'good');
+  } else if (kind === 'busker') {
+    const pos = owned(s);
+    s.scenes.push({ id: s.nextId++, kind, pos, trip: null, until: s.time + 240 });
+    log(s, `A busker is setting up on the corner of ${streetName(s, pos.y)} and ${avenueName(s, pos.x)}.`, 'good');
+  } else if (kind === 'ducks') {
+    const a = owned(s), b = owned(s);
+    s.scenes.push({ id: s.nextId++, kind, pos: a, trip: makeTrip(s, a, b, WALK_SPEED * 0.4), until: s.time + 400 });
+    log(s, `A family of ducks is waddling along ${streetName(s, a.y)}. Trucks will wait.`, 'meh');
+  } else {
+    const b = openBounds(s), y = b.r0 + rand(s) * (b.r1 - b.r0);
+    const pts = [{ x: -1, y }, { x: b.c1 + 1, y: clamp(y + rand(s) * 3 - 1.5, b.r0, b.r1) }];
+    s.scenes.push({ id: s.nextId++, kind, pos: pts[0], trip: { pts, len: b.c1 + 2 + Math.abs(pts[1].y - y), d: 0, speed: 0.02 }, until: s.time + 2400 });
+    log(s, 'A hot air balloon is drifting over town.', 'good');
+  }
+}
+function updateScenes(s: GameState) {
+  for (const q of s.scenes) {
+    if (q.trip) { if (advance(q)) q.until = s.time; }
+    if (q.kind === 'busker') for (const p of index(s).people) {
+      if (p.trip && Math.abs(p.pos.x - q.pos.x) + Math.abs(p.pos.y - q.pos.y) < 0.5) {
+        p.fun = Math.max(0, p.fun - 1.2); p.happiness = Math.min(100, p.happiness + 0.15);
+        if (p.thoughts[0]?.text !== 'Lovely street music!') p.thoughts.unshift({ t: s.time, text: 'Lovely street music!', mood: 'good' });
+      }
+    }
+  }
+  if (s.scenes.some((q) => q.until <= s.time)) s.scenes = s.scenes.filter((q) => q.until > s.time);
+}
+
+// ---- foreign orders
+function offerOrder(s: GameState) {
+  const makes = new Set<Good>();
+  for (const x of index(s).structures) { if (x.farm) makes.add(x.farm.crop); const r = defOf(x).recipe; if (r) makes.add(r.out); }
+  if (!makes.size || !index(s).structures.some((x) => isDepot(x) && isBuilt(x))) return;
+  const good = pick(s, [...makes]), qty = randInt(s, 2, 5) * 12, town = pick(s, FOREIGN_TOWNS);
+  s.orders.push({ id: s.nextId++, town, good, qty, got: 0, reward: Math.round((qty * GOODS[good].price * 1.2) / 10) * 10, expires: s.time + DAY * 5, accepted: false });
+  log(s, `${town} wants ${qty} ${GOODS[good].name}. See the Trade tab.`, 'meh');
+}
+
+// ---- clockwork
+function daily(s: GameState, emit: Emit) {
+  const ix = index(s);
+  for (const x of ix.structures) {
+    if (!isBuilt(x)) continue;
+    earn(s, -defOf(x).upkeep * x.level, x);
+    for (const p of ix.homes.get(x.id) ?? []) {
+      const rent = Math.min(Math.floor(p.wallet), Math.round((defOf(x).rent ?? 0) * x.price * (1 + LEVEL_RENT * (x.level - 1))));
+      if (rent > 0) { p.wallet -= rent; earn(s, rent, x); }
+    }
+  }
+  s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: metric(s, 'pop'), cash: Math.round(s.cash) });
+  if (s.history.length > 60) s.history.shift();
+  s.flow = { in: 0, out: 0 };
+  for (const x of ix.structures) { x.last = x.today; x.today = { in: 0, out: 0, goods: 0, visits: 0 }; }
+  for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];
+  for (const g of ALL_GOODS) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
+
+  collectLoans(s, emit);
+
+  // Going broke is a setback, never the end. The bank comes first; the grant is the last resort.
+  s.brokeDays = s.cash < 0 ? s.brokeDays + 1 : 0;
+  if (s.brokeDays && s.cash + canBorrow(s) >= 500) {
+    log(s, 'The town is out of money. The bank is willing to lend.', 'bad');
+    emit({ type: 'toast', text: 'Out of money. Try the Bank tab', mood: 'bad' });
+  } else if (s.brokeDays >= 2) {
+    const grant = Math.round(700 - s.cash);
+    s.cash += grant; s.brokeDays = 0;
+    log(s, `The county stepped in with a $${grant} relief grant.`, 'good');
+    emit({ type: 'toast', text: `County relief grant: +$${grant}`, mood: 'good' });
+  }
+  const day = dayOf(s.time), turn = (day - MIDSUMMER) % (DAYS_PER_MONTH * 12), sun = sunOf(s.time);
+  if (turn === 0) log(s, `The longest day of the year. The sun sets at ${clockText(sun.set)}.`, 'good');
+  if (Math.abs(turn) === DAYS_PER_MONTH * 6) log(s, `The shortest day of the year. It will be dark by ${clockText(sun.set)}.`, 'meh');
+  if (day % (DAYS_PER_MONTH * 3) === DAYS_PER_MONTH + 1) {
+    s.festivalUntil = s.time + DAY;
+    const name = FESTIVALS[seasonOf(s.time)];
+    log(s, `It's the ${name}! Expect a crowd.`, 'good');
+    emit({ type: 'toast', text: `Today is the ${name}`, mood: 'good' });
+  }
+}
+
+function hourly(s: GameState, emit: Emit) {
+  const h = minuteOf(s.time) / 60;
+  jobHunt(s);
+  coverGaps(s);
+  rehouse(s);
+  if (h >= 8 && h <= 17) jobSeekers(s, emit);
+  findCombos(s, emit);
+  const target = clamp(ratingParts(s).reduce((n, p) => n + p.value, 0), 0, 100);
+  s.rating += (target - s.rating) * 0.12;
+  if (s.waitingStars.length) {
+    const home = vacancy(s);
+    if (home) {
+      const id = s.waitingStars.shift()!, p = makePerson(s, 'resident', CARD[id].person);
+      p.star = id; p.wallet = 200; p.happiness = 85;
+      settle(s, p, home);
+      s.perks.push(id);
+      emit({ type: 'toast', text: `${p.name} has arrived!`, mood: 'good' });
+    }
+  }
+  s.orders = s.orders.filter((o) => {
+    if (o.expires > s.time) return true;
+    if (o.accepted) log(s, `${o.town}'s order ran out of time. They still paid market price for ${o.got}.`, 'meh');
+    return false;
+  });
+  if (h === 10) sendCritic(s);
+  if (h === 9 && s.orders.length < 2 && rand(s) < 0.4) offerOrder(s);
+  if (h >= 9 && h <= 17 && rand(s) < 0.09 && !s.scenes.length) {
+    const kinds = ['busker', 'ducks', 'balloon', ...(s.rating > 45 ? ['bus', 'bus'] : [])] as const;
+    startEvent(s, pick(s, kinds) as 'bus');
+  }
+}
+
+export function updateTown(s: GameState, emit: Emit) {
+  if (s.time >= s.weatherUntil) nextWeather(s);
+  updateScenes(s);
+  if (s.time % 10 === 0) { checkGoals(s, emit); checkLevel(s, emit); }
+  if (s.time % 60 === 0) hourly(s, emit);
+  if (s.time % DAY === 0) daily(s, emit);
+}

@@ -1,0 +1,78 @@
+import type { Shift } from './types';
+/** Global tuning. 1 tick = 1 game minute. */
+export const SAVE_VERSION = 5;
+export const DAY = 1440;
+export const TICKS_PER_SECOND = 10;
+export const DAYS_PER_MONTH = 4;
+/** Size of one district. The town starts with one. */
+export const COLS = 10;
+export const ROWS = 6;
+/** The whole map, big enough for every district. Old Town is columns 0-9, rows 0-5. */
+export const WORLD = { c0: 0, r0: -ROWS, cols: COLS * 2, rows: ROWS * 3 };
+/** What the first, second, third... extra district costs. */
+export const DISTRICT_PRICES = [20000, 35000, 55000, 80000, 110000];
+/** Blocks owned at the start: columns 0-4, rows 1-4. */
+export const START_LAND = { c0: 0, c1: 4, r0: 1, r1: 4 };
+export const GATE = { x: 0, y: 3 };
+export const START_CASH = 5500;
+export const WALK_SPEED = 0.05;
+export const DRIVE_SPEED = 0.15;
+export const WAGE = 52;
+export const RENT_BASE = 1;
+export const MAX_LEVEL = 3;
+/** Price of levels 2 and 3, as a share of building new. */
+export const UPGRADE_COST = [0.6, 1];
+/** Extra charged per level, for tickets and meals, and for rent. */
+export const LEVEL_PRICE = 0.15;
+export const LEVEL_RENT = 0.2;
+/** How many blocks further people will go for each level. */
+export const LEVEL_PULL = 6;
+/** How much each home level lifts the blocks around it. */
+export const LEVEL_AURA = 2;
+/** Selling this many dollars of one good abroad would halve its price. It recovers over a few days. */
+export const MARKET_DEPTH = 9000;
+export const MARKET_FLOOR = 0.4;
+export const CRITIC_CHANCE = 0.12;
+export const MAX_VISITORS = 140;
+export const VISITORS_PER_DISTRICT = 50;
+/** People cycle when a trip is longer than this many blocks. */
+export const BIKE_FROM = 7;
+export const BIKE_SPEED = 2.4;
+/** Average sunrise and sunset, in minutes, and how far midsummer and midwinter move them. */
+export const SUN = { rise: 360, set: 1200, riseShift: 75, setShift: 90 };
+/** The longest day of the year. The shortest is half a year later. */
+export const MIDSUMMER = 14;
+/** Turning a camp into apartments, as a share of building them new. The campers pitch in. */
+export const CAMP_PRICE = 0.75;
+/** Chance that a job seeker comes even though there is no bed free. */
+export const CAMP_CHANCE = 0.25;
+export const REFUND = 0.4;
+export const COMBO_BONUS = 1.2;
+export const SHIFTS: Record<Shift, { start: number; end: number; sleep: number; wake: number }> = {
+  early: { start: 8 * 60, end: 16 * 60, sleep: 22 * 60, wake: 6 * 60 },
+  late: { start: 14 * 60, end: 22 * 60, sleep: 0, wake: 8 * 60 },
+};
+export const GROW_EVERY = 10;
+/** Growth per successful roll is rate * GROW_AMOUNT percent. */
+export const GROW_AMOUNT = 4;
+export const TILL_TIME = 60;
+export const MAX_PLANTING_TIME = 240;
+export const HARVEST_TIME = 100;
+export const TRUCK_CAP = 24;
+export const LOAD_TIME = 14;
+/** This share of every listed price is paid in lumber, valued at LUMBER_PRICE each. */
+export const LUMBER_SHARE = 0.3;
+/** What bought lumber costs before the market moves it. Well above the export price. */
+export const LUMBER_PRICE = 30;
+export const LUMBER_KEEP = 60;
+/** XP for each achievement; dollars is how much in sales or exports earns 1 XP. */
+export const XP = { resident: 20, building: 15, upgrade: 15, goal: 40, district: 150, dollars: 50 };
+/** Level 2 takes LEVEL_BASE XP, and each level after that takes LEVEL_STEP more. */
+export const LEVEL_BASE = 120;
+export const LEVEL_STEP = 30;
+export const LOAN_FEE = 0.1;
+/** One season. */
+export const LOAN_DAYS = DAYS_PER_MONTH * 3;
+/** Loan payments never take the town's last $100. */
+export const LOAN_CUSHION = 100;
+export const DEFAULT_KEEP = 24;

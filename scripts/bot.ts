@@ -1,0 +1,51 @@
+import { MAX_LEVEL, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+
+/** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
+function upgradeBest(g: Game) {
+  const s = g.state, ix = index(s);
+  if (ix.structures.filter((x) => x.upgrading).length >= s.districts.length) return;
+  let best: number | null = null, top = 0.5;
+  for (const x of ix.structures) {
+    if (!isBuilt(x) || x.level >= MAX_LEVEL || x.upgrading) continue;
+    const d = defOf(x), cost = upgradeQuote(s, x).cost;
+    if (s.cash < cost * 1.5 + 1000) continue;
+    const net = x.last.in - x.last.out + x.last.goods;
+    const score = isCamp(x) ? 2 : d.beds ? ((ix.homes.get(x.id)?.length ?? 0) / bedsOf(x) > 0.9 ? 1 : 0)
+      : isDepot(x) ? s.jobs.filter((j) => j.vehicle === null).length / 10
+      : (net / cost) * 8;
+    if (score > top) { top = score; best = x.id; }
+  }
+  if (best) g.dispatch({ type: 'upgrade', id: best });
+}
+
+/** A plausible, unhurried player. Used to balance the game and to soak-test it. */
+export function botTurn(g: Game, upgrades = true) {
+  const s = g.state, ix = index(s);
+  for (const o of [...s.offers]) g.dispatch({ type: 'pickCard', offer: o.id, card: o.cards[0] });
+  for (const o of s.orders) if (!o.accepted) g.dispatch({ type: 'acceptOrder', id: o.id });
+  if (s.cash < 500 && !s.loans.length && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
+  if (upgrades) upgradeBest(g);
+  if (ix.structures.filter((x) => !isBuilt(x)).length >= s.districts.length) return;
+  const n = (d: string) => ix.structures.filter((x) => x.def === d).length;
+  const residents = ix.people.filter((p) => p.kind === 'resident').length;
+  const beds = ix.structures.reduce((a, x) => a + (isCamp(x) ? 0 : bedsOf(x)), 0);
+  const jobs = ix.structures.reduce((a, x) => a + (defOf(x).jobs ?? 0), 0);
+  const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'builders', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
+  let want: string | undefined;
+  if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
+  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)
+    ?? ['stand', 'arcade', 'farm', 'park', 'diner', 'warehouse'].sort((a, b) => n(a) - n(b))[0];
+  // Deliveries are piling up: more trucks come first.
+  const waiting = s.jobs.filter((j) => j.vehicle === null).length;
+  if (waiting > 30 && !ix.structures.some((x) => isDepot(x) && !isBuilt(x))) want = s.unlocked.includes('depot') && s.cash > 12000 ? 'depot' : 'warehouse';
+  if (!want || s.cash < quote(s, want).cost + 250) return;
+  const ugly = STRUCTURES[want].aura < -2;
+  const free: [number, number][] = [];
+  s.owned.forEach((own, i) => { const { c, r } = cellPos(i); if (own && !ix.grid.has(i)) free.push([c, r]); });
+  // Fill districts in the order they were bought.
+  const rank = ([c, r]: [number, number]) => s.districts.indexOf(districtAt(c, r)!.id);
+  free.sort((a, b) => rank(a) - rank(b));
+  if (free.length) { const [c, r] = ugly ? free[free.length - 1] : free[0]; g.dispatch({ type: 'build', def: want, c, r }); }
+  else if (s.cash > landCost(s)) for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (canBuyLand(s, c, r)) { g.dispatch({ type: 'buyLand', c, r }); return; }
+  if (free.length < 2) { const d = DISTRICTS.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }
+}

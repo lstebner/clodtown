@@ -1,0 +1,245 @@
+/** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
+import type { Category, Good, SceneKind, Structure, Weather } from '../sim';
+
+export const CATEGORY: Record<Category, { label: string; color: string }> = {
+  housing: { label: 'Housing', color: '#f3bfa6' },
+  agriculture: { label: 'Agriculture', color: '#c5dc85' },
+  manufacturing: { label: 'Manufacturing', color: '#dfbd6b' },
+  food: { label: 'Food and shops', color: '#f59d7f' },
+  entertainment: { label: 'Entertainment', color: '#cdb2f2' },
+  infrastructure: { label: 'Infrastructure', color: '#aecbd8' },
+};
+
+const art = (s: TemplateStringsArray) => s.raw[0].replace(/^\n/, '');
+export const ART: Record<string, string> = {
+  camp: art`
+   /\    /\
+  /  \  /  \
+ /_/\_\/_/\_\
+  o  (^)  o`,
+  lake: art`
+ ~  ~  ~  ~
+   ~ o~  ~
+  ~  ~  ~o ~
+ =|~  ~J  ~`,
+  house: art`
+   ____
+  /    \
+ /______\
+ | [] n |`,
+  apartment: art`
+ _________
+ |[] [] []|
+ |[] [] []|
+ |__|_|___|`,
+  highrise: art`
+  _|___|_
+  |:|:|:|
+  |:|:|:|
+  |:|_|:|`,
+  mill: art`
+      ||
+  ____||__
+ |  (*)   |
+ |=======_|`,
+  leather: art`
+  |\ |\ ||
+  | \| \||
+  |  ~~  |
+  |______|`,
+  compost: art`
+   ~  ~  ~
+  _.-^^-._
+ /%&%#&%%&\
+ ----------`,
+  textile: art`
+  |\ |\ ||
+  | \| \||
+  | #--# |
+  |______|`,
+  stand: art`
+ /\/\/\/\/\
+ ||      ||
+ ||oOoOoO||
+ |========|`,
+  diner: art`
+  ________
+ | EAT  )) |
+ | n_n_n_n |
+ |__|_|____|`,
+  sweets: art`
+    (@)
+   (@@@)
+   \###/
+    \_/`,
+  grocery: art`
+ __________
+ | GROCER |
+ |[]|  |[]|
+ |__|__|__|`,
+  boutique: art`
+ ~~~~~~~~~~
+ | /T\ (Y)|
+ | |_| / \|
+ |___||___|`,
+  park: art`
+  ,@@,  ,&,
+  @@@@ &&&&
+   ||   ||
+ ~~~~__~~~~`,
+  villa: art`
+  /\  ,@  /\
+ /__\ @@ /__\
+ |[]| || |[]|
+ |_n|_||_|n_|`,
+  skyscraper: art`
+    _/^\_
+    |:::|
+   _|:::|_
+   |::_::|`,
+  winery: art`
+  ____ (~)
+ |WINE|_|__
+ |(O)(O)(O)|
+ |_________|`,
+  cafe: art`
+    ) ) )
+  .-------._
+  | CAFE  |_)
+  \_______/`,
+  chocolatier: art`
+ __________
+ |#|#|#|#|#|
+ |#|#|#|#|#|
+ |CHOCOLATE|`,
+  department: art`
+ _|_STORE_|_
+ |[][][][][]|
+ |[][][][][]|
+ |[][]||[][]|`,
+  winebar: art`
+  * . * . *
+  \_/ \_/ \_/
+ __|___|___|_
+ |:|:|:|:|:|`,
+  aquarium: art`
+ .---------.
+ | ><>  o  |
+ |  o  <>< |
+ |_Y_y__Y__|`,
+  concert: art`
+   ___.___
+  /  d b  \
+ / d  b  d \
+ |_||_||_||_|`,
+  themepark: art`
+   __    .-.
+  /  \__/ | \
+ /  /\  (-+-)
+ |_/  \__\|/`,
+  depot: art`
+ ____________
+ |DISTRIBUTE|
+ |[=][=][=] |
+ |_||_||_||_|`,
+  arcade: art`
+  *ARCADE*
+ |[##][##]|
+ | o+  o+ |
+ |__|  |__|`,
+  cinema: art`
+ .:MOVIES:.
+ |--------|
+ | |>  <| |
+ |__|  |__|`,
+  sports: art`
+  .-------.
+ /_|__|__|_\
+ |  ( o )  |
+ \_|__|__|_/`,
+  casino: art`
+  $ LUCKY $
+ |[7][7][7]|
+ | ()  ()  |
+ |___||____|`,
+  warehouse: art`
+  ___/\____
+ |  STORE  |
+ |[==] [==]|
+ |_||_|_||_|`,
+  builders: art`
+  __|_____
+    |    |
+   /|\   J
+ _/_|_\_[#]`,
+  fire: art`
+  __(!)___
+ |  FIRE  |
+ |[====]| |
+ |[====]|_|`,
+  dump: art`
+      ~  ~
+   _.:;:._
+ .:%;&#:%;:.
+ ===========`,
+};
+/** Field rows at each stage of growth. */
+const FIELD: Partial<Record<Good, string[]>> = {
+  strawberry: ['.', ',', 'v', '%'], corn: ['.', 'i', 'l', 'Y'], pumpkin: ['.', '~', 'o', 'O'], agave: ['.', 'v', 'w', 'W'],
+  apple: ['.', 't', 'T', '&'], timber: ['.', 'i', '^', 'A'], mushroom: ['.', ',', 'n', 'm'], melon: ['.', '~', 'o', '@'], wheat: ['.', ',', '|', '#'], potato: ['.', ',', 'w', '8'], carrot: ['.', '\'', 'v', 'V'], rice: ['~', 'i', '!', 'f'], saffron: ['.', ',', 'i', '*'], grape: ['.', 't', 'Y', '%'], coffee: ['.', 'i', 'f', '&'], cocoa: ['.', 'i', 'T', '0'], wool: ['.', 'o', 'e', '@'],
+};
+/** Upgraded structures grow a roof line at level 2 and a frontage at level 3. Each is 11 characters wide. */
+const TRIM: Record<Category, { roof: [string, string]; front: string }> = {
+  housing: { roof: [' ,@,   ,@, ', ',@@,,*,,@@,'], front: '@=@=[ ]=@=@' },
+  agriculture: { roof: ['+-+-+-+-+-+', '#=#=#=#=#=#'], front: '#=#=[ ]=#=#' },
+  manufacturing: { roof: ['  (~) (~)  ', ' (~)||(~)||'], front: '=o=o=o=o=o=' },
+  food: { roof: ['\\/\\/\\/\\/\\/v', '*\\/*\\/*\\/*v'], front: '%=%=[ ]=%=%' },
+  entertainment: { roof: [' *  . .  * ', '*.*.*.*.*.*'], front: '*=*=[ ]=*=*' },
+  infrastructure: { roof: ['  |>   |>  ', '|> |>*|> |>'], front: '===[   ]===' },
+};
+export const withTrim = (pic: string, cat: Category, level: number) =>
+  level < 2 ? pic : [' ' + TRIM[cat].roof[level > 2 ? 1 : 0], ...pic.split('\n').slice(-4), ...(level > 2 ? [' ' + TRIM[cat].front] : [])].join('\n');
+
+/** Structures whose colour differs from their category. */
+export const colorOf = (def: string, cat: Category, frozen = false) => (def === 'camp' ? '#d8cfa8' : def === 'lake' ? (frozen ? '#e3f2f8' : '#86cdee') : CATEGORY[cat].color);
+/** Water that ripples, with an o for each swimmer and a line for each angler. */
+export function lakeArt(beat: number, people: ('swim' | 'fish' | 'skate')[], frozen: boolean): string {
+  const rows: string[][] = Array.from({ length: 4 }, (_, r) => Array.from({ length: 11 }, (_, c) => (frozen ? ((c + r * 4) % 9 ? ' ' : '/') : (c + r + beat) % 3 ? ' ' : '~')));
+  people.slice(0, 9).forEach((what, i) => {
+    // Anglers sit along the bank. Everyone else is out on the water, drifting a little.
+    if (what === 'fish') { rows[3][(i * 4 + 1) % 11] = 'J'; return; }
+    rows[(i * 2) % 3][(i * 4 + 2 + (beat + i) % 2) % 11] = what === 'swim' ? 'o' : 'x';
+  });
+  return rows.map((r) => ' ' + r.join('')).join('\n');
+}
+export function artOf(x: Structure): string {
+  if (x.buildLeft > 0) {
+    const n = Math.floor((1 - x.buildLeft / x.buildTotal) * 4);
+    const full = (ART[x.def] ?? ' ________\n |      |\n |      |\n |______|').split('\n');
+    return full.map((l, i) => (i >= 4 - n ? l : i === 0 ? '  /|\\  |__' : '  |#|  |  ')).join('\n');
+  }
+  if (!x.farm) return ART[x.def] ?? '';
+  const { phase, progress, crop } = x.farm, set = FIELD[crop]!;
+  if (phase === 'till') return Array.from({ length: 4 }, (_, i) => (progress / 25 > i ? ' ==========' : ' . . . . . ')).join('\n');
+  if (phase === 'plant') return Array.from({ length: 4 }, (_, i) => (progress / 25 > i ? ' .:.:.:.:.:' : ' ==========')).join('\n');
+  if (phase === 'harvest') return Array.from({ length: 4 }, (_, i) => (progress / 25 > i ? ' ----------' : ' ' + (set[3] + ' ').repeat(5))).join('\n');
+  if (x.def === 'greenhouse') return [' /\\/\\/\\/\\/\\', ...Array.from({ length: 3 }, (_, i) => ' |' + (set[Math.min(3, Math.floor((progress + i * 8) / 30))] + ' ').repeat(4) + '|')].join('\n');
+  // Rows ripen from the front so progress is visible at a glance.
+  return Array.from({ length: 4 }, (_, i) => ' ' + (set[Math.min(3, Math.floor((progress + i * 8) / 30))] + ' ').repeat(5)).join('\n');
+}
+export const FLAMES = ['  ( ) (  )\n (  ) )( )\n )(^)(^^)(\n(^^^)(^^^^)', '  ) ( )  (\n ( )( ( ) \n (^)(^)(^)\n(^^^^)(^^^)'];
+
+export const GOOD_COLOR: Record<Good, string> = {
+  strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', timber: '#8a5a33',
+  mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', clothes: '#4d7fd6',
+};
+export const SCENE: Record<SceneKind, string> = {
+  busker: '♪ \\o/ ♪', ducks: '>o) >o >o >o', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
+};
+export const WEATHER: Record<Weather, { icon: string; label: string }> = {
+  clear: { icon: '\\o/', label: 'Clear' }, cloudy: { icon: '(~)', label: 'Cloudy' }, rain: { icon: '///', label: 'Rain' },
+  storm: { icon: '/z/', label: 'Storm' }, snow: { icon: '***', label: 'Snow' },
+};
+export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
+const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
+export const shirt = (id: number) => SHIRTS[id % SHIRTS.length];

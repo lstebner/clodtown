@@ -1,0 +1,319 @@
+import { blockOf, campWithRoom, isCamp } from './camp';
+import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { borrow, canBorrow, isBehind } from './bank';
+import { trackPeak, xpFor, xpOf } from './level';
+import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, START_CROPS, START_UNLOCKED } from './data';
+import { lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
+import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
+import { updateStructures } from './production';
+import { takeCard, updateTown } from './town';
+import type { Command, Emit, GameState, Good, Person, Result, SimEvent, Structure } from './types';
+import { cell, cellPos, clamp, defOf, districtAt, doorById, doorOf, earn, inMap, index, isBuilt, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think } from './util';
+
+export function createState(seed = 1, town = 'Modtown'): GameState {
+  const s: GameState = {
+    version: SAVE_VERSION, seed, rng: seed | 0, nextId: 1, rev: 0, town, time: 7 * 60, cash: START_CASH,
+    weather: 'clear', weatherUntil: 7 * 60 + 600, rainedUntil: 0,
+    districts: ['home'],
+    owned: Array.from({ length: WORLD.cols * WORLD.rows }, (_, i) => {
+      const { c, r } = cellPos(i);
+      return c >= START_LAND.c0 && c <= START_LAND.c1 && r >= START_LAND.r0 && r <= START_LAND.r1;
+    }),
+    landBought: 0, structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
+    unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
+    market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
+    keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
+    streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, loans: [],
+    stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0 },
+  };
+  s.streets = nameRoads(s);
+  // Somewhere to live and something growing, so there is life from the first second.
+  const flats = place(s, 'apartment', 1, 2); flats.name = 'Founders House';
+  const farm = place(s, 'farm', 2, 1);
+  flats.buildLeft = farm.buildLeft = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = makePerson(s, 'resident');
+    settle(s, p, flats);
+    p.pos = doorOf(flats); p.at = flats.id; p.wallet = 90;
+  }
+  s.rev++;
+  jobHunt(s);
+  s.rev++;
+  s.log = [];
+  log(s, 'The first four residents have unpacked. The farm is hiring.', 'good');
+  return s;
+}
+
+// ---- prices the UI needs to show
+export interface Quote { /** Everything payable now. */ cost: number; cash: number; lumber: number; own: number; buy: number; buyCost: number }
+/** Splits a listed price into cash and lumber, using the town's lumber before buying more. */
+function split(s: GameState, full: number, site?: Structure): Quote {
+  const lumber = Math.max(1, Math.round((full * LUMBER_SHARE) / LUMBER_PRICE));
+  const own = Math.min(lumber, townLumber(s, site)), buy = lumber - own, buyCost = buy * lumberPrice(s);
+  const cash = full - lumber * LUMBER_PRICE;
+  return { cost: cash + buyCost, cash, lumber, own, buy, buyCost };
+}
+export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
+export const upgradeQuote = (s: GameState, x: Structure) => split(s, Math.round(isCamp(x) ? STRUCTURES.apartment.cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]), x);
+export const landCost = (s: GameState) => Math.round((200 + s.landBought * 35) * mod(s, 'land'));
+export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
+export function districtState(s: GameState, id: string): 'open' | 'sale' | 'later' {
+  if (s.districts.includes(id)) return 'open';
+  return DISTRICTS.find((d) => d.id === id)?.needs.some((n) => s.districts.includes(n)) ? 'sale' : 'later';
+}
+export function canBuyLand(s: GameState, c: number, r: number) {
+  return isOpen(s, c, r) && !s.owned[cell(c, r)]
+    && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => inMap(c + dc, r + dr) && s.owned[cell(c + dc, r + dr)]);
+}
+/** Unfinished sites give back most of their cash; lumber still on the road is refunded too. */
+export function refundOf(s: GameState, x: Structure) {
+  const full = defOf(x).cost, onRoad = Object.values(s.vehicles).reduce((n, v) => n + (v.target === x.id ? v.value ?? 0 : 0), 0);
+  return Math.round((isBuilt(x) ? full * REFUND : full * (1 - LUMBER_SHARE) * 0.9) + onRoad * 0.9);
+}
+const short = (s: GameState, cost: number) => {
+  const need = Math.ceil(cost - s.cash);
+  return no(`You need $${need} more.${canBorrow(s) >= need ? ' The bank could lend it.' : ''}`);
+};
+
+const no = (error: string): Result => ({ ok: false, error });
+const OK: Result = { ok: true };
+
+export function apply(s: GameState, cmd: Command): Result {
+  const x = 'id' in cmd && typeof cmd.id === 'number' ? s.structures[cmd.id] : undefined;
+  const p = 'person' in cmd ? s.people[cmd.person] : undefined;
+  switch (cmd.type) {
+    case 'build': {
+      if (!STRUCTURES[cmd.def] || !s.unlocked.includes(cmd.def)) return no('That blueprint is still locked.');
+      if (!inMap(cmd.c, cmd.r) || !s.owned[cell(cmd.c, cmd.r)]) return no("You don't own that block yet.");
+      if (index(s).grid.has(cell(cmd.c, cmd.r))) return no('That block is taken.');
+      const q = quote(s, cmd.def);
+      if (s.cash < q.cost) return short(s, q.cost);
+      earn(s, -q.cash);
+      const site = place(s, cmd.def, cmd.c, cmd.r);
+      site.lumberDue = q.lumber;
+      supplySite(s, site, q.lumber);
+      return { ok: true, id: site.id };
+    }
+    case 'buyLand': {
+      if (!canBuyLand(s, cmd.c, cmd.r)) return no('Land has to touch a block you own.');
+      if (s.cash < landCost(s)) return short(s, landCost(s));
+      earn(s, -landCost(s)); s.landBought++; s.owned[cell(cmd.c, cmd.r)] = true;
+      return OK;
+    }
+    case 'buyDistrict': {
+      const d = DISTRICTS.find((q) => q.id === cmd.id);
+      if (!d || districtState(s, d.id) === 'open') return no('The town already has that district.');
+      if (districtState(s, d.id) === 'later') return no(`Buy ${d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.`);
+      if (s.cash < districtCost(s)) return short(s, districtCost(s));
+      earn(s, -districtCost(s));
+      s.districts.push(d.id);
+      for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d) s.owned[i] = true; }
+      log(s, `${s.town} has grown: the ${d.name} district is open for building.`, 'good');
+      return OK;
+    }
+    case 'demolish': {
+      if (!x) return no('That structure is gone.');
+      earn(s, refundOf(s, x));
+      demolish(s, x);
+      return OK;
+    }
+    case 'upgrade': {
+      if (!x || !isBuilt(x)) return no('Wait until it is finished.');
+      if (x.level >= MAX_LEVEL) return no('Already at the top level.');
+      if (x.upgrading) return no('An upgrade is already on the way.');
+      const q = upgradeQuote(s, x);
+      if (s.cash < q.cost) return short(s, q.cost);
+      earn(s, -q.cash);
+      x.upgrading = true; x.lumberDue = q.lumber;
+      supplySite(s, x, q.lumber);
+      return OK;
+    }
+    case 'setPrice': if (!x) return no('That structure is gone.'); x.price = clamp(cmd.price, 0.5, 1.5); return OK;
+    case 'setSlots': {
+      if (!x) return no('That structure is gone.');
+      x.slots = clamp(Math.round(cmd.slots), 0, maxJobs(x));
+      const staff = Object.values(s.people).filter((q) => q.job === x.id);
+      for (const q of staff.slice(x.slots)) { q.job = null; interrupt(s, q); }
+      return OK;
+    }
+    case 'setCrop': {
+      if (!x?.farm || !CROPS[cmd.crop] || !defOf(x).crops!.includes(cmd.crop) || !s.crops.includes(cmd.crop)) return no("That farm can't grow this.");
+      if (x.farm.crop === cmd.crop) return OK;
+      // Per the design doc, changing crops destroys what is in progress. The barn is cleared too.
+      delete x.stock[x.farm.crop];
+      s.jobs = s.jobs.filter((j) => j.from !== x.id || j.loaded);
+      x.farm = { crop: cmd.crop, phase: 'till', progress: 0, harvests: 0, compost: false };
+      return OK;
+    }
+    case 'rename': if (!x) return no('That structure is gone.'); x.name = cmd.name.trim().slice(0, 24) || defOf(x).name; return OK;
+    case 'renameTown': s.town = cmd.name.trim().slice(0, 24) || 'Modtown'; return OK;
+    case 'assignJob': {
+      if (!p || p.kind !== 'resident') return no('Only residents can work.');
+      if (cmd.job === null) { p.job = null; p.pinned = false; interrupt(s, p); return OK; }
+      const to = s.structures[cmd.job];
+      if (!to || !isBuilt(to)) return no('That workplace is not open.');
+      if (p.job === to.id) return OK;
+      if (Object.values(s.people).filter((q) => q.job === to.id).length >= to.slots) return no(`${to.name} has no open positions.`);
+      hire(s, p, to); p.pinned = true; interrupt(s, p);
+      return OK;
+    }
+    case 'evict': {
+      if (!p || p.kind !== 'resident') return no('They do not live here.');
+      leaveTown(s, p);
+      log(s, `${p.name} was asked to leave town.`, 'bad');
+      return OK;
+    }
+    case 'invite': {
+      if (!p || p.kind !== 'visitor') return no('They already live here.');
+      if (p.happiness < 50) return no(`${p.name} isn't enjoying the visit enough to stay.`);
+      const home = vacancy(s);
+      if (!home) return no('There are no free beds.');
+      settle(s, p, home);
+      return OK;
+    }
+    case 'pickCard': {
+      const o = s.offers.find((q) => q.id === cmd.offer);
+      if (!o || !o.cards.includes(cmd.card)) return no('That offer is gone.');
+      s.offers = s.offers.filter((q) => q !== o);
+      takeCard(s, cmd.card);
+      return OK;
+    }
+    case 'setKeep': s.keep[cmd.good] = clamp(Math.round(cmd.keep), 0, 9999); return OK;
+    case 'buyLumber': {
+      const qty = Math.floor(cmd.qty), spot = lumberRoom(s);
+      if (!(qty > 0)) return no('Pick an amount to buy.');
+      if (!spot || spot.room < qty) return no(spot ? 'Your warehouses are too full.' : 'You need an open warehouse to store it.');
+      if (s.cash < qty * lumberPrice(s)) return short(s, qty * lumberPrice(s));
+      sendSupplier(s, spot.to, qty);
+      return OK;
+    }
+    case 'borrow': {
+      if (isBehind(s)) return no('Catch up on missed payments first.');
+      if (!(cmd.amount >= 100)) return no('The smallest loan is $100.');
+      if (cmd.amount > canBorrow(s)) return no("That is over the town's limit. It grows with population and rating.");
+      borrow(s, Math.round(cmd.amount));
+      return OK;
+    }
+    case 'repay': {
+      const l = s.loans.find((q) => q.id === cmd.id);
+      if (!l) return no('That loan is already paid.');
+      if (s.cash < l.left) return no(`You need $${Math.ceil(l.left - s.cash)} more to pay it off.`);
+      earn(s, -l.left); s.loans = s.loans.filter((q) => q !== l);
+      log(s, `A $${l.amount} loan is paid off.`, 'good');
+      return OK;
+    }
+    case 'acceptOrder': { const o = s.orders.find((q) => q.id === cmd.id); if (!o) return no('That order has expired.'); o.accepted = true; return OK; }
+    case 'declineOrder': s.orders = s.orders.filter((q) => q.id !== cmd.id); return OK;
+  }
+}
+
+function leaveTown(s: GameState, p: Person) {
+  const wasStar = p.star;
+  p.kind = 'visitor'; p.home = null; p.job = null; p.workFrom = null; p.wants = []; p.happiness = Math.min(p.happiness, 40);
+  if (wasStar) { s.perks = s.perks.filter((k) => k !== wasStar); p.star = undefined; }
+  for (const id of p.friends) { const f = s.people[id]; if (f) f.friends = f.friends.filter((q) => q !== p.id); }
+  p.friends = [];
+  interrupt(s, p);
+}
+
+function demolish(s: GameState, x: Structure) {
+  s.jobs = s.jobs.filter((j) => j.to !== x.id && (j.from !== x.id || j.loaded));
+  for (const v of Object.values(s.vehicles)) {
+    if (v.home === x.id) {
+      s.jobs = s.jobs.filter((j) => j.vehicle !== v.id);
+      releaseCrew(s, v);
+      delete s.vehicles[v.id];
+    } else if (v.kind === 'supplier' && v.target === x.id) {
+      // Already refunded: turn around.
+      v.cargo = 0; v.good = null; v.target = null; v.value = 0; v.state = 'toHome'; v.trip = makeTrip(s, v.pos, doorById(s, 0), DRIVE_SPEED);
+    } else if (v.target === x.id) v.target = null;
+  }
+  delete s.structures[x.id];
+  s.rev++;
+  for (const p of Object.values(s.people)) {
+    if (p.job === x.id) { p.job = null; if (p.doing === 'work') interrupt(s, p); }
+    if (p.at === x.id || p.target === x.id) interrupt(s, p);
+    if (p.home !== x.id) continue;
+    p.home = null;
+    const next = vacancy(s), camp = next || isCamp(x) ? undefined : campWithRoom(s, 1, blockOf(x));
+    if (next) { p.home = next.id; interrupt(s, p); }
+    else if (camp) { p.home = camp.id; think(s, p, 'Lost my home. At least I have a tent.', 'bad'); interrupt(s, p); }
+    else leaveTown(s, p);
+  }
+  log(s, isCamp(x) ? 'The campers were asked to move on.' : `${x.name} was demolished.`, 'meh');
+}
+
+/** Advances the town by one game minute. */
+export function tick(s: GameState, emit: Emit = () => {}) {
+  s.time++;
+  updateTown(s, emit);
+  updateStructures(s, emit);
+  updateLogistics(s, emit);
+  updatePeople(s, emit);
+  updateArrivals(s);
+}
+
+/** Version 2 made lumber a requirement and added loans. */
+function migrate1(s: GameState) {
+  s.version = 2; s.loans = [];
+  for (const x of Object.values(s.structures)) { x.lumberDue = 0; x.upgrading = false; }
+  if (s.keep.lumber === DEFAULT_KEEP) s.keep.lumber = LUMBER_KEEP;
+  // The Timber Trade card became a reward for the first sales goal.
+  if (s.goalsDone.includes(3)) for (const d of ['treefarm', 'mill']) if (!s.unlocked.includes(d)) s.unlocked.push(d);
+  s.taken = s.taken.filter((c) => c !== 'b-timber');
+  for (const o of s.offers) o.cards = [...new Set(o.cards.map((c) => (c === 'b-timber' ? 'c-cash' : c)))];
+}
+
+/** Version 3 replaced cards from certain goals with town levels. */
+function migrate2(s: GameState) {
+  s.version = 3; s.peakPop = 4; s.districts ??= ['home'];
+  s.stats.upgrades = Object.values(s.structures).reduce((n, x) => n + x.level - 1, 0);
+  trackPeak(s);
+  // Start at the level the town has already earned. Its past cards count as those levels' cards.
+  for (s.level = 1; xpOf(s) >= xpFor(s.level + 1);) s.level++;
+  for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);
+  for (const o of s.offers) o.reason = 'Saved card';
+}
+
+/** Version 4 added districts, which needed a bigger map, and new goods. */
+function migrate3(s: GameState) {
+  s.version = 4; s.districts = ['home'];
+  const old = s.owned;
+  if (old.length === COLS * ROWS) {
+    s.owned = Array.from({ length: WORLD.cols * WORLD.rows }, () => false);
+    old.forEach((own: boolean, i: number) => { s.owned[cell(i % COLS, Math.floor(i / COLS))] = own; });
+  }
+  for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
+/** Version 5 named the roads and added new crops. */
+function migrate4(s: GameState) {
+  s.version = 5; s.streets = nameRoads(s);
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
+/** What a UI talks to: read `state`, send commands, listen for events. */
+export class Game {
+  private listeners = new Set<Emit>();
+  constructor(public state: GameState = createState()) {}
+  on(fn: Emit) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+  private emit = (e: SimEvent) => { for (const fn of this.listeners) fn(e); };
+  step(n = 1) { for (let i = 0; i < n; i++) tick(this.state, this.emit); }
+  dispatch(cmd: Command): Result {
+    const r = apply(this.state, cmd);
+    this.state.rev++;
+    return r;
+  }
+  save() { return JSON.stringify(this.state); }
+  static load(json: string): Game | null {
+    try {
+      const s = JSON.parse(json) as GameState;
+      if (s?.version === 1) migrate1(s);
+      if (s?.version === 2) migrate2(s);
+      if (s?.version === 3) migrate3(s);
+      if (s?.version === 4) migrate4(s);
+      return s?.version === SAVE_VERSION ? new Game(s) : null;
+    } catch { return null; }
+  }
+}
