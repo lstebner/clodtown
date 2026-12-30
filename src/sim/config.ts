@@ -15,6 +15,9 @@ export const DISTRICT_PRICES = [20000, 35000, 55000, 80000, 110000];
 export const START_LAND = { c0: 0, c1: 4, r0: 1, r1: 4 };
 export const GATE = { x: 0, y: 3 };
 export const START_CASH = 5500;
+/** In a new town the first few buildings go up in at most this many minutes. */
+export const QUICK_BUILDS = 2;
+export const QUICK_BUILD_TIME = 90;
 export const WALK_SPEED = 0.05;
 export const DRIVE_SPEED = 0.15;
 export const WAGE = 52;

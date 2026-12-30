@@ -1,5 +1,5 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { trackPeak, xpFor, xpOf } from './level';
 import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, START_CROPS, START_UNLOCKED } from './data';
@@ -7,10 +7,10 @@ import { lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLum
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
 import { takeCard, updateTown } from './town';
-import type { Command, Emit, GameState, Good, Person, Result, SimEvent, Structure } from './types';
+import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
 import { cell, cellPos, clamp, defOf, districtAt, doorById, doorOf, earn, inMap, index, isBuilt, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think } from './util';
 
-export function createState(seed = 1, town = 'Modtown'): GameState {
+export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
   const s: GameState = {
     version: SAVE_VERSION, seed, rng: seed | 0, nextId: 1, rev: 0, town, time: 7 * 60, cash: START_CASH,
     weather: 'clear', weatherUntil: 7 * 60 + 600, rainedUntil: 0,
@@ -27,6 +27,22 @@ export function createState(seed = 1, town = 'Modtown'): GameState {
     stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0 },
   };
   s.streets = nameRoads(s);
+  if (opening === 'fresh') {
+    // The money the home and farm would have cost, for the player to spend their own way.
+    s.cash += STRUCTURES.apartment.cost + STRUCTURES.farm.cost;
+    s.guide = { met: false, helped: [] }; s.quick = QUICK_BUILDS;
+    const camp = campWithRoom(s, 1)!;
+    for (let i = 0; i < 4; i++) {
+      const p = makePerson(s, 'resident');
+      settle(s, p, camp);
+      // They walk in through the gate, one after another.
+      p.at = null; p.until = s.time + 1 + i * 5; p.wallet = 90; p.hunger = Math.min(p.hunger, 25);
+    }
+    s.rev++;
+    s.log = [];
+    log(s, 'Four founders have arrived with tents and big plans.', 'good');
+    return s;
+  }
   // Somewhere to live and something growing, so there is life from the first second.
   const flats = place(s, 'apartment', 1, 2); flats.name = 'Founders House';
   const farm = place(s, 'farm', 2, 1);
@@ -91,6 +107,7 @@ export function apply(s: GameState, cmd: Command): Result {
       earn(s, -q.cash);
       const site = place(s, cmd.def, cmd.c, cmd.r);
       site.lumberDue = q.lumber;
+      if (s.quick) { s.quick--; site.buildLeft = site.buildTotal = Math.min(site.buildTotal, QUICK_BUILD_TIME); }
       supplySite(s, site, q.lumber);
       return { ok: true, id: site.id };
     }
@@ -146,6 +163,8 @@ export function apply(s: GameState, cmd: Command): Result {
       return OK;
     }
     case 'rename': if (!x) return no('That structure is gone.'); x.name = cmd.name.trim().slice(0, 24) || defOf(x).name; return OK;
+    case 'meet': if (p && s.guide) s.guide.met = true; return OK;
+    case 'endGuide': s.guide = undefined; return OK;
     case 'renameTown': s.town = cmd.name.trim().slice(0, 24) || 'Modtown'; return OK;
     case 'assignJob': {
       if (!p || p.kind !== 'resident') return no('Only residents can work.');

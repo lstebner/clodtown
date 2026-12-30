@@ -1,4 +1,4 @@
-import { MAX_LEVEL, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { guideNow, MAX_LEVEL, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -24,6 +24,17 @@ export function botTurn(g: Game, upgrades = true) {
   for (const o of [...s.offers]) g.dispatch({ type: 'pickCard', offer: o.id, card: o.cards[0] });
   for (const o of s.orders) if (!o.accepted) g.dispatch({ type: 'acceptOrder', id: o.id });
   if (s.cash < 500 && !s.loans.length && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
+  if (s.guide) {
+    // Do as the guide says until it has nothing left to ask for.
+    if (!s.guide.met) g.dispatch({ type: 'meet', person: ix.people[0]?.id ?? 0 });
+    const step = guideNow(s);
+    if (step?.short && step.loan) g.dispatch({ type: 'borrow', amount: Math.ceil(step.short / 100) * 100 });
+    if (step?.def && step.state === 'todo') {
+      const i = s.owned.findIndex((own, k) => own && !ix.grid.has(k));
+      if (i >= 0) g.dispatch({ type: 'build', def: step.def, ...cellPos(i) });
+      return;
+    }
+  }
   if (upgrades) upgradeBest(g);
   if (ix.structures.filter((x) => !isBuilt(x)).length >= s.districts.length) return;
   const n = (d: string) => ix.structures.filter((x) => x.def === d).length;

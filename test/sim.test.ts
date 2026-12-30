@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent } from '../src/sim';
+import { ALL_GOODS, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent } from '../src/sim';
 import { isDaytime } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
@@ -642,4 +642,73 @@ describe('new field crops', () => {
     g.dispatch({ type: 'pickCard', offer: 99, card: 'b-roots' });
     expect(s.crops).toEqual(expect.arrayContaining(['potato', 'carrot']));
   });
+});
+
+describe('a fresh start', () => {
+  const fresh = (seed = 1) => new Game(createState(seed, 'Newtown', 'fresh'));
+  const state = (g: Game, id: string) => guideSteps(g.state).find((q) => q.id === id)?.state;
+  const lots = (g: Game) => g.state.owned.flatMap((o, i) => (o && !index(g.state).grid.has(i) ? [cellPos(i)] : []));
+  const run = (g: Game, days: number) => { for (let m = 1; m <= days * DAY; m++) { g.step(); if (m % 60 === 0) botTurn(g); } };
+  it('has four founders walking in, tents, and nothing else', () => {
+    const g = fresh(), s = g.state;
+    expect(index(s).structures.map((x) => x.def)).toEqual(['camp']);
+    expect(index(s).people.filter((p) => p.kind === 'resident' && p.at === null)).toHaveLength(4);
+    expect(s.cash).toBe(createState(1).cash + STRUCTURES.apartment.cost + STRUCTURES.farm.cost);
+    g.step(30);
+    expect(index(s).people.some((p) => p.trip)).toBe(true);
+  });
+  it('gets the first home open within three game hours, and the camp packs up', () => {
+    const g = fresh();
+    g.dispatch({ type: 'build', def: 'apartment', ...lots(g)[0] });
+    g.step(180);
+    expect(state(g, 'apartment')).toBe('done');
+    g.step(60);
+    expect(index(g.state).structures.map((x) => x.def)).toEqual(['apartment']);
+  });
+  it('accepts steps in any order', () => {
+    const g = fresh();
+    expect(guideNow(g.state)?.id).toBe('apartment');
+    g.dispatch({ type: 'build', def: 'farm', ...lots(g)[0] });
+    expect(state(g, 'farm')).toBe('wait');
+    expect(guideNow(g.state)?.id).toBe('apartment');
+    g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
+    expect(state(g, 'meet')).toBe('done');
+  });
+  it('is finished within a few days by following it, on several seeds', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const g = fresh(seed);
+      let day = 0;
+      while (g.state.guide && day < 10) { run(g, 1); day++; }
+      expect(g.state.guide, `seed ${seed}`).toBeUndefined();
+      expect(day).toBeLessThanOrEqual(6);
+      expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
+    }
+  }, 20000);
+  it('can be skipped, and survives a save', () => {
+    const g = Game.load(fresh().save())!;
+    expect(guideNow(g.state)?.id).toBe('apartment');
+    g.dispatch({ type: 'endGuide' });
+    expect(guideSteps(g.state)).toEqual([]);
+  });
+  it('leaves the settled opening and older towns alone', () => {
+    const s = createState(1);
+    expect(s.guide).toBeUndefined();
+    expect(index(s).structures.map((x) => x.def)).toEqual(['apartment', 'farm']);
+  });
+  const spend = (def: string) => (g: Game) => { for (const at of lots(g)) if (!g.dispatch({ type: 'build', def, ...at }).ok) break; };
+  const mistakes: Record<string, (g: Game) => void> = {
+    'only parks': spend('park'), 'only arcades': spend('arcade'), 'only warehouses': spend('warehouse'), 'only restaurants': spend('diner'),
+    'only land': (g) => { for (let i = 0; i < 60; i++) for (let c = 0; c < 10; c++) for (let r = 0; r < 6; r++) g.dispatch({ type: 'buyLand', c, r }); },
+    'sending the founders away': (g) => { g.dispatch({ type: 'demolish', id: index(g.state).structures[0].id }); },
+    'doing nothing for a week': (g) => g.step(7 * DAY),
+  };
+  for (const [name, blunder] of Object.entries(mistakes)) it(`can recover from ${name}`, () => {
+    const g = fresh(2);
+    blunder(g);
+    // Clear a few blocks if everything is full, as a player would.
+    for (const x of index(g.state).structures.filter((q) => !isCamp(q)).slice(0, 5)) if (lots(g).length < 5) g.dispatch({ type: 'demolish', id: x.id });
+    run(g, 20);
+    expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
+    expect(index(g.state).people.filter((p) => p.kind === 'resident').length).toBeGreaterThan(5);
+  }, 20000);
 });

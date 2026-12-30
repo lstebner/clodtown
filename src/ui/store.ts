@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Game, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, type Mood } from '../sim';
+import { Game, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, type Mood, type Opening } from '../sim';
 
 export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
@@ -13,7 +13,7 @@ try { if (saved && !saved.startsWith(`{"version":${SAVE_VERSION},`)) localStorag
 
 /** UI-only state. Nothing here is saved with the town. */
 export const ui = {
-  game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0)),
+  game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
   speed: 1, fastNights: true,
   tab: 'build' as Tab, selection: null as Selection, placing: null as string | null,
   dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'menu' | null,
@@ -61,8 +61,8 @@ const attach = () => { for (const l of listeners) ui.game.on(l); };
 export function onSim(l: Listener) { listeners.push(l); ui.game.on(l); }
 attach();
 
-export function newTown(name: string) {
-  ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown'));
+export function newTown(name: string, opening: Opening = 'fresh') {
+  ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
   Object.assign(ui, { selection: null, placing: null, dialog: null, tab: 'build', speed: 1 });
   save(); refresh();

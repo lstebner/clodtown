@@ -224,7 +224,7 @@ export type Metric = 'pop' | 'built' | 'visitors' | 'sales' | 'exports' | 'deliv
 export interface Milestone { metric: Metric; target: number; text: string; cash: number }
 /** Worked through in order. After the last one, milestones are generated. */
 export const MILESTONES: Milestone[] = [
-  { metric: 'built', target: 1, text: 'Build something. A Warehouse gets goods moving', cash: 200 },
+  { metric: 'built', target: 1, text: 'Build something', cash: 200 },
   { metric: 'harvests', target: 1, text: 'Bring in the first harvest', cash: 200 },
   { metric: 'deliveries', target: 1, text: 'Complete a truck delivery', cash: 300 },
   { metric: 'sales', target: 300, text: "Earn $300 in sales. Try a Farmer's Stand or an Arcade", cash: 300 },

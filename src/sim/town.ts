@@ -1,3 +1,4 @@
+import { checkGuide, helpGuide } from './guide';
 import { isCamp } from './camp';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, LEVEL_RENT, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
 import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
@@ -189,6 +190,7 @@ function daily(s: GameState, emit: Emit) {
   for (const g of ALL_GOODS) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
 
   collectLoans(s, emit);
+  helpGuide(s, emit);
 
   // Going broke is a setback, never the end. The bank comes first; the grant is the last resort.
   s.brokeDays = s.cash < 0 ? s.brokeDays + 1 : 0;
@@ -247,7 +249,8 @@ function hourly(s: GameState, emit: Emit) {
 export function updateTown(s: GameState, emit: Emit) {
   if (s.time >= s.weatherUntil) nextWeather(s);
   updateScenes(s);
-  if (s.time % 10 === 0) { checkGoals(s, emit); checkLevel(s, emit); }
+  if (s.time % 10 === 0) { checkGoals(s, emit);
+  if (s.guide && s.time % 10 === 0) checkGuide(s, emit); checkLevel(s, emit); }
   if (s.time % 60 === 0) hourly(s, emit);
   if (s.time % DAY === 0) daily(s, emit);
 }

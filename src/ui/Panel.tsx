@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  addressOf, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsOf, calendar, comboOf, dayOf, defOf,
+  addressOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsOf, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
@@ -45,6 +45,7 @@ const lumberText = (q: Quote) => !q.buy ? `Uses ${q.lumber} of your lumber` : q.
 
 // ---- tabs
 function Build() {
+  const next = guideNow(st()), wanted = next?.state === 'todo' ? next.def : undefined;
   const s = st(), lot = ui.selection?.kind === 'lot' && s.owned[cell(ui.selection.c, ui.selection.r)] ? ui.selection : null;
   const locked = STRUCTURE_LIST.filter((d) => !s.unlocked.includes(d.id)).length;
   const choose = (def: string) => {
@@ -58,9 +59,9 @@ function Build() {
       return defs.length > 0 && <Section key={cat} title={CATEGORY[cat].label}>
         {defs.map((d) => {
           const q = quote(s, d.id);
-          return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost} onClick={() => choose(d.id)}>
+          return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''} ${wanted === d.id ? 'wanted' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost} onClick={() => choose(d.id)}>
             <pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre>
-            <span><b>{d.name}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
+            <span><b>{d.name}{wanted === d.id && <i class="next">Next</i>}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
               <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`].filter(Boolean).join(', ')}</small>
               <small class="facts">{lumberText(q)}</small></span>
           </button>;
@@ -83,8 +84,8 @@ function Town() {
       <p class="hint">How the town earns XP:</p>
       {xpParts(s).map((p) => <div class="row" key={p.label}><span>{p.label}<small class="each"> {p.each}</small></span><em>{p.value.toLocaleString('en-US')}</em></div>)}
     </Section>
-    <Section title="Goals">
-      {activeGoals(s).map(({ i, goal, now }) => <div class="goal" key={i}>
+    <Section title={s.guide ? 'Getting started' : 'Goals'}>
+      {s.guide ? guideSteps(s).map((q) => <div class={`row step-${q.state}`} key={q.id}><span>{q.title}</span><em>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : q.reward ? money(q.reward) : 'To do'}</em></div>) : activeGoals(s).map(({ i, goal, now }) => <div class="goal" key={i}>
         <span>{goal.text}</span><em>{money(goal.cash)}, {XP.goal} XP</em><Bar v={now} max={goal.target} />
       </div>)}
     </Section>
@@ -234,6 +235,7 @@ function StructurePanel({ x }: { x: Structure }) {
 }
 
 function PersonPanel({ p }: { p: Person }) {
+  useEffect(() => { if (st().guide?.met === false) send({ type: 'meet', person: p.id }); }, [p.id]);
   const s = st(), res = p.kind === 'resident', job = p.job ? s.structures[p.job] : null;
   const jobs = index(s).structures.filter((x) => isBuilt(x) && defOf(x).jobs && (x.id === p.job || (index(s).staff.get(x.id)?.length ?? 0) < x.slots));
   return <>

@@ -14,3 +14,4 @@ export {
   maxJobs, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { isCamp } from './camp';
+export { guideNow, guideSteps, type GuideStep } from './guide';

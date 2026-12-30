@@ -57,6 +57,10 @@ records how its open questions were settled and what was added.
 - **A tent camp** for people with work but no home, or whose home was demolished. It appears by itself on a quiet
   empty block, pays nothing, and packs up once everyone has a bed. It can also be turned into apartments cheaply.
 
+- **An empty start:** four founders walk in and camp, and the player builds the first home and farm. A guide
+  (`guide.ts`) reads the town's state, so its steps can be done in any order. It pays through the first goals.
+  The older opening, with both already built, is a choice on the welcome screen.
+
 ## Architecture
 ```
 src/sim/   rules and state. Plain TypeScript, no DOM, no timers, seeded randomness.

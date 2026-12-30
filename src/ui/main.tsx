@@ -36,10 +36,10 @@ function CardFace({ c, go }: { c: CardDef; go: () => void }) {
 }
 
 function Dialog() {
-  const s = ui.game.state, ref = useRef<HTMLDialogElement>(null), name = useRef<HTMLInputElement>(null);
+  const s = ui.game.state, ref = useRef<HTMLDialogElement>(null), name = useRef<HTMLInputElement>(null), settled = useRef<HTMLInputElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   const close = () => set({ dialog: null });
-  const start = () => { const town = name.current?.value ?? ''; close(); send({ type: 'renameTown', name: town }); };
+  const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
     {ui.dialog === 'cards' && offer && <>
@@ -49,10 +49,10 @@ function Dialog() {
     </>}
     {ui.dialog === 'welcome' && <form onSubmit={(e) => { e.preventDefault(); start(); }}>
       <h2>Welcome, planner</h2>
-      <p>Four people live here and their farm is ready to plant. You decide what gets built. They decide everything else.</p>
-      <p>Start with a warehouse so trucks can move goods, then a farmer's stand and something fun. Click anyone or anything to see what it is up to.</p>
-      <p>As the town grows it levels up, and every level lets you pick a card with something new.</p>
+      <p>Four founders are walking into town with tents, some savings and nowhere to live. You decide what gets built, and where. They decide everything else.</p>
+      <p>A short guide will show you the ropes. As the town grows it levels up, and every level lets you pick a card with something new.</p>
       <label>Name your town<input ref={name} name="town" defaultValue="Modtown" maxLength={24} /></label>
+      <label class="check"><input type="checkbox" ref={settled} /> Skip the guide and start with a farm and apartments</label>
       <button class="main">Open the town</button>
     </form>}
     {ui.dialog === 'menu' && <>

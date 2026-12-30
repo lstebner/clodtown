@@ -2,10 +2,10 @@ import { DAY, Game, createState, index, statusOf } from '../src/sim';
 import { botTurn } from './bot';
 const days = Number(process.argv[2] ?? 40);
 for (const seed of process.argv[3] ? [Number(process.argv[3])] : [1, 2, 3]) {
-  const g = new Game(createState(seed)), t0 = Date.now();
+  const g = new Game(createState(seed, 'Modtown', process.argv.includes('settled') ? 'settled' : 'fresh')), t0 = Date.now();
   console.log(`\nseed ${seed}\nday  cash   in   out  pop  vis rating blocks goal`);
   for (let m = 1; m <= days * DAY; m++) {
-    g.step(); if (m % 60 === 0) botTurn(g, process.argv[4] !== 'noup');
+    g.step(); if (m % 60 === 0) botTurn(g, !process.argv.includes('noup'));
     const d = m / DAY, s = g.state, h = s.history.at(-1);
     if (Number.isInteger(d) && (d < 6 || d % 5 === 0)) {
       const res = Object.values(s.people).filter((p) => p.kind === 'resident');

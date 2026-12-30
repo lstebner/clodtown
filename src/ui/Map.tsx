@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, avenueName, isCamp, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, bedsOf, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
+  BIKE_FROM, guideNow, guideSteps, avenueName, isCamp, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, bedsOf, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
 import { FLAMES, colorOf, lakeArt, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
@@ -274,6 +274,20 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   );
 }
 
+/** What to do next in a new town. It sits above the map so it never covers a block. */
+function Guide() {
+  const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
+  if (!now) return null;
+  const def = now.state === 'todo' ? now.def : undefined;
+  return <div class="guide" role="status">
+    <ol>{steps.map((q) => <li key={q.id} class={`${q.state} ${q === steps.find((k) => k.id === now.id) ? 'now' : ''}`} title={q.title}>{q.state === 'done' ? 'ok' : q.state === 'wait' ? '..' : steps.indexOf(q) + 1}</li>)}</ol>
+    <p><b>{now.title}</b> {now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}{!now.short && now.reward > 0 && now.state === 'todo' && <em> Worth ${now.reward}.</em>}</p>
+    {now.short && now.loan && <button class="main" onClick={() => set({ tab: 'bank', selection: null, placing: null })}>Open the bank</button>}
+    {def && !now.short && <button class="main" aria-pressed={ui.placing === def} onClick={() => set({ placing: ui.placing === def ? null : def, tab: 'build', selection: null })}>{ui.placing === def ? 'Now click a block' : `Place ${STRUCTURES[def].name}`}</button>}
+    <button class="quiet" onClick={() => send({ type: 'endGuide' })}>Skip the guide</button>
+  </div>;
+}
+
 /** The map, with a bar beneath it for getting around and buying districts. */
 export function Stage() {
   const { game } = useUi(), s = game.state, [zoom, set1] = useState(1);
@@ -282,6 +296,7 @@ export function Stage() {
   const wide = b.c1 - b.c0 > COLS || b.r1 - b.r0 > ROWS;
   const fitAll = () => { centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.min(COLS / (b.c1 - b.c0), ROWS / (b.r1 - b.r0))); };
   return <div class="stage">
+    <Guide />
     <TownMap zoom={zoom} setZoom={setZoom} />
     <div class="getabout">
       <div class="places">{DISTRICTS.map((d) => {

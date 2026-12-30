@@ -104,9 +104,12 @@ export interface GameState {
   combos: string[];
   buzz: Record<string, { text: string; n: number; mood: Mood }>;
   log: LogEntry[]; history: Day[];
-  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; loans: Loan[];
+  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[] }; /** Fast buildings left. */ quick?: number; loans: Loan[];
   stats: { visitors: number; sales: number; exports: number; deliveries: number; built: number; harvests: number; upgrades: number };
 }
+
+/** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
+export type Opening = 'fresh' | 'settled';
 
 export type SimEvent =
   | { type: 'cash'; at: Point; amount: number }
@@ -125,6 +128,8 @@ export type Command =
   | { type: 'setCrop'; id: number; crop: Good }
   | { type: 'rename'; id: number; name: string }
   | { type: 'renameTown'; name: string }
+  | { type: 'meet'; person: number }
+  | { type: 'endGuide' }
   | { type: 'assignJob'; person: number; job: number | null }
   | { type: 'evict'; person: number }
   | { type: 'invite'; person: number }
