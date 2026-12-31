@@ -1,120 +1,351 @@
 # ModTown design
 
-ModTown is a relaxed town builder you mostly *watch*. You shape the town, and the
-people in it live their own lives. The source is the original idea doc. This file
-records how its open questions were settled and what was added.
+ModTown is a relaxed town builder you mostly *watch*. You shape the town, and the people in it live
+their own lives. It should feel like RollerCoaster Tycoon crossed with a fishtank.
+
+**How to use this document.** It explains how the game behaves, why, and what has been decided. It leaves
+out prices, times and formulas on purpose, because those change. Read them in the code:
+
+| To find or change | Look in |
+|---|---|
+| Speeds, scales, limits, calendar, map size | `src/sim/config.ts` |
+| Goods, crops, buildings, specialties, combos, cards, goals, districts, names | `src/sim/data.ts` |
+| The shape of saved state, and every command and event | `src/sim/types.ts` |
+| What the UI is allowed to use | `src/sim/index.ts` |
+| ASCII art, colours, icons | `src/ui/theme.ts` |
+
+Update this file when a rule or a decision changes, not when a number does.
+
+Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Time and weather](#time-and-weather) ·
+[Land and roads](#land-and-roads) · [Building](#building) · [People](#people) · [Goods and trucks](#goods-and-trucks) ·
+[Money](#money) · [Progress](#progress) · [Things that happen](#things-that-happen) · [A new town](#a-new-town) ·
+[Interface](#interface) · [Architecture](#architecture) · [Working on it](#working-on-it) ·
+[Decisions](#decisions) · [Known limits](#known-limits) · [Roadmap](#roadmap)
 
 ## Pillars
-1. **Fishtank first.** Everything that happens is visible on the map: people walk to
-   work, trucks carry actual goods, fires get actual fire trucks.
-2. **Autonomous, but you can nudge.** Residents find jobs, food and fun themselves.
-   You can click anyone to reassign, evict or invite them.
-3. **Never punishing.** No game over, no residents storming out. The bank
-   lends when money is short, and a relief grant steps in when it can't.
-4. **Every problem is legible.** If something is stuck, it says why.
+1. **Fishtank first.** What happens is visible on the map. People walk to work, trucks carry
+   actual goods, and fires get actual fire trucks. Prefer a rule the player can see over a hidden number.
+2. **Autonomous, but you can nudge.** Residents find jobs, food and fun themselves. The player can
+   reassign, evict or invite anyone, and never has to.
+3. **Never punishing.** There is no game over, and residents don't storm out. Every setback has a way back.
+4. **Every problem is legible.** If something is stuck, it says why and what would fix it. A new rule that
+   can hold something up needs a status message to go with it.
 
-## Open questions from the doc, answered
-| Question | Answer |
-|---|---|
-| Who assigns jobs: the player or the resident? | Residents apply on their own, weighing preference and distance. The player can override. |
-| How long is a day? | 1 tick = 1 game minute, 10 ticks a second, so about 2.4 real minutes at 1x. |
-| "Months match the normal calendar"? | 12 real month names, but 4 days each. At 365 days, one year would take 14 hours and you'd rarely see a season change. `DAYS_PER_MONTH` changes it. |
-| Do structures have their own bank accounts? | No. The town owns everything: sales come in, wages go out. Each structure keeps a ledger, including the value of goods it supplies, so a farm that feeds your shops doesn't look like a loss. This replaces the separate business and income taxes. Residents still pay rent. |
-| Can shops stock straight from farms, or only through a warehouse? | Either. A truck collects from the nearest place that has the goods. Trucks always come from a warehouse. |
-| One or two workers per truck? | Two when someone is spare, which halves loading time. |
-| Queue order? | First come, first served, except that sold-out shops go first and exports wait until in-town jobs are done, unless the warehouse is over 70% full. |
-| What if a shift ends mid-delivery? | The driver finishes, returns, then clocks off (as in the doc). |
-| Crop growth? | As in the doc: each growth tick rolls against the growth rate. Night and rain slow it, the hours after rain speed it up, snow stops it. No temperature. |
-| What are lumber and compost *for*? | Everything you build or upgrade needs lumber (30% of its price). The town's own is used first and the rest is bought, arriving by truck from the gate. Compost goes to farms and speeds the next crop. |
-| What if the town can't afford something? | The bank lends up to a limit that grows with population and rating: 10% fee, repaid daily over a season. Missed payments carry over, block new loans and dent the rating. Nothing is repossessed. |
-| Can residents leave? | Only by eviction, or if you demolish their home and there is no other bed. |
-| Cards? | The town earns XP by growing, building, trading and finishing goals. Every level lets you pick 1 of 3: blueprints, perks or notable people. No money, trading or decks yet. Cards are plain data, so those can come later. |
-| Fires? | They never start before you can build a fire station. An unattended fire costs a repair bill and a day closed. |
-| What happens while the game is closed? | Nothing. The town waits for you. |
+Look: CSS boxes with a little ASCII art, styled after highway signs. No pixel art.
 
-## Added to make it fun
-- **Thoughts.** Everyone has a short diary. Common thoughts roll up into
-  "Word on the street", which is how you learn what to build next.
-- **Neighbours matter.** Parks lift the blocks around them, factories drag them down.
-  Certain pairs form hidden **combos** worth +20%. This gives "modular" a point.
-- **Three goals at once**, so one slow goal never blocks progress. Goals pay cash and XP.
-- **No dead ends.** Free beds and open jobs attract job-seekers. Residents move over to
-  cover a workplace with no staff, unless you assigned them yourself.
-- **Foreign orders and drifting prices**, so crop choice stays interesting.
-- **Friendships**, formed when residents spend time in the same place.
-- **Street life:** tour buses, buskers, balloons, seasonal festivals, and ducks that
-  trucks have to stop for.
-- **Buying land**, block by block in Old Town, then whole districts: north, east, south, then the
-  corners. The west side is the road out of town. Each district costs more than the last.
-- **High-level structures** (skyscrapers, a theme park, greenhouses, wine...) from cards at level 9 and up.
-- **Upgrades that differ from building another:** level 2 is cheap (60%), people travel further and pay
-  more, homes lift their neighbours, and level 3 gives each type its own specialty (`specialtyOf` in `data.ts`).
-- **A lake:** swimming when it's warm, fishing when it's not, skating in winter. The catch is sold in town.
+## Words
+- **Block:** one square of land, holding one structure. **District:** a rectangle of blocks. **Old Town** is the first.
+- **Structure:** anything on a block. A **venue** is one that people visit. A **depot** is one that stores goods
+  and runs trucks: the Warehouse and the Distribution Center.
+- **Resident:** lives here, and may have a job. **Visitor:** comes for the day.
+- **The gate:** the road out of town, on the west side. Visitors, exports and bought lumber all use it.
+- **Looks** (`appeal` in code): how pleasant a block is, from what surrounds it. A structure's effect on its
+  neighbours is its **aura**.
+- **Slots:** the positions a workplace is hiring for. The player can lower them.
+- **Site:** a building or upgrade in progress. **Building crew:** what works on a site. A truck also has a
+  `crew` in code, meaning the people riding in it.
+- **Specialty:** what a structure gains at the level where most stop.
 
-- **Days that change length:** the sun is up from 4:45 to 21:30 in midsummer and 7:15 to 18:30 in midwinter
-  (`SUN` in `config.ts`). Crops, parks and street lights follow it. It averages out over a year.
-- **Named roads:** every town draws its own street and avenue names. The road through the gate is Main Street.
-- **A tent camp** for people with work but no home, or whose home was demolished. It appears by itself on a quiet
-  empty block, pays nothing, and packs up once everyone has a bed. It can also be turned into apartments cheaply.
+## The loop
+Homes bring residents. Residents work at farms, factories, shops and attractions. Trucks link those together.
+Visitors and residents spend money, and spare goods are exported. The town's rating brings more visitors.
+Growth earns XP, levels bring cards, and cards open new things to build.
 
-- **An empty start:** four founders walk in and camp, and the player builds the first home and farm. A guide
-  (`guide.ts`) reads the town's state, so its steps can be done in any order. A step is done when
-  its building opens. Harvests take days, so the guide only explains them, then leaves the player to it.
-  The older opening, with both already built, is a choice on the welcome screen.
+The main tension is **homes against jobs**. Newcomers want both a bed and a job, so growth stalls when either
+runs out. The People tab says which one is short. Behind that come trucks (goods pile up), lumber (sites wait)
+and land.
 
-- **Pay depends on the work** (`wage` in `data.ts`): a farmer's stand pays $28 a shift, a concert hall $50.
-  Wages come to about 30% of what businesses earn. They are also what residents pay rent and shop with, so change pay
-  and rents together, and check people's wallets. Depots have
-  a position for every truck on both shifts, so upgrading one never leaves trucks without drivers. Each workplace says
-  what extra staff are good for, and the People tab says whether the town is short of homes or of work.
-- **Big housing:** Apartments and Highrises go to level 5, four times their first size. Levels past 3 add beds only.
-- **Building takes time.** Every listed time is stretched by `BUILD_SCALE`: about 2 real minutes for Apartments and 10 for a
-  Theme Park at 1x. A new town's first four buildings are quick. Two sites can be worked on at once; the rest wait in line,
-  and the player can move one to the front. A Construction Co (unlocked by level 4) adds more crews and speeds them all up.
-- **Upgrades are building work.** Businesses shut once the crew arrives, and their staff go home unpaid. Homes stay lived in.
-- **Short of lumber?** One town-wide choice: import what is missing, or wait for the town's own. A waiting site can still
-  import the rest later.
-- **Orders** never double up on one good and favour what is in stock. They can use goods the player keeps back, but only
-  as many as they need.
-- **Town history:** lifetime totals, and charts of money and population for up to ten years (`History.tsx`).
+## Time and weather
+- One tick is one game minute. A day passes in a couple of real minutes at normal speed. The player can pause
+  or speed up, and the UI runs the small hours faster unless that is switched off.
+- Months have their real names but last only a few days, so a player sees the seasons change. Games start in spring.
+- Day length follows the seasons. Crops, parks and street lights follow the sun. It averages out over a year.
+- Weather is drawn from odds that depend on the season. It affects crops, visitor numbers, walking speed, parks
+  and fires.
+- There are two shifts, early and late, which overlap in the afternoon. Some workplaces only run the early one.
+- Nothing happens while the game is closed. The town waits.
+
+## Land and roads
+- Roads run along every edge of every block, so the town is a full grid. Each structure's door is on the street
+  below it.
+- In Old Town the player buys single blocks. Each must touch one already owned, and each costs more than the last.
+- Beyond that they buy whole districts, at rising prices. A district needs a neighbouring one first. Buying one
+  makes all its blocks ready to build on.
+- A trip goes along one road, turns onto another, and turns once more to arrive. There is no pathfinding
+  (see [Known limits](#known-limits)).
+- Every road has its own name, drawn when the town is founded. The road through the gate is always Main Street.
+- People cycle when a trip is long.
+
+## Building
+**Placing.** One structure per block. The listed price is part cash, part lumber. Demolishing pays back a share of
+the price of building new, whatever the level. Unfinished sites give back more, so a mistake is cheap, but never
+a profit.
+
+**A site goes through three stages,** and its status names the one it is in:
+1. *Needs lumber.* The town's own lumber is used first. What is missing is bought and arrives by truck from the gate.
+2. *Needs a crew.* The town can only work on a few sites at once. The rest wait in line, oldest first, and the
+   player can move one to the front. A site that has started is not dropped for one that jumped the line.
+3. *Being built,* until it opens.
+
+**Short of lumber?** One choice for the whole town: import it, or wait for the town's own. Each site remembers the
+choice made when it was ordered, so changing it later affects only new sites. A waiting site can always import the
+rest, so nothing is stuck for good.
+
+**Construction Co** allows more sites at once for as long as it employs anyone, and speeds up every site while its
+staff are on shift. Every town can build one early, because growth is slow without it.
+
+**Upgrades are building work.** They go through the same three stages. The place stays open until the crew arrives.
+Then a business closes, everyone inside leaves, and its staff are not paid until it reopens. Homes stay lived in.
+The panel warns before the only open depot is closed.
+
+**Levels** are meant to differ from building a second one:
+- Each adds capacity. The first upgrade is cheap for what it gives, and later ones cost more.
+- Venues draw people from further away and charge more. Homes earn more rent and lift their neighbours.
+- At the specialty level, each type gains something of its own (`specialtyOf`).
+- Apartments and Highrises go further. Those extra levels add beds only. They exist because a large town needs
+  many workers.
+
+**Neighbours.** A structure affects the blocks around it, diagonals included. Parks and lakes help, factories hurt.
+Looks affect where people choose to live and shop, how happy they are, and the rating.
+
+**Combos** are hidden pairs that do better side by side. Both benefit. Finding one announces it.
+
+## People
+**Everyone** has likes, dislikes, a wallet, hunger, boredom, happiness and a short diary of thoughts. Many thoughts
+are also tallied across the town into "Word on the street" on the Town tab. That is the main hint about what to
+build next.
+
+**A resident's day.** Work comes first, then sleep, food and fun. With nothing to do, they stroll or go home.
+They choose between venues by taste, distance, looks, price, litter and level, with some chance.
+Someone who finds nowhere open to eat has toast at home, so nobody starves.
+
+**Jobs.** Residents without work apply by themselves, weighing preference, distance and how few staff a place has.
+If a workplace has nobody at all, someone moves over from the best-staffed one. Anyone the player assigned by hand
+is left where they are. People work faster when they like the job and when they are happy.
+
+**Happiness** drifts towards a target built from parts: food, fun, job, neighbourhood, friends, perks, festivals.
+The person's panel lists them. Residents never leave because they are unhappy. They leave only if evicted, or if
+their home is demolished and there is no bed or tent for them.
+
+**Where residents come from:** job-seekers, when there is an open job and a bed; happy visitors, when there is a
+bed; visitors the player invites; notable people from cards.
+
+**The tent camp** is a safety net. It appears by itself on a quiet empty block when people have work but no home, or
+have lost their home. There is only ever one, it is small, it pays nothing, and campers are less happy. It packs up
+once everyone has a bed. The player can also turn it into any unlocked home that is big enough, for less than
+building new, and everyone stays.
+
+**Visitors** arrive through the day with a list of wants. They leave when it is done, or when money or time runs out.
+A want the town can't meet lowers their happiness and becomes a hint. How they feel on leaving feeds the rating.
+How many come depends on the rating, the number of open venues, the season, the weather and perks, up to a limit that
+grows with districts.
+
+**Friends** are made when residents visit the same place at the same time.
+
+## Goods and trucks
+**Farms** repeat four steps: till, plant, grow, harvest. Growing needs no staff, the others do. Growth is a repeated
+roll against the crop's rate, changed by daylight, weather, compost and perks. A field also improves the longer it
+keeps one crop. Crops differ in speed, harvest size, value and the weather they like. Changing crop destroys what is
+growing and what is in the barn. A full barn waits for a truck, so a harvest is not thrown away.
+
+**Factories** turn one good into another. **Shops** sell from their shelves and close when sold out.
+**Lakes** hold the fish that people catch there.
+
+**Trucks** belong to depots, so goods don't move without one.
+- Shops, factories and farms ask for goods when low. Trucks collect from the best nearby place that has them,
+  whether farm or depot.
+- Farms, factories and lakes ask for a pickup once there is a decent load.
+- A truck needs a driver on duty. A second person goes along if one is spare, which halves loading time.
+- A depot has a position for every truck on both shifts, so an upgrade never leaves trucks without drivers.
+- Building sites and sold-out shops go first. Exports go last, unless the depot is nearly full and would jam everything.
+- A driver whose shift ends finishes the trip first.
+
+**Exports.** Anything above a good's "keep" number is sold abroad. Prices drift daily. Selling a lot of one good lowers
+its price for a while, so variety pays.
+
+**Orders** from other towns pay a bonus on top of the market price. There is never more than one for the same good,
+and goods in stock are more likely to be asked for. An accepted order can use what the player keeps back, but only as
+much as it still needs. Letting one expire costs nothing.
+
+**Lumber** ties goods to building. Trees become timber, a mill makes lumber, and every site needs it. Buying costs
+clearly more than exporting earns, so a mill is worth having. By default more lumber is kept back than other goods.
+
+**Compost** speeds up a farm's next crop. Whether it should do more is an open question.
+
+## Money
+- **The town owns everything.** Sales come in and wages go out of one treasury. Each structure keeps a ledger. It
+  includes the value of goods sent and received, so a farm that feeds the shops doesn't look like a loss. That
+  value is bookkeeping, not cash.
+- **Wages** depend on the kind of work, and some buildings set their own. Notable people cost more. People are paid
+  when they clock off, for the time they worked.
+- **Rent** is collected daily, up to what the resident has. **Upkeep** is daily too, and grows with level.
+- **Pay and rent are linked.** Wages are also what residents pay rent and shop with. Change them together, and check
+  that wallets neither run dry nor pile up. In bot games, wages should take about a quarter to a third of what
+  businesses earn.
+- **Prices** can be set low, normal or high for each place. High prices put people off, low ones please them.
+- **The bank** lends up to a limit that grows with population and rating, for a flat fee, repaid daily over a season.
+  Missed payments carry over without a penalty fee, but stop new loans and lower the rating. Nothing is repossessed.
+- **Going broke:** the bank comes first. If it can't help, the county pays a relief grant after a couple of days.
+- Loans and relief grants don't count as income in the town's records.
+
+## Progress
+- **Rating** combines happy residents, happy visitors, variety, looks, litter and missed loan payments. It moves
+  slowly towards its target.
+- **XP is worked out from what the town has done** (new population highs, buildings, upgrades, districts, goals,
+  sales and exports), not kept as a running total. So evicting and reinviting people earns nothing.
+- **Every level gives one card pick,** and the early ones also unlock basic structures.
+- **Cards:** blueprints unlock structures or crops, perks change a town-wide number, and notable people move in and
+  bring a perk that lasts while they live here. An offer is usually two blueprints and one other. It never includes
+  a blueprint the town already has. Grand structures only appear at higher levels.
+- **Three goals at once,** so one slow goal never blocks the rest. After the written ones, goals are generated,
+  further and further apart.
+- **Records:** lifetime totals, the best day, and charts of money and population over the years.
+
+## Things that happen
+- **Fires** never start before the town can build a fire station. A staffed station answers day and night. A fire
+  nobody answers burns out, costs a repair bill, and closes the place for a while.
+- **Litter** builds up where people go. It bothers visitors and neighbours, and garbage trucks collect it. It stays
+  mild until the town can build a dump.
+- **Critics** visit top-level food places. A good review fills the town for a day. Litter or high prices spoil it.
+- **Festivals** come once a season and draw a crowd.
+- **Street life:** tour buses, buskers, balloons, and ducks. Traffic brakes for ducks, except fire engines.
+- **Lakes** change with the season: swimming, fishing, skating.
+
+## A new town
+Four founders walk in and pitch tents. The player builds the first home and farm, with a guide above the map.
+
+The guide reads the town's state, so its steps can be done in any order and never go out of date. A step is done
+when its building opens. The first few buildings go up quickly, so the guide is over within minutes. It **never waits
+for a harvest**: it explains that crops take time, then leaves. The county pays towards a step if a new town can't
+afford it or borrow enough. The player can skip the guide, or choose the older "settled" opening, with a home and
+farm already there.
+
+## Interface
+- **Layout:** status bar on top, map in the middle, panel at the side, news along the edge. The panel has five tabs
+  (Build, Town, People, Trade, Bank), or shows whatever is selected.
+- **Tiles** show the art, name, level and a short status. The panel has the full sentence. Both come from
+  `status.ts`, so the wording lives in one place.
+- **Before spending,** the player sees the price, where the lumber comes from, how long it takes, and what it adds.
+- **When a command is refused,** the reason is shown in plain words.
+- **On a phone** the map fills the screen, tabs sit at the bottom, and the panel is a sheet that slides up: closed,
+  half or full. On its side, a phone keeps the side panel. Drag to look around, pinch to zoom.
+- **On touch screens** the first tap marks a block and a button confirms, so nobody builds by accident. Buttons
+  should be big enough for a thumb.
+- **Charts** never rely on colour alone.
 
 ## Architecture
 ```
-src/sim/   rules and state. Plain TypeScript, no DOM, no timers, seeded randomness.
+src/sim/   rules and state. Plain TypeScript: no DOM, no timers, no outside randomness.
 src/ui/    Preact and CSS. Reads state, sends commands.
+scripts/   a bot that plays, for balancing and long tests.
 ```
-- The UI imports only from `src/sim/index.ts`. The sim never imports the UI. A test
-  enforces both, and `tsconfig.sim.json` compiles the sim without DOM types.
-- State is one JSON object, so saving is `JSON.stringify`.
-- The UI changes state only through `game.dispatch(command)`.
-- One-off moments (a sale, a toast) come out as events. Dropping them loses nothing.
-- ASCII art and colours live in `src/ui/theme.ts`. Restyling never touches the sim.
+**The boundary is the most important rule in the code.** The UI imports only from the sim's `index.ts`. The sim never
+imports the UI. A test enforces both, and the sim is compiled without browser types. Restyling never touches the rules.
 
-## Map and performance
-The world is 20 x 18 blocks (`WORLD` in `config.ts`), six districts of 10 x 6. Only what is on screen is
-drawn. A test fills all six districts and checks the speed. To add a ring of districts, enlarge `WORLD`
-and add rows to `DISTRICTS`. Old saves then need their `owned` list moved, as `migrate3` does.
+**How they talk**
+- The UI reads the state directly, and changes it only by dispatching a command. A command succeeds, or fails with a
+  reason to show.
+- One-off moments such as a sale or a toast come out as events. Dropping them loses nothing.
 
-## Phones and touch
+**State** is one plain JSON object, so saving is just writing it out. Randomness is seeded and stored in it, so a town
+replays exactly, even through a save. A test checks this. Never use the browser's clock or random numbers in the sim.
 
-- On a phone the map fills the screen, the tabs sit at the bottom, and the panel is a sheet that slides up between them (`ui.sheet`: closed, half, full). On its side, a phone keeps the side panel.
-- The phone layout is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
-- Drag to look around, pinch to zoom. On touch screens the first tap only marks a block, and a Build button confirms it.
-- Speed and zoom controls float within reach of a thumb. Buttons outside the map aim for 44px.
+**Each tick** updates the town, then structures, vehicles, people and arrivals, in that order. Slower things run every
+hour or every midnight, inside the town step.
 
-## Agreed next steps
-In this order:
-1. **Land.** Buying a district buys the land rights. Each block is then developed for a cost like today's block prices.
-   Undeveloped land is forest and rubble with no roads, and roads appear as blocks are developed. Land beyond the town
-   can be seen before it is bought. Blocks that older towns own stay developed.
+**Lookups** (`index` in `util.ts`), such as who works where, are cached for the tick. Code that adds, removes or
+changes a structure must bump the state's `rev`, or later code will read old answers. Code that moves several people in
+one tick must count them live.
+
+| Sim file | Holds |
+|---|---|
+| `game.ts` | Starting a town, prices, commands, the tick, saves and their upgrades |
+| `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
+| `production.ts` | Farms, factories, building crews, fires |
+| `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
+| `town.ts` | Weather, rating, goals, levels, cards, orders, street life, hourly and daily work |
+| `camp.ts`, `bank.ts`, `level.ts`, `guide.ts` | One subject each |
+| `status.ts` | What everything is doing, or why it is stuck, in words |
+| `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
+
+| UI file | Holds |
+|---|---|
+| `store.ts` | UI-only state, the clock, saving, sending commands |
+| `Map.tsx` | The map, zoom and drag, and the movement layer |
+| `Panel.tsx` | Tabs, and the panels for whatever is selected |
+| `History.tsx` | Records and charts |
+| `main.tsx` | Page layout, top bar, dialogs |
+
+**Drawing.** The page redraws a few times a second. People and vehicles are plain elements moved every frame, outside
+Preact, and eased between ticks. Only what is on screen is drawn. A test runs a full six-district city and checks it can
+keep up with top speed.
+
+**Saves** live in the browser, written after each command and every few seconds. They carry a version.
+- A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
+  saves must keep working.
+- A migration must not take anything from the player, flood them with cards, or undo choices they made.
+- When a save from another version is loaded, the original is kept as a backup.
+- To enlarge the map, change `WORLD` and add to `DISTRICTS`, then move old towns' owned blocks as the version 4
+  migration does.
+
+## Working on it
+- **Adding a building:** a row in `data.ts` and a picture in `theme.ts`, plus a card or level that unlocks it. Most of
+  the rest follows from its category and fields. Add it to the bot's list too, or balance runs will never build it.
+- **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
+  a migration.
+- **Adding a rule that can block something:** add its status message, and a way out for the player.
+- **Balance:** run `npm run balance`. The bot plays an unhurried game on several seeds. Compare population, cash,
+  wallets and happiness before and after. Results vary a lot by seed, so look at more than one.
+- **Tests** cover the rules, long games on several seeds, old saves, and the boundary between sim and UI. Building takes
+  a long time, so a test about anything else should finish its sites directly instead of waiting for them.
+- **The phone layout** is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
+- **Preact 11 differs from React:** numeric styles don't get `px` added.
+- Check visible changes in a browser, at desktop and phone size.
+
+## Decisions
+Settled with Luke. Ask before going against one.
+
+| Question | Decision |
+|---|---|
+| Who assigns jobs? | Residents apply on their own. The player can override. |
+| Do months match the real calendar? | Real names, but only a few days each. |
+| Do structures have their own bank accounts? | No, only ledgers. This replaces the business and income taxes in the original idea. |
+| Can shops stock straight from farms? | Yes, but trucks always come from a depot. |
+| Is lumber required? | Yes, for everything built or upgraded. It can be bought. |
+| Should the guide wait for a first harvest, or start with a half-grown crop? | Neither. Waiting was too slow, and a head start would mislead people about later harvests. |
+| How high is pay? | Closer to real life, and different for each kind of work. An earlier version was too high. |
+| Do places close for upgrades? | Businesses do. Homes don't. |
+| How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
+| Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Not built yet. |
+| Names from the older modtown project? | Not brought over. Other ideas from it were. |
+
+**Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
+several towns, and whether to rename the game Clodtown, like its repository.
+
+## Known limits
+- **Trips assume a full grid of roads.** Step 1 of the roadmap needs real pathfinding.
+- **Cards run out.** Each can be taken once. After that, offers are small cash grants. Step 2 fixes this.
+- **Visitor numbers hit a limit** in large towns. Step 3 raises it.
+- **Money spent on upgrades isn't refunded** on demolition, even if the upgrade is unfinished. Goods stored there are
+  lost too.
+- **If a Construction Co loses all its staff,** some sites that had started may stop. A business that had closed for its
+  upgrade then stays closed until a crew is free, and its status doesn't say so.
+
+## Roadmap
+In this order, agreed with Luke:
+1. **Land.** Buying a district buys the land rights, and still has an upfront price. Each block is then developed for a
+   cost, in the way single blocks are bought today, which feels good. Undeveloped land is forest and rubble with no
+   roads. Roads appear as blocks are developed. The player can pan to see land beyond the town before buying it, with
+   some space around the edge. This applies to Old Town too. Blocks that older towns own stay developed.
 2. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
-3. **Bringing people in:** hotels, advertising, a fairground, a train depot, then an airport. These raise the visitor limit.
-4. **New places,** a few at a time: golf, putt-putt, go-karts, pool, skate park, record store, bakery, zoo, monuments, solar
-   and wind farms, a water plant. Outdoor ones close in winter.
+3. **Bringing people in:** hotels, several kinds of advertising, a fairground with seasonal events, a train depot
+   (visitors and bigger orders), then one airport per town. These raise the visitor limit.
+4. **New places,** a few at a time: golf, putt-putt, go-karts, public pool, skate park, record store, bakery, zoo,
+   monuments and statues, solar and wind farms that depend on the weather, water treatment. Outdoor ones close in winter.
 
-Separately, and late in the game: **buses and a subway** as large, expensive infrastructure, possibly on their own map
-layer that the player builds out.
+**Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
+their own map layer that the player builds out.
 
-## Later
-Trading and booster packs, temperature, truck upgrades, more structures, sound,
-an overworld with several towns trading with each other.
+**On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
+
+**Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound.
