@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, minuteOf, streetName, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -142,6 +142,36 @@ export const ART: Record<string, string> = {
  |DISTRIBUTE|
  |[=][=][=] |
  |_||_||_||_|`,
+  motel: art`
+ ________ *
+ |n o|n o||M
+ |n o|n o||O
+ |n_o|n_o||T`,
+  hotel: art`
+ |> GRAND |>
+ |::|::|::|
+ |::|::|::|
+ |__|/\|__|`,
+  agency: art`
+ .---------.
+ | <3 WOW! |
+ '--||-||--'
+ |_[ADS]_|_|`,
+  fairground: art`
+  /\  |> /\
+ /__\/\ /__\
+ |  ||  |  |
+ -+-+ FAIR +-`,
+  station: art`
+    _/\_ (9)
+  _/____\_||
+ (__)=[o][o]
+ ===========`,
+  airport: art`
+   __      _
+  (__)  __/_
+   ||  >_o_o>
+ __||________`,
   arcade: art`
   *ARCADE*
  |[##][##]|
@@ -256,6 +286,28 @@ export function isLit(s: GameState, x: Structure, tone: Tone) {
   const d = defOf(x);
   if (nightAmount(s.time) <= 0.42 || x.repairLeft || x.buildLeft > 0) return false;
   return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
+}
+
+/** Where a train or plane is on its way in or out, in tenths of a block from the middle of its station or airport. Null when there is none. */
+export interface LineSpot { kind: 'train' | 'plane'; x: number; y: number; z: number; /** Which way it faces, and how far its nose is up. */ turn: number; pitch: number }
+const RUNWAY = 1.9, STREET = 5;
+/** Planes come and go over the street, clear of the buildings, and swing across to the runway. */
+const lane = (x: number) => { const k = clamp((Math.abs(x - 0.9) - 2.5) / 9, 0, 1); return RUNWAY + (STREET - RUNWAY) * k * k * (3 - 2 * k); };
+const flying = (x: number, y: number, pitch: number): LineSpot => ({ kind: 'plane', x, y: 0.2 + y, z: lane(x), turn: Math.atan2(-0.2, lane(x - 0.2) - lane(x)), pitch });
+export function lineSpot(s: GameState, x: Structure, now: number): LineSpot | null {
+  const plane = !!defOf(x).only, before = plane ? 55 : 12, after = plane ? 85 : 42;
+  if (lineWait(s, x)) return null;
+  const t = timesOf(x).map((q) => now - q).find((q) => q > -before && q < after);
+  if (t === undefined) return null;
+  if (!plane) {
+    const k = t < 0 ? 1 - (t / before) ** 2 : t < 30 ? 1 : 1 - ((t - 30) / 12) ** 2;
+    return { kind: 'train', x: -1.75 + k * 3.4, y: 0.16, z: -1.9, turn: Math.PI / 2, pitch: 0 };
+  }
+  // In from the east, a short stop, and away to the west.
+  if (t < 0) { const p = Math.max(0, (-t - 7) / 48); return flying(0.9 + (1.6 * Math.min(7, -t)) / 7 + p * 75, p * 22, p > 0 ? 0.06 : 0); }
+  if (t < 30) return flying(0.9, 0, 0);
+  const q = (t - 30) / 55, up = Math.max(0, q - 0.16);
+  return flying(0.9 - q * q * 95, up * 30, up ? 0.24 : 0);
 }
 
 /** What a district's sign says under its name. */

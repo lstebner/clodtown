@@ -98,7 +98,7 @@ export function crews(s: GameState) {
 function begin(s: GameState, x: Structure) {
   x.begun = true;
   if (!isShut(x)) return;
-  for (const p of index(s).people) if (p.at === x.id && (p.doing === 'work' || p.doing === 'visit')) interrupt(s, p);
+  for (const p of index(s).people) if (p.at === x.id && (p.doing === 'work' || p.doing === 'visit' || p.room === x.id)) interrupt(s, p);
 }
 
 export function updateStructures(s: GameState, emit: Emit) {

@@ -430,7 +430,8 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   for (let k = 0; k < 6; k++) { for (const p of index(s).people) if (p.kind === 'visitor') { p.happiness = 90; g.dispatch({ type: 'invite', person: p.id }); } g.step(300); }
   const t0 = performance.now(); g.step(DAY); const ms = (performance.now() - t0) / DAY;
   console.log(`full city: ${index(s).people.length} people, ${index(s).structures.length} structures, ${ms.toFixed(2)} ms a tick`);
-  expect(index(s).structures.length).toBeGreaterThan(355);
+  // A few blocks stay empty, because there can only be one airport.
+  expect(index(s).structures.length).toBeGreaterThan(345);
   // Top speed at night is 240 ticks a second.
   expect(ms).toBeLessThan(2.5);
   for (const x of index(s).structures) statusOf(s, x);

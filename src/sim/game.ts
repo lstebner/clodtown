@@ -1,8 +1,8 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
 import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
-import { trackPeak, xpFor, xpOf } from './level';
-import { ALL_GOODS, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
+import { steepXp, trackPeak, xpFor, xpOf } from './level';
+import { ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
@@ -71,6 +71,8 @@ function split(s: GameState, full: number, site?: Structure): Quote {
   const cash = full - lumber * LUMBER_PRICE;
   return { cost: cash + buyCost, cash, lumber, own, buy, buyCost, wait };
 }
+/** Why another of these can't be built, or null if it can. */
+export const buildWait = (s: GameState, def: string) => (STRUCTURES[def].only && index(s).structures.some((x) => x.def === def) ? `A town can only have one ${STRUCTURES[def].name.toLowerCase()}.` : null);
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
@@ -120,6 +122,8 @@ export function apply(s: GameState, cmd: Command): Result {
       if (!STRUCTURES[cmd.def] || !s.unlocked.includes(cmd.def)) return no('That blueprint is still locked.');
       if (!isDeveloped(s, cmd.c, cmd.r)) return no('That block has not been developed yet.');
       if (index(s).grid.has(cell(cmd.c, cmd.r))) return no('That block is taken.');
+      const only = buildWait(s, cmd.def);
+      if (only) return no(only);
       const q = quote(s, cmd.def);
       if (s.cash < q.cost) return short(s, q.cost);
       earn(s, -q.cash);
@@ -199,6 +203,13 @@ export function apply(s: GameState, cmd: Command): Result {
       x.farm = { crop: cmd.crop, phase: 'till', progress: 0, harvests: 0, compost: false };
       return OK;
     }
+    case 'setCampaign': {
+      const c = cmd.campaign === null ? null : CAMPAIGN[cmd.campaign];
+      if (!x || !defOf(x).campaigns || c === undefined) return no("That can't run a campaign.");
+      if (c && c.level > x.level) return no(`${c.name} needs a level ${c.level} agency.`);
+      x.campaign = c?.id;
+      return OK;
+    }
     case 'rename': if (!x) return no('That structure is gone.'); x.name = cmd.name.trim().slice(0, 24) || defOf(x).name; return OK;
     case 'meet': if (p && s.guide) s.guide.met = true; return OK;
     case 'endGuide': s.guide = undefined; return OK;
@@ -269,7 +280,7 @@ export function apply(s: GameState, cmd: Command): Result {
 
 function leaveTown(s: GameState, p: Person) {
   const wasStar = p.star;
-  p.kind = 'visitor'; p.home = null; p.job = null; p.workFrom = null; p.wants = []; p.happiness = Math.min(p.happiness, 40);
+  p.kind = 'visitor'; p.via = p.nights = undefined; p.home = null; p.job = null; p.workFrom = null; p.wants = []; p.happiness = Math.min(p.happiness, 40);
   if (wasStar) { s.perks = s.perks.filter((k) => k !== wasStar); p.star = undefined; }
   for (const id of p.friends) { const f = s.people[id]; if (f) f.friends = f.friends.filter((q) => q !== p.id); }
   p.friends = [];
@@ -380,6 +391,12 @@ function migrate6(s: GameState) {
   for (const o of s.offers) o.cards = dealCards(s, o.cards);
 }
 
+/** Version 8 made levels past 25 take more XP. A town that is already past it keeps its level, and its progress to the next. */
+function migrate7(s: GameState) {
+  s.version = 8;
+  if (steepXp(s.level)) s.headStart = steepXp(s.level);
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -395,13 +412,16 @@ export class Game {
   save() { return JSON.stringify(this.state); }
   static load(json: string): Game | null {
     try {
-      const s = JSON.parse(json) as GameState;
+      const s = JSON.parse(json) as GameState, hadLevels = s?.version > 2;
       if (s?.version === 1) migrate1(s);
       if (s?.version === 2) migrate2(s);
       if (s?.version === 3) migrate3(s);
       if (s?.version === 4) migrate4(s);
       if (s?.version === 5) migrate5(s);
       if (s?.version === 6) migrate6(s);
+      if (s?.version === 7) migrate7(s);
+      // Version 2 works the level out afresh, so it already fits what levels take now.
+      if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;
       // Levels reached before a structure was tied to them still count.
       for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);

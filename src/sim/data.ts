@@ -1,5 +1,5 @@
 import { BUILD_SCALE, WAGES } from './config';
-import type { Category, Good, ModKey, Shift, Tag } from './types';
+import type { Category, Good, ModKey, Season, Shift, Tag } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
   strawberry: { name: 'strawberries', price: 5, food: true, fruit: true },
@@ -66,6 +66,16 @@ export interface StructureDef {
   storage?: number; trucks?: number;
   /** Something guests bring in themselves, such as fish from a lake. */
   haul?: Good;
+  /** Rooms where visitors stay the night, and what one costs. */
+  rooms?: number; roomPrice?: number;
+  /** Brings visitors in on a timetable. `people` is for one arrival at a rating of 50, `room` is how many more visitors the town can hold, and `wallet` multiplies their money. */
+  line?: { times: number[]; people: number; room: number; wallet: number };
+  /** Runs advertising. */
+  campaigns?: boolean;
+  /** Hosts a different fair each season, and is an open field the rest of the time. */
+  fair?: boolean;
+  /** A town can only have one. */
+  only?: boolean;
   /** Appears by itself. Never offered to build. */
   auto?: boolean;
 }
@@ -112,10 +122,16 @@ const list: StructureDef[] = [
   def({ id: 'aquarium', name: 'Aquarium', category: 'entertainment', blurb: 'A fishtank inside your fishtank.', cost: 13000, build: 1400, jobs: 5, wage: 42, venue: { tag: 'nature', price: 34, seats: 50, stay: 80, eat: 0, fun: 66 }, upkeep: 50, aura: 4 }),
   def({ id: 'concert', name: 'Concert Hall', category: 'entertainment', blurb: 'Sold-out nights and long ovations.', cost: 18000, build: 1800, jobs: 7, wage: 50, shifts: ['late', 'early'], venue: { tag: 'music', price: 48, seats: 80, stay: 140, eat: 0, fun: 85 }, upkeep: 70, aura: 2 }),
   def({ id: 'themepark', name: 'Theme Park', category: 'entertainment', blurb: 'Coasters, queues and candy floss.', cost: 32000, build: 2800, jobs: 10, wage: 36, venue: { tag: 'rides', price: 62, seats: 130, stay: 180, eat: 20, fun: 100 }, upkeep: 130, aura: -2 }),
+  def({ id: 'fairground', name: 'Fairground', category: 'entertainment', blurb: 'An open field that hosts a fair for one month every season. It runs itself.', cost: 4800, build: 600, venue: { tag: 'fair', price: 18, seats: 60, stay: 100, eat: 25, fun: 70 }, fair: true, upkeep: 20, aura: 2 }),
+  def({ id: 'motel', name: 'Motel', category: 'entertainment', blurb: 'Visitors stay the night, then spend again in the morning.', cost: 3200, build: 700, jobs: 3, wage: 32, shifts: ['late', 'early'], rooms: 14, roomPrice: 36, upkeep: 18, aura: -1 }),
+  def({ id: 'hotel', name: 'Grand Hotel', category: 'entertainment', blurb: 'Fifty rooms, a lobby and a bell to ring.', cost: 15000, build: 1500, jobs: 8, wage: 38, shifts: ['late', 'early'], rooms: 50, roomPrice: 74, upkeep: 70, aura: 3 }),
 
   def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 18, wage: 34, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
   def({ id: 'warehouse', name: 'Warehouse', category: 'infrastructure', blurb: 'Trucks and shelves. Nothing moves without one.', cost: 1000, build: 360, jobs: 6, wage: 32, storage: 320, trucks: 3, aura: -1 }),
   def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'More building sites at once, and faster work on all of them.', cost: 1400, build: 480, jobs: 4, wage: 44, shifts: ['early'], aura: -2 }),
+  def({ id: 'agency', name: 'Advertising Agency', category: 'infrastructure', blurb: 'Tells the world about your town, for a daily fee.', cost: 3000, build: 600, jobs: 3, wage: 46, shifts: ['early'], campaigns: true, upkeep: 14 }),
+  def({ id: 'station', name: 'Train Station', category: 'infrastructure', blurb: 'Trains full of visitors, exports from the platform, and bigger orders.', cost: 14000, build: 1500, jobs: 6, wage: 40, line: { times: [540, 720, 900, 1050], people: 10, room: 60, wallet: 1 }, upkeep: 60, aura: -1 }),
+  def({ id: 'airport', name: 'Airport', category: 'infrastructure', blurb: 'Visitors from far away, with money to spend. One to a town.', cost: 60000, build: 3400, jobs: 14, wage: 48, line: { times: [600, 840, 1020], people: 24, room: 100, wallet: 2.5 }, only: true, upkeep: 260, aura: -5 }),
   def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
   def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, wage: 38, shifts: ['early'], trucks: 1, aura: -6 }),
 ];
@@ -135,6 +151,11 @@ const SPECIAL: Record<string, Specialty> = {
   depot: { name: 'Express fleet', text: 'Trucks from here drive 40% faster.' },
   builders: { name: 'Master builders', text: 'Each crew member counts double.' },
   fire: { name: 'Fire safety', text: 'Nothing within three blocks ever catches fire.' },
+  motel: { name: 'Breakfast included', text: 'Guests start the day fed and in a better mood.' },
+  hotel: { name: 'Five stars', text: 'Guests stay an extra night, and bring the money for it.' },
+  agency: { name: 'Prime time', text: 'Can run a TV spot, the biggest campaign there is.' },
+  station: { name: 'Express line', text: 'One more train every day.' },
+  airport: { name: 'Second runway', text: 'One more flight every day.' },
   dump: { name: 'Recycling plant', text: 'No smell at all, so neighbours stop minding.' },
 };
 /** What a structure gains at the top level. */
@@ -150,7 +171,7 @@ export function specialtyOf(d: StructureDef): Specialty {
 export const TAG_NAMES: Record<Tag, string> = {
   produce: 'fresh produce', meals: 'a proper meal', sweets: 'dessert', groceries: 'groceries', fashion: 'new clothes',
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
-  coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster',
+  coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -173,10 +194,32 @@ export const COMBOS: Combo[] = [
   { id: 'terroir', a: 'vineyard', b: 'winery', name: 'Estate Bottled' },
   { id: 'reef', a: 'aquarium', b: 'park', name: 'Nature Trail' },
   { id: 'halftime', a: 'sports', b: 'stand', name: 'Half-time Snacks' },
+  { id: 'breakfast', a: 'motel', b: 'diner', name: 'Bed and Breakfast' },
+  { id: 'nightcap', a: 'hotel', b: 'winebar', name: 'Nightcap' },
+  { id: 'floss', a: 'fairground', b: 'sweets', name: 'Candy Floss' },
 ];
 
-/** Six trees of blueprints. */
-export const BRANCHES = { homes: 'Homes', crops: 'Crops', goods: 'Goods', shops: 'Food and shops', fun: 'Fun', services: 'Services' } as const;
+export interface Fair { name: string; text: string; price: number; eat: number; fun: number; /** How many times more visitors come to town. */ draw: number }
+export const FAIRS: Record<Season, Fair> = {
+  spring: { name: 'Flower Show', text: 'Prize blooms and polite applause.', price: 14, eat: 15, fun: 60, draw: 1.25 },
+  summer: { name: 'Country Fair', text: 'Rides, ribbons and a very large pig.', price: 26, eat: 35, fun: 90, draw: 1.5 },
+  autumn: { name: 'Pumpkin Fair', text: 'Pie by the slice, as many as you like.', price: 20, eat: 80, fun: 55, draw: 1.3 },
+  winter: { name: 'Winter Lights', text: 'Warm drinks under a thousand bulbs.', price: 18, eat: 40, fun: 70, draw: 1.35 },
+};
+export interface CampaignDef { id: string; name: string; text: string; /** Per day, in a small town. */ cost: number; draw: number; wallet?: number; /** Half of those who come want this kind of place first. */ wants?: Category; /** Agency level it takes. */ level: number }
+/** Different campaigns multiply. The same one twice does nothing more. */
+export const CAMPAIGNS: CampaignDef[] = [
+  { id: 'flyers', name: 'Flyers', text: 'A few more of everyone.', cost: 60, draw: 1.15, level: 1 },
+  { id: 'magazine', name: 'Food magazine', text: 'Half of those who come want to eat or shop first.', cost: 160, draw: 1.2, wants: 'food', level: 1 },
+  { id: 'dayout', name: 'Family day out', text: 'Half of those who come want some fun first.', cost: 160, draw: 1.2, wants: 'entertainment', level: 1 },
+  { id: 'radio', name: 'Radio jingle', text: 'Many more people, and a tune nobody can forget.', cost: 420, draw: 1.35, level: 2 },
+  { id: 'brochure', name: 'Travel brochure', text: 'A better-off crowd, with 40% more to spend.', cost: 420, draw: 1.1, wallet: 1.4, level: 2 },
+  { id: 'tv', name: 'TV spot', text: 'Everyone has seen it. Everyone is coming.', cost: 1500, draw: 1.7, level: 3 },
+];
+export const CAMPAIGN: Record<string, CampaignDef> = Object.fromEntries(CAMPAIGNS.map((c) => [c.id, c]));
+
+/** Seven trees of blueprints. */
+export const BRANCHES = { homes: 'Homes', crops: 'Crops', goods: 'Goods', shops: 'Food and shops', fun: 'Fun', services: 'Services', tourism: 'Tourism' } as const;
 export type Branch = keyof typeof BRANCHES;
 export interface PlanDef {
   id: string; name: string; branch: Branch; text: string; unlock?: string[]; crop?: Good[];
@@ -231,6 +274,13 @@ export const PLANS: PlanDef[] = [
   { id: 'crew', branch: 'services', name: 'Hard Hats', text: 'More sites at once, built faster.', unlock: ['builders'], level: 4, free: true },
   { id: 'fire', branch: 'services', name: 'Hook and Ladder', text: 'On call day and night.', unlock: ['fire'], level: 4, free: true },
   { id: 'dump', branch: 'services', name: 'Out of Sight', text: 'Keeps the streets clean.', unlock: ['dump'], level: 5, free: true },
+
+  { id: 'motel', branch: 'tourism', name: 'Room for the Night', text: 'Visitors stay over and spend again the next day.', unlock: ['motel'], level: 4 },
+  { id: 'hotel', branch: 'tourism', after: 'motel', name: 'Ring for Service', text: 'Fifty rooms for people with money.', unlock: ['hotel'], level: 12 },
+  { id: 'agency', branch: 'tourism', name: 'Spread the Word', text: 'Pay for campaigns, from flyers to a TV spot.', unlock: ['agency'], level: 6 },
+  { id: 'fair', branch: 'tourism', name: 'All the Fun', text: 'A different fair for a month of every season.', unlock: ['fairground'], level: 7 },
+  { id: 'station', branch: 'tourism', name: 'All Aboard', text: 'Trains bring visitors and bigger orders.', unlock: ['station'], level: 10 },
+  { id: 'airport', branch: 'tourism', after: 'station', name: 'Cleared for Landing', text: 'Flights full of big spenders. One to a town.', unlock: ['airport'], level: 20 },
 ];
 export const PLAN: Record<string, PlanDef> = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 

@@ -42,8 +42,9 @@ highway signs. The original look, CSS boxes with a little ASCII art, is still th
 - **Developed:** cleared, with roads around it (`owned` in code). **Rights:** the town may develop a block, but hasn't.
 - **Structure:** anything on a block. A **venue** is one that people visit. A **depot** is one that stores goods
   and runs trucks: the Warehouse and the Distribution Center.
-- **Resident:** lives here, and may have a job. **Visitor:** comes for the day.
-- **The gate:** the road out of town, on the west side. Visitors, exports and bought lumber all use it.
+- **Resident:** lives here, and may have a job. **Visitor:** comes for the day, or for a night or two if there is a hotel.
+- **The gate:** the road out of town, on the west side. Visitors, exports and bought lumber use it, though visitors and
+  exports may also go by train, and visitors by plane.
 - **Looks** (`appeal` in code): how pleasant a block is, from what surrounds it. A structure's effect on its
   neighbours is its **aura**.
 - **Slots:** the positions a workplace is hiring for. The player can lower them.
@@ -147,8 +148,23 @@ building new, and everyone stays.
 
 **Visitors** arrive through the day with a list of wants. They leave when it is done, or when money or time runs out.
 A want the town can't meet lowers their happiness and becomes a hint. How they feel on leaving feeds the rating.
-How many come depends on the rating, the number of open venues, the season, the weather and perks, up to a limit that
-grows with districts.
+How many come by road depends on the rating, the number of open venues, the season, the weather, perks, advertising and
+fairs. There is a limit to how many can be in town at once. It grows with districts, hotel rooms, stations and an airport.
+The Town tab shows the limit and where people come from.
+
+**Tourism.** Each way does something of its own:
+- **Hotels** let some visitors stay a night or two. They bring extra money, pay for a room in the evening, and wake with
+  new wants. Someone must be on duty to check them in, and more staff can look after more rooms. Those with money prefer
+  a better hotel. Anyone who can't find a room goes home a little disappointed, and says so.
+- **Advertising agencies** run one campaign each, for a daily fee that grows with the town. Some bring more people, some
+  bring people who want food or fun first, and one brings people with more money. Different campaigns add up, and the same
+  one twice does not. A campaign never promises a kind of place the town doesn't have.
+- **The fairground** is an open field that hosts a different fair in the middle month of every season. It needs no staff.
+  Fairs bring a crowd to the whole town. They close in storms.
+- **Train stations** bring a group on a timetable, who go home by train too. Exports leave from the nearest station or
+  the gate, and other towns may order by the trainload.
+- **The airport** brings fewer people with much more money. Storms ground every flight. A town can only have one.
+- Trains and flights bring more people when the rating is good and the place is well staffed.
 
 **Friends** are made when residents visit the same place at the same time.
 
@@ -175,7 +191,8 @@ its price for a while, so variety pays.
 
 **Orders** from other towns pay a bonus on top of the market price. There is never more than one for the same good,
 and goods in stock are more likely to be asked for. An accepted order can use what the player keeps back, but only as
-much as it still needs. Letting one expire costs nothing.
+much as it still needs. Letting one expire costs nothing. A town with a train station can have more orders at once, and
+some are far bigger, with a better bonus and longer to fill them.
 
 **Lumber** ties goods to building. Trees become timber, a mill makes lumber, and every site needs it. Buying costs
 clearly more than exporting earns, so a mill is worth having. By default more lumber is kept back than other goods.
@@ -203,10 +220,17 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   slowly towards its target.
 - **XP is worked out from what the town has done** (new population highs, buildings, upgrades, districts, goals,
   sales and exports), not kept as a running total. So evicting and reinviting people earns nothing.
-- **Every level gives one blueprint and one card.** The early ones also bring basic structures by themselves.
-- **Blueprints** open structures and crops. They form a tree with six branches, and the player chooses which to take.
+- **Every level gives one card and one blueprint,** until enough blueprints are saved for everything left in the tree. The
+  early ones also bring basic structures by themselves.
+- **Levels get much harder past level 25,** because a big town's sales would otherwise earn one or more a day. A town that
+  was already past it kept its level, with a head start in XP to match.
+- **Blueprints** open structures and crops. They form a tree with seven branches, and the player chooses which to take.
   Each one needs the one it grows out of, and the grander ones also need a town level. Every structure is in exactly one.
   The whole tree can be seen from the start, so players can plan ahead. Blueprints can be saved for later.
+  The number shown is how many the town could choose right now, not how many it holds, because towns from before the
+  tree can hold more than there are left.
+- **The Build tab** lists only what is unlocked. Tourism has its own section there, as it does in the tree, though its
+  buildings still work as entertainment or infrastructure.
 - **Cards** are dealt at random: two perks and a notable person, or three perks once everyone has been asked. Perks
   change a town-wide number. Notable people move in and bring a perk that lasts while they live here.
 - **Perks stack, so cards never run out.** Different cards multiply. Another copy of the same card adds less than the
@@ -222,7 +246,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 - **Litter** builds up where people go. It bothers visitors and neighbours, and garbage trucks collect it. It stays
   mild until the town can build a dump.
 - **Critics** visit top-level food places. A good review fills the town for a day. Litter or high prices spoil it.
-- **Festivals** come once a season and draw a crowd.
+- **Festivals** come once a season for a day and draw a crowd. They need nothing built. Fairs last a month and need a
+  fairground. The two overlap, which makes for the busiest day of the season.
 - **Street life:** tour buses, buskers, balloons, and ducks. Traffic brakes for ducks, except fire engines.
 - **Lakes** change with the season: swimming, fishing, skating.
 
@@ -281,6 +306,7 @@ one tick must count them live.
 |---|---|
 | `game.ts` | Starting a town, prices, commands, the tick, saves and their upgrades |
 | `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
+| `travel.ts` | Hotels, advertising, fairs, trains and flights, and the visitor limit |
 | `production.ts` | Farms, factories, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
 | `plans.ts` | The blueprint tree: what is open, and choosing |
@@ -316,6 +342,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
   quality by itself, a step at a time.
 - People and trees are flat, so the camera can only turn and tilt so far.
+- Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
+  Planes come and go over the street, to stay clear of the buildings next door.
 
 **Saves** live in the browser, written after each command and every few seconds. They carry a version.
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
@@ -368,9 +396,10 @@ several towns, and whether to rename the game Clodtown, like its repository.
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
 - **People judge distance in a straight line,** not by road. In a town with long arms, someone may pick a place that is
   a long walk round.
-- **Late growth is fast.** With a perk every level, bot towns are about twice the size at day 60 that they were before
+- **Late growth is fast.** With a perk every level, bot towns are about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
-- **Visitor numbers hit a limit** in large towns. Step 3 raises it.
+- **Big towns pile up money.** Bot towns end up with several hundred thousand dollars or more unspent by day 60. Part of
+  that is the bot, which can only work on a few sites at once. Look at this again after more playtesting.
 - **Money spent on upgrades isn't refunded** on demolition, even if the upgrade is unfinished. Goods stored there are
   lost too.
 - **If a Construction Co loses all its staff,** some sites that had started may stop. A business that had closed for its
@@ -380,8 +409,7 @@ several towns, and whether to rename the game Clodtown, like its repository.
 In this order, agreed with Luke:
 1. **Land.** Done. See [Land and roads](#land-and-roads).
 2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
-3. **Bringing people in:** hotels, several kinds of advertising, a fairground with seasonal events, a train depot
-   (visitors and bigger orders), then one airport per town. These raise the visitor limit.
+3. **Tourism.** Done. See [People](#people).
 4. **New places,** a few at a time: golf, putt-putt, go-karts, public pool, skate park, record store, bakery, zoo,
    monuments and statues, solar and wind farms that depend on the weather, water treatment. Outdoor ones close in winter.
 
@@ -397,4 +425,5 @@ changes, skins, or both. How far this goes is still open.
 - On the papercraft map, people walking away from the camera still face it, so they seem to walk backwards. Show their
   backs instead. `drawPerson` in `paper-kit.ts` only draws a front so far.
 
-**Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound.
+**Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound, a taxi company that drives
+tourists around.

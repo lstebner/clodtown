@@ -197,6 +197,8 @@ export interface Index {
   /** Those of them who are there working right now. */
   onDuty: Map<number, Person[]>;
   guests: Map<number, number>;
+  /** Hotel rooms taken or on hold. */
+  booked: Map<number, number>;
   homes: Map<number, Person[]>;
   venues: Structure[];
   /** Filled in as needed by appealAt. */
@@ -208,13 +210,14 @@ export function index(s: GameState): Index {
   if (hit && hit.time === s.time && hit.rev === s.rev) return hit;
   const ix: Index = {
     time: s.time, rev: s.rev, structures: Object.values(s.structures), people: Object.values(s.people),
-    grid: new Map(), staff: new Map(), onDuty: new Map(), guests: new Map(), homes: new Map(), venues: [], appeal: new Map(),
+    grid: new Map(), staff: new Map(), onDuty: new Map(), guests: new Map(), booked: new Map(), homes: new Map(), venues: [], appeal: new Map(),
   };
   const push = (m: Map<number, Person[]>, k: number, p: Person) => { const a = m.get(k); if (a) a.push(p); else m.set(k, [p]); };
   for (const x of ix.structures) { ix.grid.set(cell(x.c, x.r), x); if (defOf(x).venue) ix.venues.push(x); }
   for (const p of ix.people) {
     if (p.job) push(ix.staff, p.job, p);
     if (p.home) push(ix.homes, p.home, p);
+    if (p.room) ix.booked.set(p.room, (ix.booked.get(p.room) ?? 0) + 1);
     if (p.doing === 'work' && p.at) push(ix.onDuty, p.at, p);
     if (p.doing === 'visit' && p.at) ix.guests.set(p.at, (ix.guests.get(p.at) ?? 0) + 1);
   }
@@ -235,6 +238,7 @@ export function place(s: GameState, id: string, c: number, r: number): Structure
     slots: d.jobs, price: 1, stock: {}, progress: 0, trash: 0, fire: 0, repairLeft: 0, lumberDue: 0, upgrading: false,
     today: { in: 0, out: 0, goods: 0, visits: 0 }, last: { in: 0, out: 0, goods: 0, visits: 0 }, total: 0,
     ...(crop ? { farm: { crop, phase: 'till' as const, progress: 0, harvests: 0, compost: false } } : {}),
+    ...(d.campaigns ? { campaign: 'flyers' } : {}),
   };
   s.structures[x.id] = x;
   s.rev++;
@@ -272,7 +276,7 @@ export function seatsOf(s: GameState, x: Structure) {
   const v = defOf(x).venue;
   if (!v) return 0;
   const full = v.seats * scale(x);
-  if (v.free) return Math.floor(full);
+  if (v.free || !defOf(x).jobs) return Math.floor(full);
   const duty = index(s).onDuty.get(x.id)?.length ?? 0;
   return Math.ceil(full * Math.min(1, 0.5 + duty / Math.max(1, defOf(x).jobs)));
 }

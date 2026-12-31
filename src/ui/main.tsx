@@ -13,7 +13,7 @@ import { Speeds, Stage, drawFrame } from './Map';
 import { LookChoice } from './Paper';
 import { Panel, money } from './Panel';
 import { History } from './History';
-import { Plans, allKnown, toChoose } from './Plans';
+import { Plans, toChoose } from './Plans';
 
 function TopBar() {
   const s = ui.game.state, c = calendar(s.time), w = WEATHER[s.weather], lv = levelProgress(s), pop = index(s).people.filter((p) => p.kind === 'resident').length;
@@ -46,7 +46,7 @@ function Dialog() {
     if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card')?.focus({ preventScroll: true });
   }, []);
   // Closing the tree with blueprints left means saving them, so stop asking until there is another.
-  const close = () => set({ dialog: null, putOff: ui.dialog === 'plans' ? s.blueprints : ui.putOff });
+  const close = () => set({ dialog: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
   const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
@@ -89,7 +89,7 @@ function App() {
     <TopBar />
     <main><Stage /><Panel /></main>
     <footer><b>News</b><span key={s.log[0]?.t + s.log[0]?.text}>{s.log[0]?.text}</span></footer>
-    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>{allKnown() ? 'Pick a card' : 'Pick a card and a blueprint'}</span></div>}
+    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>{toChoose() ? 'Pick a card and a blueprint' : 'Pick a card'}</span></div>}
     {u.dialog && <Dialog key={u.dialog} />}
   </>;
 }

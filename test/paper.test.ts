@@ -24,7 +24,7 @@ describe('papercraft', () => {
     expect(STRUCTURE_LIST.filter((d) => !hasRecipe(d.id)).map((d) => d.id)).toEqual([]);
   });
   it('folds every structure at every level, inside its block', () => {
-    for (const d of STRUCTURE_LIST) for (let level = 1; level <= (d.levels ?? 3); level++) for (const variant of [0, 1, 2]) check(`${d.id} ${level}`, fold((m) => foldStructure(m, d.id, level, variant)));
+    for (const d of STRUCTURE_LIST) for (let level = 1; level <= (d.levels ?? 3); level++) for (const variant of d.fair ? [0, 1, 2, 3, 4] : [0, 1, 2]) check(`${d.id} ${level}`, fold((m) => foldStructure(m, d.id, level, variant)));
   });
   it('folds something for a structure it has never heard of', () => {
     check('unknown', fold((m) => foldStructure(m, 'aquadome', 1, 0)));
@@ -37,6 +37,6 @@ describe('papercraft', () => {
   });
   it('folds building sites and vehicles', () => {
     for (const stage of ['waiting', 'ready', 'working'] as const) check(stage, fold((m) => foldSite(m, stage, 6)));
-    for (const kind of ['truck', 'garbage', 'fire'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
+    for (const kind of ['truck', 'garbage', 'fire', 'bus', 'train', 'plane'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
   });
 });

@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, colorOf, districtSign, isLit, lakeArt, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, colorOf, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { isPhone, isTouch, onSim, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -160,6 +160,10 @@ export function drawFrame() {
   for (const p of Object.values(s.people)) if (p.at === null && p.doing !== 'drive' && inView(p.pos.x, p.pos.y)) drawPerson(p);
   for (const v of Object.values(s.vehicles)) if (v.state !== 'idle' && inView(v.pos.x, v.pos.y)) drawVehicle(v);
   for (const c of s.scenes) place(sprite(`s${c.id}`, `scene ${c.kind}`, SCENE[c.kind]), c.pos, c.trip, 0);
+  for (const x of index(s).structures) {
+    const at = defOf(x).line && isBuilt(x) ? lineSpot(s, x, minuteOf(s.time) + ui.alpha) : null, y = x.r + 0.5;
+    if (at) place(sprite(`l${x.id}`, `scene ${at.kind}`, at.kind === 'plane' ? '<=-o' : '[o][o]'), { x: x.c + 0.5 + at.x / 10, y: y - (at.kind === 'plane' ? at.y / 20 : 0.1) }, null, 0);
+  }
   if (frameNo % 30 === 0) follow();
   for (const [k, q] of sprites) if (q.seen !== frameNo) { q.el.remove(); sprites.delete(k); }
 }

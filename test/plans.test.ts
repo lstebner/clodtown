@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, mod, modText, modWith, openPlans, planState, planWait } from '../src/sim';
+import { ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
 import { drawOffer } from '../src/sim/town';
 import { botTurn } from '../scripts/bot';
 
@@ -124,9 +124,53 @@ describe('a version 6 save', () => {
       expect(new Set(people).size).toBe(people.length);
     }
   });
+  it('is only told about blueprints it can choose, however many it was given', () => {
+    // A big town from before the tree, with almost everything built already.
+    const s = old((q) => { q.level = 24; q.taken = ['b-wool', 'b-villa']; q.unlocked = STRUCTURE_LIST.map((d) => d.id).filter((d) => !['motel', 'hotel', 'station', 'airport'].includes(d)); q.crops = ALL_GOODS.filter((c) => c !== 'melon' && c !== 'saffron'); });
+    expect(s.blueprints).toBe(21);
+    expect(plansLeft(s)).toBe(6);
+    expect(plansToChoose(s)).toBe(6);
+    // The Airport needs level 20.
+    s.level = 19;
+    expect(plansToChoose(s)).toBe(5);
+    const g = new Game(s); s.level = 24;
+    for (let n = 6; n; n--) { expect(plansToChoose(s)).toBe(n); expect(choose(g, openPlans(s)[0].id).ok).toBe(true); }
+    expect(plansToChoose(s)).toBe(0);
+  });
   it('never owes blueprints', () => {
     expect(old((q) => { q.level = 2; q.taken = ['b-wool', 'b-fungi', 'b-rice']; }).blueprints).toBe(0);
   });
+});
+
+describe('a version 7 save', () => {
+  // What levels took before they grew steeper.
+  const before = (level: number) => (level - 1) * 120 + (((level - 1) * (level - 2)) / 2) * 30;
+  const load = (level: number, into: number) => { const s = JSON.parse(town(level).save()); s.version = 7; s.stats.sales = (before(level) + into) * 50; return Game.load(JSON.stringify(s))!; };
+  it('keeps its level and its progress, and carries on from there', () => {
+    for (const level of [26, 30, 46, 67]) {
+      const g = load(level, 400), s = g.state;
+      expect(s.level).toBe(level);
+      expect(levelProgress(s).now).toBe(400);
+      const cards = s.offers.length; g.step(120);
+      expect(s.level).toBe(level); expect(s.offers.length).toBe(cards);
+      s.stats.sales += (levelProgress(s).need - levelProgress(s).now) * 50; g.step(60);
+      expect(s.level).toBe(level + 1);
+    }
+  });
+  it('changes nothing for smaller towns', () => {
+    const s = load(20, 100).state;
+    expect(s.headStart).toBeUndefined();
+    expect(levelProgress(s).now).toBe(100);
+  });
+});
+
+it('a level brings no blueprint once enough are saved for all that is left', () => {
+  const g = town(30, 2), s = g.state;
+  s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.filter((c) => c !== 'melon' && c !== 'saffron' && c !== 'pumpkin');
+  const up = () => { s.stats.sales = (xpFor(s.level + 1) + 1) * 50; const from = s.level; while (s.level === from) g.step(); };
+  up(); expect(s.blueprints).toBe(3);
+  up(); expect(s.blueprints).toBe(3);
+  expect(s.log.find((l) => l.text.includes('reached level 32'))!.text).not.toContain('blueprint');
 });
 
 it('a level brings one blueprint and one card', () => {

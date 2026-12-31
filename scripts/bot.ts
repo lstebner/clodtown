@@ -1,4 +1,4 @@
-import { openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -38,6 +38,13 @@ export function botTurn(g: Game, upgrades = true) {
       return;
     }
   }
+  // The best campaign that costs less than a tenth of yesterday's takings, and a different one at each agency.
+  const ads = ix.structures.filter((x) => defOf(x).campaigns), taken = new Set<string>();
+  for (const x of ads) {
+    const best = CAMPAIGNS.filter((c) => c.level <= x.level && !taken.has(c.id) && campaignCost(s, c) < (s.history.at(-1)?.in ?? 0) / 10).at(-1)?.id ?? null;
+    if (best) taken.add(best);
+    if ((x.campaign ?? null) !== best) g.dispatch({ type: 'setCampaign', id: x.id, campaign: best });
+  }
   // No use starting more than the crews can get to.
   const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;
   if (sites >= crews(s).limit) return;
@@ -47,9 +54,11 @@ export function botTurn(g: Game, upgrades = true) {
   const beds = ix.structures.reduce((a, x) => a + (isCamp(x) ? 0 : bedsOf(x)), 0);
   const jobs = ix.structures.reduce((a, x) => a + (defOf(x).jobs ?? 0), 0);
   const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'builders', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
+  // Things that bring people in, once there is a town for them to visit.
+  order.splice(12, 0, 'motel', 'agency', 'fairground', 'station'); order.splice(24, 0, 'hotel', 'airport');
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
-  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)
+  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)
     ?? ['stand', 'arcade', 'farm', 'park', 'diner', 'warehouse'].sort((a, b) => n(a) - n(b))[0];
   // Deliveries are piling up: more trucks come first.
   const waiting = s.jobs.filter((j) => j.vehicle === null).length;

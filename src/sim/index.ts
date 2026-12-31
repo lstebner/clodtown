@@ -2,14 +2,15 @@
 export * from './types';
 export * from './config';
 export * from './data';
-export { Game, createState, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, type Quote } from './game';
+export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, type Quote } from './game';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
 export { buildSpeed, crews } from './production';
 export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
-export { isKnown, openPlans, planState, planTitle, planWait } from './plans';
+export { isKnown, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait } from './plans';
+export { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomRate, roomsOf, timesOf, venueOf, visitorNews } from './travel';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,

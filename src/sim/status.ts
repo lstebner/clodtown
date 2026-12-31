@@ -1,11 +1,12 @@
 import { isCamp } from './camp';
-import { CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
+import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
 import { inputsOf, lumberGap } from './logistics';
 import { lakeActivity, venueOpen } from './people';
 import { crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
-import { bedsOf, defOf, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
+import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
+import { bedsOf, clockText, defOf, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -66,9 +67,24 @@ export function statusOf(s: GameState, x: Structure): Status {
   }
   if (d.venue) {
     const n = ix.guests.get(x.id) ?? 0;
+    if (d.fair && !fairOn(s.time)) { const { fair, days } = nextFair(s.time); return st('idle', `fair in ${days}d`, `An open field for now. The ${fair.name} comes in ${days === 1 ? '1 day' : `${days} days`}.`); }
+    if (d.fair && !venueOpen(s, x)) return st('idle', 'closed', s.weather === 'storm' ? 'Closed for the storm' : `The ${nextFair(s.time).fair.name} opens again at 9:00`);
+    if (d.fair) return st('good', `${n}/${seatsOf(s, x)} in`, `The ${nextFair(s.time).fair.name} is on, with ${n} of ${seatsOf(s, x)} places taken`);
     if (d.venue.uses && stockTotal(x) < 1) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
     if (!venueOpen(s, x)) return st('idle', 'closed', d.venue.free ? 'Closed for the night, or for the storm' : 'Closed until someone is on shift');
     return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
+  }
+  if (d.rooms) {
+    const n = bookedAt(s, x), all = roomsOf(x);
+    return st(n || duty ? 'good' : 'idle', `${n}/${all} rooms`, `${n} of ${all} rooms taken. ${duty ? 'The front desk is open.' : 'Guests can check in once someone is on shift.'}`);
+  }
+  if (d.campaigns) {
+    const wait = campaignWait(s, x), c = x.campaign ? CAMPAIGN[x.campaign] : null;
+    return wait ? st(x.campaign ? 'warn' : 'idle', x.campaign ? 'on hold' : 'no campaign', wait) : st('good', c!.name.toLowerCase(), `Running: ${c!.name}, for $${campaignCost(s, c!).toLocaleString('en-US')} a day`);
+  }
+  if (d.line) {
+    const wait = lineWait(s, x), what = d.only ? 'flight' : 'train';
+    return wait ? st('warn', d.only ? 'grounded' : 'no trains', wait) : st('good', clockText(nextLine(s, x)), `The next ${what} is at ${clockText(nextLine(s, x))}, with about ${ridersOf(s, x)} visitors`);
   }
   const queue = s.jobs.filter((j) => j.vehicle === null).length;
   if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} driving jobs are filled here, so some trucks sit idle.` : 'An upgrade or another warehouse would add trucks.'}`);
@@ -84,12 +100,13 @@ export function activityOf(s: GameState, p: Person): string {
   switch (p.doing) {
     case 'work': return going ? `Walking to work at ${name(p.target)}` : `Working at ${name(p.at)}`;
     case 'drive': { const v = Object.values(s.vehicles).find((q) => q.crew.includes(p.id)); return v ? `In a truck, ${vehicleText(s, v).toLowerCase()}` : 'Driving'; }
-    case 'sleep': return going ? 'Heading home to bed' : 'Asleep';
+    case 'sleep': if (p.kind === 'visitor') return going ? `Off to bed at ${name(p.target)}` : `Asleep at ${name(p.at)}`;
+      return going ? 'Heading home to bed' : 'Asleep';
     case 'visit': if (!going && p.at && s.structures[p.at]?.def === 'lake') return `${{ swim: 'Swimming', fish: 'Fishing', skate: 'Ice skating' }[lakeActivity(s, p)]} at ${name(p.at)}`;
       return going ? `On the way to ${name(p.target)}` : `At ${name(p.at)}, enjoying ${TAG_NAMES[defOf(s.structures[p.at!])?.venue?.tag ?? 'nature']}`;
     case 'home': return going ? 'Heading home' : 'Relaxing at home';
     case 'stroll': return going ? `Out for a stroll on ${roadAt(s, p.pos)}` : 'Watching the world go by';
-    case 'leave': return 'Leaving town';
+    case 'leave': return p.target ? `Heading for ${name(p.target)} to go home` : 'Leaving town';
     default: return 'Deciding what to do';
   }
 }

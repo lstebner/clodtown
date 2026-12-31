@@ -100,6 +100,7 @@ main { flex: 1; display: flex; min-height: 0; }
 @keyframes siren { 50% { box-shadow: 0 0 10px 4px #ff4b2b; } }
 .night .vehicle { box-shadow: 0 0 9px 1px #ffeeb0; }
 .scene { font: 700 12px/1.05 var(--mono); white-space: pre; color: #fff; text-shadow: 0 1px 2px #000; }
+.scene.train { background: #d9583c; padding: 2px 4px; border-radius: 3px; text-shadow: none; } .scene.plane { font-size: 17px; z-index: 3; }
 .scene.ducks { color: #ffe066; } .scene.busker { animation: sway 1s ease-in-out infinite alternate; } @keyframes sway { to { rotate: 5deg; } }
 .scene.balloon { color: #fff; background: #d6498f; border-radius: 50% 50% 42% 42%; padding: 8px 10px; font-size: 13px; z-index: 3; box-shadow: 26px 60px 0 -14px #0003; text-shadow: none; }
 .float { translate: -50% 0; font-weight: 800; font-size: 13px; white-space: nowrap; animation: rise 1.5s ease-out forwards; text-shadow: 0 0 3px #000, 0 0 2px #000; color: #fff; }
@@ -143,6 +144,7 @@ ul { list-style: none; margin: 0; padding: 0; } li { padding: 5px 0; border-bott
 .seg { display: flex; } .seg button { flex: 1; border-radius: 0; margin-left: -1px; } .seg [aria-pressed=true] { background: var(--sign); color: #fff; }
 .gap { margin-top: 8px; }
 .loan { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; margin-bottom: 7px; text-align: left; } .loan b { font-size: 18px; } .loan span { font-size: 13px; }
+.campaign { flex-direction: column; align-items: flex-start; gap: 2px; } .campaign[aria-pressed=true] { background: var(--sign); color: #fff; }
 .step { display: flex; align-items: center; gap: 10px; padding-top: 8px; } .step span { flex: 1; } .step button { width: 38px; font-weight: 800; }
 select, input:not([type=checkbox]) { border: 1px solid #aab5ac; border-radius: 6px; padding: 7px 9px; background: #fff; } section > select { width: 100%; margin-bottom: 7px; } input.name { border: 0; border-bottom: 2px dashed var(--rule); border-radius: 0; padding: 0 0 2px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; } th { text-align: left; } td, th { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--rule); } td input { width: 66px; } .up { color: var(--good); } .down { color: var(--bad); }

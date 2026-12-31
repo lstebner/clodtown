@@ -1,6 +1,6 @@
 import type { Category, Shift } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 export const DAYS_PER_MONTH = 4;
@@ -55,6 +55,8 @@ export const MARKET_FLOOR = 0.4;
 export const CRITIC_CHANCE = 0.12;
 export const MAX_VISITORS = 140;
 export const VISITORS_PER_DISTRICT = 50;
+/** Residents a town can have before advertising starts to cost more. */
+export const CAMPAIGN_TOWN = 60;
 /** People cycle when a trip is longer than this many blocks. */
 export const BIKE_FROM = 7;
 export const BIKE_SPEED = 2.4;
@@ -90,6 +92,9 @@ export const XP = { resident: 20, building: 15, upgrade: 15, goal: 40, district:
 /** Level 2 takes LEVEL_BASE XP, and each level after that takes LEVEL_STEP more. */
 export const LEVEL_BASE = 120;
 export const LEVEL_STEP = 30;
+/** Past this level, each one takes LEVEL_STEEP more on top. A big town's sales would otherwise earn a level or two a day. */
+export const LEVEL_TOWN = 25;
+export const LEVEL_STEEP = 200;
 export const LOAN_FEE = 0.1;
 /** One season. */
 export const LOAN_DAYS = DAYS_PER_MONTH * 3;

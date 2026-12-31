@@ -1,18 +1,19 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
-import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, MAX_VISITORS, SHIFTS, VISITORS_PER_DISTRICT, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
+import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
+import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip,
   maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf } from './util';
 
 /** Nobody misses these until the town can build them. */
-const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides']);
+const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair']);
 const JOB_CATS: Category[] = ['agriculture', 'manufacturing', 'food', 'entertainment', 'infrastructure'];
 
 export function makePerson(s: GameState, kind: Person['kind'], name?: string): Person {
   // Mostly want things the town could offer, so wishes are usually hints rather than taunts.
-  const possible = [...new Set(s.unlocked.map((d) => STRUCTURES[d].venue?.tag).filter(Boolean))] as Tag[];
+  const possible = wishable(s);
   const [a, b, c] = sample(s, ALL_TAGS.filter((t) => !FANCY.has(t) || possible.includes(t)), 3);
   const jobs = sample(s, JOB_CATS, 2);
   const likes = [rand(s) < 0.7 ? pick(s, possible) : a, b].filter((t, i, l) => l.indexOf(t) === i);
@@ -54,7 +55,8 @@ export function vacancy(s: GameState): Structure | undefined {
   return best;
 }
 export function settle(s: GameState, p: Person, home: Structure) {
-  p.kind = 'resident'; p.home = home.id; p.wants = [];
+  giveUpRoom(s, p);
+  p.kind = 'resident'; p.home = home.id; p.wants = []; p.nights = p.via = p.stayed = undefined;
   p.wallet = Math.max(p.wallet, 40);
   if (isCamp(home)) { think(s, p, 'Pitched my tent. It will do for now.', 'meh'); log(s, `${p.name} pitched a tent on ${streetName(s, home.r + 1)}.`, 'meh'); return; }
   think(s, p, `${home.name} is home now!`, 'good');
@@ -187,7 +189,7 @@ function go(s: GameState, p: Person, to: number, doing: Person['doing'], point?:
 }
 
 export function priceAt(s: GameState, x: Structure): number {
-  const v = defOf(x).venue;
+  const v = venueOf(s, x);
   return v ? Math.round(v.price * x.price * (1 + LEVEL_PRICE * (x.level - 1)) * mod(s, 'sale') * (comboOf(s, x) ? COMBO_BONUS : 1)) : 0;
 }
 /** Combos only change when the layout does, which always bumps rev. */
@@ -208,6 +210,7 @@ export function venueOpen(s: GameState, x: Structure): boolean {
   const v = defOf(x).venue;
   if (!v || !isUsable(x)) return false;
   const m = minuteOf(s.time);
+  if (defOf(x).fair) return fairOn(s.time) && m >= 540 && m < 1320 && s.weather !== 'storm';
   if (v.free) { const sun = sunOf(s.time); return m >= sun.rise && m < sun.set + 120 && s.weather !== 'storm'; }
   if (v.uses && stockTotal(x) < 1) return false;
   return (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
@@ -242,7 +245,7 @@ function decide(s: GameState, p: Person, emit: Emit) {
   if (shiftSoon) return go(s, p, home, 'home');
 
   if (p.hunger > 50) {
-    const food = choose(s, p, (x) => defOf(x).venue!.eat >= 35);
+    const food = choose(s, p, (x) => venueOf(s, x)!.eat >= 35);
     if (food) return go(s, p, food.id, 'visit');
     if (p.hunger > 70) {
       think(s, p, 'Nowhere to eat, so toast at home again.', 'bad', 'food', 'There is nowhere open to eat.');
@@ -250,7 +253,7 @@ function decide(s: GameState, p: Person, emit: Emit) {
     }
   }
   if (p.fun > 45 && p.wallet > 25) {
-    const fun = choose(s, p, (x) => defOf(x).venue!.fun >= 25);
+    const fun = choose(s, p, (x) => venueOf(s, x)!.fun >= 25);
     if (fun) return go(s, p, fun.id, 'visit');
     if (p.fun > 75) think(s, p, "There's nothing to do.", 'bad', 'bored', 'There is not enough to do.');
   }
@@ -262,8 +265,19 @@ function decide(s: GameState, p: Person, emit: Emit) {
 }
 
 function decideVisitor(s: GameState, p: Person) {
-  const m = minuteOf(s.time);
-  if (!p.wants.length || p.wallet < 8 || m > 1290 || m < 300) return go(s, p, 0, 'leave');
+  const m = minuteOf(s.time), done = !p.wants.length || p.wallet < 8 || m > 1290 || m < 300;
+  giveUpRoom(s, p);
+  if (done && p.nights && m >= 720) {
+    const inn = bookRoom(s, p);
+    if (inn) return go(s, p, inn.id, 'sleep');
+    p.nights = 0; p.happiness = clamp(p.happiness - 5, 0, 100);
+    think(s, p, 'Every room I can afford is taken.', 'bad', 'rooms', "Visitors can't find a room for the night.");
+  }
+  if (done) {
+    if (p.happiness > 65 && !p.stayed && m > 960 && rand(s) < 0.1) think(s, p, 'I wish I could stay a little longer.', 'meh', 'stay', 'Visitors would stay longer if they had somewhere to sleep.');
+    const via = p.via ? s.structures[p.via] : undefined;
+    return go(s, p, via && isUsable(via) ? via.id : 0, 'leave');
+  }
   const want = p.wants[0], prize = p.critic ? s.structures[p.critic] : undefined;
   if (prize && m < 1200) {
     if (venueOpen(s, prize)) return go(s, p, prize.id, 'visit');
@@ -282,7 +296,7 @@ function decideVisitor(s: GameState, p: Person) {
 }
 
 function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
-  const v = defOf(x).venue!;
+  const v = venueOf(s, x)!;
   const price = priceAt(s, x);
   if (!venueOpen(s, x) || price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) {
     p.happiness = clamp(p.happiness - 3, 0, 100);
@@ -340,7 +354,7 @@ function review(s: GameState, p: Person, x: Structure, emit: Emit) {
   emit({ type: 'toast', text: `Rave review for ${x.name}`, mood: 'good' });
 }
 function enjoyed(s: GameState, p: Person, x: Structure, emit: Emit) {
-  const v = defOf(x).venue!;
+  const v = venueOf(s, x)!;
   p.hunger = clamp(p.hunger - v.eat, 0, 100);
   p.fun = clamp(p.fun - v.fun, 0, 100);
   if (p.kind === 'visitor' && p.wants[0] === v.tag) p.wants.shift();
@@ -382,6 +396,9 @@ function arrive(s: GameState, p: Person, emit: Emit) {
     p.until = s.time - minuteOf(s.time) + SHIFTS[p.shift].end;
   } else if (p.doing === 'visit') {
     if (!serve(s, p, x, emit)) { p.doing = 'idle'; p.until = s.time + 5; if (p.kind === 'visitor') p.wants.shift(); }
+  } else if (p.doing === 'sleep' && p.kind === 'visitor') {
+    if (!isUsable(x)) { p.doing = 'idle'; p.until = s.time + 5; return; }
+    checkIn(s, p, x, emit);
   } else if (p.doing === 'sleep') {
     const m = minuteOf(s.time), wake = SHIFTS[p.shift].wake;
     p.until = s.time + (wake > m ? wake - m : DAY - m + wake);
@@ -405,7 +422,7 @@ function finish(s: GameState, p: Person, emit: Emit) {
   } else if (p.doing === 'home') {
     if (p.hunger > 45) p.hunger = 20;
     p.fun = clamp(p.fun - 8, 0, 100);
-  } else if (p.doing === 'sleep') { p.hunger = clamp(p.hunger, 0, 55); }
+  } else if (p.doing === 'sleep') { p.hunger = clamp(p.hunger, 0, 55); if (p.kind === 'visitor') wakeGuest(s, p); }
   p.doing = 'idle';
   decide(s, p, emit);
 }
@@ -443,11 +460,11 @@ export function updatePeople(s: GameState, emit: Emit) {
   }
 }
 
-/** Expected visitors per day at the current rating. */
+/** Visitors expected by road each day, at the current rating. */
 export function expectedVisitors(s: GameState): number {
-  const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) ? 0 : isTop(x) && defOf(x).category === 'entertainment' ? 3 : 1), 0);
+  const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && defOf(x).category === 'entertainment' ? 3 : 1), 0);
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
-  n *= mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
+  n *= pull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
   n *= { clear: 1.1, cloudy: 1, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
   if ((s.reviewUntil ?? 0) > s.time) n *= 1.4;
   return s.festivalUntil > s.time ? n * 2.2 : n;
@@ -455,6 +472,6 @@ export function expectedVisitors(s: GameState): number {
 export function updateArrivals(s: GameState) {
   const m = minuteOf(s.time);
   if (m < 480 || m > 1110) return;
-  if (index(s).people.filter((p) => p.kind === 'visitor').length >= MAX_VISITORS + (s.districts.length - 1) * VISITORS_PER_DISTRICT) return;
-  if (rand(s) < expectedVisitors(s) / 630) { makePerson(s, 'visitor'); s.stats.visitors++; }
+  if (visitorsNow(s) >= visitorLimit(s)) return;
+  if (rand(s) < expectedVisitors(s) / 630) newVisitor(s);
 }

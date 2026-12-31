@@ -5,7 +5,7 @@ export type Good =
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
-  | 'coffee' | 'nightlife' | 'music' | 'rides';
+  | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -48,6 +48,8 @@ export interface Structure {
   turn?: number;
   /** Waits for the town's own lumber instead of buying it. */
   waits?: boolean;
+  /** What an advertising agency is running. */
+  campaign?: string;
   /** What a camp is being turned into. */
   becomes?: string;
   today: Ledger; last: Ledger; total: number;
@@ -58,6 +60,10 @@ export interface Thought { t: number; text: string; mood: Mood }
 export interface Person {
   /** A critic, and the place they have come to judge. */
   critic?: number;
+  /** Nights a visitor still hopes to stay, the hotel holding a room for them, and whether they have stayed one already. */
+  nights?: number; room?: number; stayed?: boolean;
+  /** The station or airport they came through, and will leave by. */
+  via?: number;
   id: number; name: string; kind: 'visitor' | 'resident'; star?: string;
   wallet: number; likes: Tag[]; dislikes: Tag[]; jobLike: Category; jobDislike: Category;
   home: number | null; job: number | null; shift: Shift;
@@ -90,7 +96,7 @@ export interface Vehicle {
 export type SceneKind = 'busker' | 'ducks' | 'balloon';
 export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | null; until: number }
 
-export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean }
+export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean; /** A bigger order, which only comes to towns with a train station. */ rail?: boolean }
 /** left includes the fee; behind is what has been missed so far. */
 export interface Loan { id: number; amount: number; left: number; daily: number; behind: number }
 export interface Offer { id: number; reason: string; cards: string[] }
@@ -111,6 +117,8 @@ export interface GameState {
   /** Blueprints the town may still choose. One comes with each level. */
   blueprints: number;
   offers: Offer[]; goalsDone: number[]; level: number; peakPop: number;
+  /** XP given to towns that passed level 25 before later levels took more, so that they keep their level and carry on from it. */
+  headStart?: number;
   /** Real cash in and out of the town today. */
   flow: { in: number; out: number };
   orders: Order[]; market: Record<Good, number>; keep: Record<Good, number>;
@@ -149,6 +157,7 @@ export type Command =
   | { type: 'setPrice'; id: number; price: number }
   | { type: 'setSlots'; id: number; slots: number }
   | { type: 'setCrop'; id: number; crop: Good }
+  | { type: 'setCampaign'; id: number; campaign: string | null }
   | { type: 'rename'; id: number; name: string }
   | { type: 'renameTown'; name: string }
   | { type: 'meet'; person: number }

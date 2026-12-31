@@ -1,7 +1,7 @@
 import { isCamp } from './camp';
 import { CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
-import { makePerson } from './people';
+import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Structure, Vehicle } from './types';
 import {
   advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
@@ -87,7 +87,7 @@ export function requestJobs(s: GameState) {
     for (const w of houses) {
       const n = Math.min(cap, spare, free(w, g));
       if (n < (ordered ? 1 : 12)) continue;
-      add('export', w.id, 0, g, n);
+      add('export', w.id, exitFor(s, doorOf(w)), g, n);
       spare -= n;
     }
   }
@@ -147,7 +147,7 @@ export { release as releaseCrew };
 
 function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
   const g = v.good!, n = v.cargo;
-  if (j.to === 0) {
+  if (j.kind === 'export') {
     const pay = Math.round(n * exportPrice(s, g));
     s.market[g] = Math.max(MARKET_FLOOR, s.market[g] - (n * GOODS[g].price) / MARKET_DEPTH / 2);
     earn(s, pay, s.structures[v.home]);
@@ -342,7 +342,7 @@ function updateBus(s: GameState, v: Vehicle) {
   if (v.trip) { advance(v); return; }
   if (v.state === 'toDest') {
     v.state = 'unloading'; v.timer = 20;
-    for (; v.load > 0; v.load--) { const p = makePerson(s, 'visitor'); p.pos = { ...v.pos }; p.until = s.time + v.load; s.stats.visitors++; }
+    for (; v.load > 0; v.load--) { const p = newVisitor(s); p.pos = { ...v.pos }; p.until = s.time + v.load; }
   } else if (v.state === 'unloading') { if (--v.timer <= 0) send(s, v, 0, 'toHome'); }
   else delete s.vehicles[v.id];
 }

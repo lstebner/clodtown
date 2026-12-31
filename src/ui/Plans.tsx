@@ -1,15 +1,17 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BRANCHES, PLANS, isKnown, levelProgress, openPlans, planState, planTitle, planWait, type Branch, type PlanDef } from '../sim';
+import { BRANCHES, PLANS, isKnown, levelProgress, plansLeft, plansToChoose, planState, planTitle, planWait, type Branch, type PlanDef } from '../sim';
 import { ART } from './theme';
 import { send, set, ui } from './store';
 import { Picture } from './Paper';
 
 const count = (n: number) => `${n} blueprint${n === 1 ? '' : 's'}`;
 /** Everything there is to choose has been chosen. */
-export const allKnown = () => PLANS.every((p) => isKnown(ui.game.state, p));
-/** Blueprints worth telling the player about: they have some, and one of the tree's is open. */
-export const toChoose = () => (openPlans(ui.game.state).length ? ui.game.state.blueprints : 0);
+const allKnown = () => PLANS.every((p) => isKnown(ui.game.state, p));
+/** Blueprints worth telling the player about: ones they could choose now. */
+export const toChoose = () => plansToChoose(ui.game.state);
+/** The next level brings a blueprint, because there are more left than the town has saved. */
+export const moreToCome = () => ui.game.state.blueprints < plansLeft(ui.game.state);
 export const plansButton = () => { const n = toChoose(); return <button class={`plans ${n ? 'main' : ''}`} onClick={() => set({ dialog: 'plans' })}>{n ? `Choose ${n === 1 ? 'a blueprint' : count(n)}` : 'See all blueprints'}</button>; };
 
 /** Details under a blueprint, brought into view as they open. */
@@ -42,7 +44,7 @@ export function Plans({ close }: { close: () => void }) {
   return <>
     <h2>Blueprints</h2>
     <p>{allKnown() ? 'The town has every blueprint there is.' : n ? <><b>You have {count(n)} to choose.</b> Each one opens up what comes after it.</>
-      : s.blueprints ? `You have ${count(s.blueprints)} saved, but nothing is open at this level yet.` : `You get one each time the town levels up. ${lv.need - lv.now} XP to go.`}</p>
+      : s.blueprints ? `You have ${count(Math.min(s.blueprints, plansLeft(s)))} saved, but nothing is open at this level yet.` : `You get one each time the town levels up. ${lv.need - lv.now} XP to go.`}</p>
     <div class="tree">{(Object.keys(BRANCHES) as Branch[]).map((b) => <section key={b}><h3>{BRANCHES[b]}</h3>
       <ul>{PLANS.filter((p) => p.branch === b && !p.after).map((p) => <Node key={p.id} p={p} sel={sel} pick={pick} />)}</ul></section>)}</div>
     <div class="foot"><button class={n ? '' : 'main'} onClick={close}>{n ? 'Decide later' : 'Done'}</button></div>

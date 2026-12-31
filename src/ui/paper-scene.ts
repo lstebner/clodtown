@@ -1,11 +1,11 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
+  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
   type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { GOOD_COLOR, SHIRTS, isLit, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { GOOD_COLOR, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
@@ -29,6 +29,8 @@ const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 204
 
 interface Entry { x: Structure; key: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
 interface Mover { x: number; z: number; turn: number; seen: number; mesh?: T.Mesh; key?: string }
+/** Alike buildings differ a little. A fairground changes with whatever fair is on. */
+const variantOf = (s: GameState, x: Structure) => (x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
 export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 
 export class PaperScene {
@@ -266,11 +268,11 @@ export class PaperScene {
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
-      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo].join('|'), old = this.entries.get(x.id);
+      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo, variantOf(s, x)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
       const e: Entry = { x, key, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
-      const f = this.fold(`b${x.def}:${x.level}:${x.id % 3}`, (m) => foldStructure(m, x.def, x.level, x.id % 3), x.id % 3 + 11);
+      const v = variantOf(s, x), f = this.fold(`b${x.def}:${x.level}:${v}`, (m) => foldStructure(m, x.def, x.level, v), v + 11);
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
       if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
@@ -328,7 +330,7 @@ export class PaperScene {
         this.travel(q, p.pos, p.trip, bike ? 0.95 : 1.34 + (p.id % 3) * 0.17, ease);
         show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike);
         if (bike && bikes < max) this.stand(this.bikes, bikes++, q.x, 0.02, q.z, size, 0);
-      } else if (p.at !== null && ['park', 'lake', 'camp'].includes(s.structures[p.at]?.def) && p.doing !== 'sleep') {
+      } else if (p.at !== null && ['park', 'lake', 'camp', 'fairground'].includes(s.structures[p.at]?.def) && p.doing !== 'sleep') {
         // In the open air, so they can be seen having a nice time.
         const x = s.structures[p.at], i = inside.get(x.id) ?? 0; inside.set(x.id, i + 1);
         if (i > 13) continue;
@@ -349,6 +351,18 @@ export class PaperScene {
       this.travel(q, v.pos, v.trip, 0.52, ease, v.pace);
       if (q.key !== key) { q.mesh?.removeFromParent(); q.key = key; q.mesh = this.mesh(this.fold(`v${key}`, (m) => foldVehicle(m, v.kind, cargo || undefined)).card, this.m.lit, this.scene)!; }
       q.mesh!.position.set(q.x, 0.02, q.z); q.mesh!.rotation.y = q.turn; q.mesh!.scale.setScalar(Math.max(1, 34 / this.view.unit));
+    }
+  }
+  /** Trains and planes run to a timetable, so where they are follows from the time. */
+  private drawLines(s: GameState) {
+    for (const { x } of this.entries.values()) {
+      if (!defOf(x).line || !s.structures[x.id]) continue;
+      const at = lineSpot(s, x, minuteOf(s.time) + ui.alpha);
+      if (!at) continue;
+      const q = this.mover(`l${x.id}`), k = at.kind;
+      q.mesh ??= this.mesh(this.fold(`v${k}`, (m) => foldVehicle(m, k)).card, this.m.lit, this.scene)!;
+      q.mesh.position.set((x.c + 0.5) * PITCH + at.x, at.y, (x.r + 0.5) * PITCH + at.z); q.mesh.rotation.set(-at.pitch, at.turn, 0, 'YXZ');
+      q.mesh.scale.setScalar(k === 'plane' ? 1 + Math.min(1, at.y * 0.12) * 0.35 : 1);
     }
   }
   private drawScenes(s: GameState, ease: number, now: number) {
@@ -482,7 +496,7 @@ export class PaperScene {
     }
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawLines(s); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.render();
@@ -498,16 +512,19 @@ export class PaperScene {
     const key = `${def}:${level}:${crop ?? ''}`, known = this.pictures.get(key);
     if (known) return known;
     if (!this.studio) { const scene = new T.Scene(), sun = new T.DirectionalLight(LIGHTS.day.sun, 3); sun.position.set(-4, 8, 6); scene.add(sun, new T.HemisphereLight(LIGHTS.day.sky, LIGHTS.day.ground, 1.9)); this.studio = { scene, camera: new T.PerspectiveCamera(FOV, 1.25, 1, 300) }; }
-    const { scene, camera } = this.studio, group = new T.Group(), f = this.fold(`b${def}:${level}:0`, (m) => foldStructure(m, def, level, 0), 11), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
+    const { scene, camera } = this.studio, group = new T.Group(), v = def === 'fairground' ? 2 : 0, f = this.fold(`b${def}:${level}:${v}`, (m) => foldStructure(m, def, level, v), 11 + v), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
     this.mesh(f.card, this.m.card, group); this.mesh(f.cut, this.m.cut, group); this.mesh(pad.card, this.m.card, group);
     if (farm) { const c = (crop ?? farm[0]) as (typeof farm)[number], q = this.fold(`f${def}:${c}:3`, (m) => foldField(m, def, c, Array(def === 'mushroom' || def === 'pasture' ? 3 : 4).fill(3)), 5); this.mesh(q.card, this.m.card, group); this.mesh(q.cut, this.m.cut, group); }
     scene.add(group);
     const w = 260, h = 208, tall = Math.max(4, f.top), d = Math.max(11.5, tall * 1.28 + 5.2) / (2 * HALF_TAN), tilt = 0.5, turn = 0.5, keep = { night: uniforms.uNight.value, snow: uniforms.uSnow.value, season: uniforms.uSeason.value, grass: uniforms.uGrass.value.getHex(), water: uniforms.uWater.value.getHex() }, ratio = this.renderer.getPixelRatio();
     camera.position.set(Math.sin(turn) * Math.cos(tilt) * d, tall * 0.45 + Math.sin(tilt) * d, Math.cos(turn) * Math.cos(tilt) * d); camera.lookAt(0, tall * 0.45, 0);
     uniforms.uNight.value = 0; uniforms.uSnow.value = 0; uniforms.uSeason.value = 1; uniforms.uGrass.value.set(GRASS.spring); uniforms.uWater.value.set('#6fc0dc');
-    // Drawn in a corner of the map, copied out, and painted over before the browser shows it.
+    // Drawn in a corner of the map, copied out, and painted over before the browser shows it. The map may be squeezed to nothing behind an open sheet.
+    const small = this.canvas.width < w || this.canvas.height < h;
+    if (small) this.renderer.setSize(Math.ceil(w / ratio) + 1, Math.ceil(h / ratio) + 1, false);
     this.renderer.setViewport(0, 0, w / ratio, h / ratio); this.renderer.setScissor(0, 0, w / ratio, h / ratio); this.renderer.setScissorTest(true); this.renderer.setClearColor(0, 0); this.renderer.clear(); this.renderer.render(scene, camera);
     const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d')!.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h);
+    if (small) this.renderer.setSize(this.width, this.height, false);
     this.renderer.setScissorTest(false); this.renderer.setViewport(0, 0, this.width, this.height); group.removeFromParent();
     uniforms.uNight.value = keep.night; uniforms.uSnow.value = keep.snow; uniforms.uSeason.value = keep.season; uniforms.uGrass.value.setHex(keep.grass); uniforms.uWater.value.setHex(keep.water);
     queueMicrotask(() => this.render());

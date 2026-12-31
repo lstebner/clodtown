@@ -1,10 +1,12 @@
-import { LEVEL_BASE, LEVEL_STEP, XP } from './config';
+import { LEVEL_BASE, LEVEL_STEEP, LEVEL_STEP, LEVEL_TOWN, XP } from './config';
 import { LEVEL_UNLOCKS } from './data';
 import type { GameState } from './types';
 import { index } from './util';
 
-/** Total XP needed to reach a level. Each level takes a little more than the last. */
-export const xpFor = (level: number) => { const n = level - 1; return n * LEVEL_BASE + (n * (n - 1) / 2) * LEVEL_STEP; };
+/** How much of a level's total comes from levels growing steeper in a big town. */
+export const steepXp = (level: number) => { const n = Math.max(0, level - LEVEL_TOWN); return (n * (n + 1) / 2) * LEVEL_STEEP; };
+/** Total XP needed to reach a level. Each level takes a little more than the last, and later on a lot more. */
+export const xpFor = (level: number) => { const n = level - 1; return n * LEVEL_BASE + (n * (n - 1) / 2) * LEVEL_STEP + steepXp(level); };
 
 /** XP is worked out from what the town has achieved, so there is no hidden running total. */
 export function xpParts(s: GameState): { label: string; each: string; value: number }[] {
@@ -15,6 +17,7 @@ export function xpParts(s: GameState): { label: string; each: string; value: num
     { label: 'Buying districts', each: `${XP.district} each`, value: (s.districts.length - 1) * XP.district },
     { label: 'Goals', each: `${XP.goal} each`, value: s.goalsDone.length * XP.goal },
     { label: 'Sales and exports', each: `1 per $${XP.dollars}`, value: Math.floor((s.stats.sales + s.stats.exports) / XP.dollars) },
+    ...(s.headStart ? [{ label: 'Levels reached when they took less', each: '', value: s.headStart }] : []),
   ];
 }
 export const xpOf = (s: GameState) => xpParts(s).reduce((n, p) => n + p.value, 0);

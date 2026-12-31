@@ -23,6 +23,20 @@ export const planState = (s: GameState, id: string): 'known' | 'open' | 'later' 
 /** Blueprints the town could choose right now. Empty if it has none left to spend. */
 export const openPlans = (s: GameState) => (s.blueprints > 0 ? PLANS.filter((p) => planState(s, p.id) === 'open') : []);
 
+/** Blueprints the town has yet to choose, whatever its level. */
+export const plansLeft = (s: GameState) => PLANS.filter((p) => !p.free && !isKnown(s, p)).length;
+/** How many the town could choose one after another right now. Older towns can have more saved than there are left. */
+export function plansToChoose(s: GameState): number {
+  const got = new Set<string>();
+  let n = 0;
+  // Each is listed after the one it grows out of, so once through is enough.
+  for (const p of PLANS) {
+    if (isKnown(s, p)) got.add(p.id);
+    else if (!p.free && s.level >= (p.level ?? 0) && (!p.after || got.has(p.after))) { got.add(p.id); n++; }
+  }
+  return Math.min(n, s.blueprints);
+}
+
 /** Returns what is wrong, or null once it is done. */
 export function choosePlan(s: GameState, id: string): string | null {
   const p = PLAN[id];

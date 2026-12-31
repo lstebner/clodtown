@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
+  addressOf, BRANCHES, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
@@ -9,7 +9,7 @@ import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './th
 import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { lakePicture, lookAt } from './Map';
 import { Picture } from './Paper';
-import { allKnown, plansButton } from './Plans';
+import { moreToCome, plansButton } from './Plans';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '-'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -65,6 +65,8 @@ function Crews() {
 }
 
 // ---- tabs
+/** Listed together in the Build tab, as in the blueprint tree, rather than under the categories they work in. */
+const TOURISM = PLANS.filter((p) => p.branch === 'tourism').flatMap((p) => p.unlock ?? []);
 function Build() {
   const next = guideNow(st()), wanted = next?.state === 'todo' ? next.def : undefined;
   const s = st(), lot = ui.selection?.kind === 'lot' && s.owned[cell(ui.selection.c, ui.selection.r)] ? ui.selection : null;
@@ -77,22 +79,37 @@ function Build() {
     <p class="hint">{ui.placing ? `${tap()} an empty block to build: ${STRUCTURES[ui.placing].name}.${isTouch() ? '' : ' Press Esc to cancel.'}` : lot ? 'Pick what to build on this block.' : `Pick a structure, then ${tap().toLowerCase()} an empty block.`}</p>
     {!ui.placing && plansButton()}
     <Crews /><LumberChoice />
-    {(Object.keys(CATEGORY) as Category[]).map((cat) => {
-      const defs = STRUCTURE_LIST.filter((d) => d.category === cat && s.unlocked.includes(d.id));
-      return defs.length > 0 && <Section key={cat} title={CATEGORY[cat].label}>
+    {[...(Object.keys(CATEGORY) as Category[]), 'tourism' as const].map((group) => {
+      const defs = STRUCTURE_LIST.filter((d) => (TOURISM.includes(d.id) ? 'tourism' : d.category) === group && s.unlocked.includes(d.id));
+      return defs.length > 0 && <Section key={group} title={group === 'tourism' ? BRANCHES.tourism : CATEGORY[group].label}>
         {defs.map((d) => {
-          const q = quote(s, d.id);
-          return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''} ${wanted === d.id ? 'wanted' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost} onClick={() => choose(d.id)}>
+          const cat = d.category;
+          const q = quote(s, d.id), only = buildWait(s, d.id);
+          return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''} ${wanted === d.id ? 'wanted' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost || !!only} onClick={() => choose(d.id)}>
             <Picture def={d.id}><pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre></Picture>
             <span><b>{d.name}{wanted === d.id && <i class="next">Next</i>}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
-              <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`].filter(Boolean).join(', ')}</small>
-              <small class="facts">{lumberText(q)}, {timeText(s.quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build)} to build</small></span>
+              <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`].filter(Boolean).join(', ')}</small>
+              <small class="facts">{only ?? `${lumberText(q)}, ${timeText(s.quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build)} to build`}</small></span>
           </button>;
         })}
       </Section>;
     })}
     {locked > 0 && <p class="hint">{plural(locked, 'more structure')} to unlock from the blueprints.</p>}
   </>;
+}
+
+function Visitors() {
+  const s = st(), v = visitorNews(s), full = v.now >= v.limit;
+  return <Section title={`Visitors: ${v.now} of ${v.limit}`}>
+    <Bar v={v.now} max={v.limit} tone={full ? 'bad' : ''} />
+    <p class="hint gap">{full ? 'The town is full. Hotels, stations and airports make room for more.' : 'About how many come each day, at this rating and weather:'}</p>
+    <div class="row"><span>By road</span><em>{Math.round(expectedVisitors(s))}</em></div>
+    {v.trains > 0 && <div class="row"><span>By train</span><em>{v.trains}</em></div>}
+    {v.flights > 0 && <div class="row"><span>By plane</span><em>{v.flights}</em></div>}
+    {v.rooms > 0 && <div class="row"><span>Hotel rooms taken</span><em>{v.booked} of {v.rooms}</em></div>}
+    {v.ads.map((c) => <div class="row" key={c.id}><span>{c.name}</span><em>+{Math.round((c.draw - 1) * 100)}%</em></div>)}
+    {v.fair && <div class="row"><span>{nextFair(s.time).fair.name}</span><em>+{Math.round((nextFair(s.time).fair.draw - 1) * 100)}%</em></div>}
+  </Section>;
 }
 
 function Town() {
@@ -103,7 +120,7 @@ function Town() {
   return <>
     <Section title={`Level ${lv.level}`}>
       <Bar v={lv.now} max={lv.need} />
-      <p class="gap"><b>{lv.need - lv.now} XP to level {lv.level + 1}.</b> Every level brings a card{allKnown() ? '' : ' and a blueprint'}.{lv.unlocks.length ? ` Level ${lv.level + 1} also unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
+      <p class="gap"><b>{lv.need - lv.now} XP to level {lv.level + 1}.</b> Every level brings a card{moreToCome() ? ' and a blueprint' : ''}.{lv.unlocks.length ? ` Level ${lv.level + 1} also unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
       {s.offers.length > 0 && <p><button class="main" onClick={() => set({ dialog: 'cards' })}>Pick {s.offers.length > 1 ? `your ${s.offers.length} cards` : 'your card'}</button></p>}
       <p>{plansButton()}</p>
       <p class="hint">How the town earns XP:</p>
@@ -119,8 +136,9 @@ function Town() {
     </Section>
     <Section title={`Town rating: ${Math.round(s.rating)}`}>
       {ratingParts(s).map((p) => <div class="row" key={p.label}><span>{p.label}</span><em>{Math.round(p.value)}{p.max ? ` of ${p.max}` : ''}</em></div>)}
-      <p class="hint">About {Math.round(expectedVisitors(s))} visitors a day at this rating and weather. Today the sun rises at {clockText(sunOf(s.time).rise)} and sets at {clockText(sunOf(s.time).set)}.</p>
+      <p class="hint">Today the sun rises at {clockText(sunOf(s.time).rise)} and sets at {clockText(sunOf(s.time).set)}.</p>
     </Section>
+    <Visitors />
     <Section title="Money in and out, by day">
       {days.length ? <div class="chart" role="img" aria-label={`Yesterday: ${money(days.at(-1)!.in)} in, ${money(days.at(-1)!.out)} out`}>
         {days.map((d) => <span key={d.day} title={`Day ${d.day + 1}: ${money(d.in)} in, ${money(d.out)} out`}><i class="in" style={{ height: `${(d.in / top) * 100}%` }} /><i class="out" style={{ height: `${(d.out / top) * 100}%` }} /></span>)}
@@ -177,7 +195,7 @@ function Trade() {
     {!houses.length && <p class="hint">Build a warehouse to store goods and trade with other towns.</p>}
     <Section title="Orders from other towns">
       {s.orders.map((o) => <div class="order" key={o.id}>
-        <b>{o.town} wants {o.qty} {GOODS[o.good].name}</b>
+        <b>{o.town} wants {o.qty} {GOODS[o.good].name}{o.rail ? ', by train' : ''}</b>
         <p>{money(o.reward)} bonus on top of the market price. {plural(Math.max(1, Math.ceil((o.expires - s.time) / 1440)), 'day')} left.</p>
         <p>You have {held(o.good)} stored{waiting(o.good) ? `, and ${waiting(o.good)} more waiting for a truck` : ''}.</p>
         {o.accepted ? <><Bar v={o.got} max={o.qty} /><small>{o.got} of {o.qty} sent</small></> : <><button class="main" onClick={() => send({ type: 'acceptOrder', id: o.id })}>Accept</button> <button onClick={() => send({ type: 'declineOrder', id: o.id })}>Decline</button></>}
@@ -223,8 +241,18 @@ function staffAdvice(x: Structure): string {
   if (d.venue) { const n = Math.ceil(d.jobs / 2); return `${pay} Every seat is open with ${n} on duty, so ${n * 2} covers both shifts. Fewer means fewer seats or shorter hours.`; }
   if (x.farm) return `${pay} More hands plant and harvest faster. Crops grow by themselves, but everyone is still paid.`;
   if (d.recipe) return `${pay} More hands make goods faster, if there is enough to work with.`;
+  if (d.rooms) return `${pay} Guests can only check in while someone is on duty, and more staff can look after more rooms.`;
+  if (d.line) return `${pay} The more staff, the more people each ${d.only ? 'flight' : 'train'} can bring.`;
+  if (d.campaigns) return `${pay} One is enough to keep a campaign running.`;
   if (x.def === 'builders') return `${pay} Each one on duty speeds up every site. With any staff at all, the town can work on ${CREWS_PER_COMPANY + x.level} more sites at once.`;
   return `${pay} One ${one ? 'is enough to keep it running' : 'keeps it on call day and night'}.`;
+}
+function FairSection() {
+  const { fair, days } = nextFair(st().time);
+  return <Section title={days ? `Next: ${fair.name}` : fair.name}>
+    <p>{fair.text} {days ? `It opens in ${plural(days, 'day')} and stays for a month.` : 'Open 9:00 to 22:00, except in storms.'}</p>
+    <p class="hint">Every season brings a different fair in its middle month. While one is on, {Math.round((fair.draw - 1) * 100)}% more people visit the town.</p>
+  </Section>;
 }
 function StructurePanel({ x }: { x: Structure }) {
   const s = st(), d = defOf(x), ix = index(s), status = statusOf(s, x), staff = ix.staff.get(x.id) ?? [], homes = ix.homes.get(x.id) ?? [];
@@ -233,7 +261,7 @@ function StructurePanel({ x }: { x: Structure }) {
   const special = specialtyOf(d);
   const net = (l: Structure['today']) => l.in - l.out + l.goods;
   const stock = Object.entries(x.stock).filter(([, n]) => n >= 1) as [Good, number][];
-  const camp = isCamp(x), priced = (!!d.beds && !camp) || (!!d.venue && !d.venue.free);
+  const camp = isCamp(x), priced = (!!d.beds && !camp) || (!!d.venue && !d.venue.free) || !!d.rooms;
   return <>
     <NameField value={x.name} label="Structure name" save={(name) => send({ type: 'rename', id: x.id, name })} />
     <div class="plate" style={{ '--c': colorOf(x.def, d.category) }}><Picture def={x.def} level={x.level} crop={x.farm?.crop}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></Picture></div>
@@ -244,6 +272,8 @@ function StructurePanel({ x }: { x: Structure }) {
       <div class="figures">
         <div><b>{signed(net(x.today))}</b><small>today</small></div><div><b>{signed(net(x.last))}</b><small>yesterday</small></div>
         {d.venue && <div><b>{x.today.visits}</b><small>visits today</small></div>}
+        {d.rooms && <div><b>{bookedAt(s, x)}/{roomsOf(x)}</b><small>rooms taken</small></div>}
+        {d.line && <div><b>{x.today.visits}</b><small>arrivals today</small></div>}
       </div>
       {(x.farm || d.recipe) && <p class="hint">Includes the value of goods sent to the rest of town.</p>}
       {x.farm && <Section title="Crop">
@@ -252,9 +282,20 @@ function StructurePanel({ x }: { x: Structure }) {
         </select>
         <p class="hint">{CROPS[x.farm.crop]!.note}. {plural(x.farm.harvests, 'harvest')} so far; each one makes the next a little better. Changing crops clears the field and the barn.</p>
       </Section>}
-      {priced && <Section title={d.beds ? 'Rent' : `Price: ${money(priceAt(s, x))}`}>
+      {priced && <Section title={d.beds ? 'Rent' : d.rooms ? `A night: ${money(roomRate(s, x))}` : `Price: ${money(priceAt(s, x))}`}>
         <div class="seg">{([[0.8, 'Low'], [1, 'Normal'], [1.2, 'High']] as const).map(([v, l]) => <button key={v} aria-pressed={x.price === v} onClick={() => send({ type: 'setPrice', id: x.id, price: v })}>{l}</button>)}</div>
         {d.beds && <p class="hint">{money(rentOf(x))} a night for each resident.</p>}
+      </Section>}
+      {d.fair && <FairSection />}
+      {d.campaigns && <Section title="Campaign">
+        {[null, ...CAMPAIGNS].map((c) => { const on = (x.campaign ?? null) === (c?.id ?? null), small = !!c && c.level > x.level;
+          return <button key={c?.id ?? 'none'} class="loan campaign" aria-pressed={on} aria-disabled={small} onClick={() => send({ type: 'setCampaign', id: x.id, campaign: c?.id ?? null })}>
+            <b>{c?.name ?? 'Nothing for now'}</b><span>{c ? `${money(campaignCost(s, c))} a day, +${Math.round((c.draw - 1) * 100)}% visitors. ${small ? `Needs a level ${c.level} agency.` : c.text}` : 'No fee, and no extra visitors.'}</span></button>; })}
+        <p class="hint">Paid each midnight. The price goes up as the town grows. Different campaigns add up. Running the same one at two agencies does not.</p>
+      </Section>}
+      {d.line && <Section title={d.only ? 'Flights' : 'Trains'}>
+        {timesOf(x).map((t) => <div class="row" key={t}><span>{clockText(t)}</span><em>{lineWait(s, x) ? 'Not running' : `about ${plural(ridersOf(s, x), 'visitor')}`}</em></div>)}
+        <p class="hint">{d.only ? 'People who fly in carry far more money. Storms ground every flight.' : 'Exports from nearby warehouses leave from the platform, and some towns order by the trainload.'} A better town rating fills more seats.</p>
       </Section>}
       {stock.length > 0 && <Section title="In stock">{stock.map(([g, n]) => <div class="row" key={g}><span><i class="dot" style={{ background: GOOD_COLOR[g] }} />{cap(GOODS[g].name)}</span><em>{Math.floor(n)}</em></div>)}</Section>}
       {d.jobs > 0 && <Section title={`Staff: ${staff.length} of ${x.slots}`}>
@@ -271,8 +312,8 @@ function StructurePanel({ x }: { x: Structure }) {
         {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}, {timeText(upgradeTime(x, o.id))} to build</span></button>; })}
       </Section>}
       {up && !camp && !x.upgrading && <Section title={`What level ${x.level + 1} would add`}><ul class="gains">
-        <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.venue ? 'Room for more guests' : 'More capacity'}</li>
-        {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent, and it lifts the blocks around it</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%, and people come from further away</li> : d.venue ? <li>People come from further away and leave happier</li> : null}
+        <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${d.only ? 'flight' : 'train'}` : d.venue ? 'Room for more guests' : 'More capacity'}</li>
+        {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent, and it lifts the blocks around it</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%, and people come from further away</li> : d.venue ? <li>People come from further away and leave happier</li> : d.rooms ? <li>Rooms cost {Math.round(LEVEL_PRICE * 100)}% more a night, and guests sleep better</li> : null}
         {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
         {x.level + 1 < topLevel(x) && topLevel(x) > MAX_LEVEL && <li>It can grow to {bedsAt(x, topLevel(x))} beds at level {topLevel(x)}</li>}
       </ul></Section>}
@@ -296,6 +337,9 @@ function PersonPanel({ p }: { p: Person }) {
     <div class="row"><span>Likes</span><em>{p.likes.map((t) => TAG_NAMES[t]).join(', ')}</em></div>
     {p.dislikes.length > 0 && <div class="row"><span>Dislikes</span><em>{p.dislikes.map((t) => TAG_NAMES[t]).join(', ')}</em></div>}
     {!res && p.wants.length > 0 && <div class="row"><span>Looking for</span><em>{p.wants.map((t) => TAG_NAMES[t]).join(', ')}</em></div>}
+    {!res && !!p.nights && <div class="row"><span>Hopes to stay</span><em>{plural(p.nights, 'night')}</em></div>}
+    {!res && !!p.room && <div class="row"><span>Room at</span><em><Link kind="structure" id={p.room} /></em></div>}
+    {!res && !!p.via && s.structures[p.via] && <div class="row"><span>Came through</span><em><Link kind="structure" id={p.via} /></em></div>}
     {res ? <>
       <Section title="Life">
         <div class="row"><span>Home</span><em><Link kind="structure" id={p.home} /></em></div>
