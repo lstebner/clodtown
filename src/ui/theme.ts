@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { clamp, defOf, index, minuteOf, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, minuteOf, streetName, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -256,4 +256,26 @@ export function isLit(s: GameState, x: Structure, tone: Tone) {
   const d = defOf(x);
   if (nightAmount(s.time) <= 0.42 || x.repairLeft || x.buildLeft > 0) return false;
   return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
+}
+
+/** What a district's sign says under its name. */
+export const districtSign = (s: GameState, id: string) => (districtState(s, id) === 'sale' ? `$${districtCost(s).toLocaleString('en-US')}` : districtWait(s, id)?.startsWith('Buy') ? 'Not for sale yet' : 'No road there yet');
+
+export interface RoadLabel { name: string; /** The middle of the stretch it is painted on, in blocks. */ x: number; y: number; /** Whether it runs north to south. */ up: boolean }
+/** Where road names are painted: once on each road in each district, somewhere the road exists. */
+export function roadLabels(s: GameState): RoadLabel[] {
+  const out = new Map<string, RoadLabel>();
+  /** The usual spot if there is road there, or the middle of the longest stretch. */
+  const spot = (from: number, n: number, usual: number, has: (i: number) => boolean) => {
+    if (has(from + usual)) return from + usual;
+    let best = -1, len = 0;
+    for (let i = from, run = 0; i < from + n; i++) { run = has(i) ? run + 1 : 0; if (run > len) { len = run; best = i - ((run - 1) >> 1); } }
+    return len ? best : null;
+  };
+  for (const d of DISTRICTS) if (s.districts.includes(d.id)) {
+    const c = d.dc * COLS, r = d.dr * ROWS;
+    for (let y = r; y <= r + ROWS; y++) { const x = spot(c, COLS, 2, (i) => hasStreet(s, i, y)); if (x !== null) out.set(`s${d.dc},${y}`, { name: streetName(s, y), x: x + 0.5, y, up: false }); }
+    for (let x = c; x <= c + COLS; x++) { const y = spot(r, ROWS, 1, (i) => hasAvenue(s, x, i)); if (y !== null) out.set(`a${x},${d.dr}`, { name: avenueName(s, x), x, y: y + 0.5, up: true }); }
+  }
+  return [...out.values()];
 }

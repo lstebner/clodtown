@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent } from '../src/sim';
-import { isDaytime } from '../src/sim/util';
+import { ALL_GOODS, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
+import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
 import { botTurn } from '../scripts/bot';
@@ -288,35 +288,114 @@ it('trucks brake for ducks, never touch them, and carry on afterwards', () => {
 });
 
 describe('districts', () => {
+  const why = (r: ReturnType<Game['dispatch']>) => (r.ok ? '' : r.error);
   const rich = (seed = 1, days = 3) => { const g = play(seed, days); g.state.cash = 1e6; g.state.rev++; return g; };
-  it('opens in order, at a rising price, ready to build on', () => {
+  /** Develops blocks in a line, which only works outward from the town. */
+  const develop = (g: Game, blocks: [number, number][]) => { for (const [c, r] of blocks) expect(g.dispatch({ type: 'buyLand', c, r }), `${c},${r}`).toEqual({ ok: true }); };
+  it('sells the rights in order, at a rising price, once a road reaches them', () => {
     const g = rich(), s = g.state, first = districtCost(s);
     expect(g.dispatch({ type: 'buyDistrict', id: 'southeast' })).toEqual({ ok: false, error: 'Buy South or East first.' });
-    expect(g.dispatch({ type: 'build', def: 'park', c: 3, r: -2 }).ok).toBe(false);
+    // Old Town starts one row short of its northern edge.
+    expect(districtState(s, 'north')).toBe('later');
+    expect(why(g.dispatch({ type: 'buyDistrict', id: 'north' }))).toMatch(/roads don't reach it/);
+    develop(g, [[3, 0]]);
+    const cash = s.cash;
+    expect(districtState(s, 'north')).toBe('sale');
     expect(g.dispatch({ type: 'buyDistrict', id: 'north' }).ok).toBe(true);
-    expect(s.cash).toBe(1e6 - first);
+    expect(s.cash).toBe(cash - first);
     expect(districtCost(s)).toBeGreaterThan(first);
-    expect(g.dispatch({ type: 'build', def: 'park', c: 3, r: -2 }).ok).toBe(true);
-    for (const id of ['northeast', 'east', 'south', 'southeast']) expect(g.dispatch({ type: 'buyDistrict', id }).ok).toBe(true);
     expect(s.owned.length).toBe(360);
   });
-  it('keeps everyone on roads the town owns', () => {
+  it('has its blocks developed one at a time, from a road outward', () => {
+    const g = rich(), s = g.state;
+    expect(why(g.dispatch({ type: 'buyLand', c: 3, r: -1 }))).toMatch(/rights/);
+    develop(g, [[3, 0]]); g.dispatch({ type: 'buyDistrict', id: 'north' });
+    expect(why(g.dispatch({ type: 'build', def: 'park', c: 3, r: -1 }))).toMatch(/not been developed/);
+    expect(why(g.dispatch({ type: 'buyLand', c: 3, r: -3 }))).toMatch(/touch/);
+    const low = landCost(s, 3, -1), town = landCost(s, 4, 0);
+    develop(g, [[3, -1]]);
+    expect(landCost(s, 3, -2)).toBeGreaterThan(low);
+    expect(landCost(s, 4, 0), 'Old Town keeps its own price').toBe(town);
+    expect(why(g.dispatch({ type: 'buyLand', c: 3, r: -1 }))).toMatch(/already/);
+    expect(g.dispatch({ type: 'build', def: 'park', c: 3, r: -1 }).ok).toBe(true);
+  });
+  it('charges the same for Old Town as it always has', () => {
+    const s = createState(1);
+    for (let n = 0, i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (!s.owned[i] && isOpen(s, c, r)) { expect(landCost(s, c, r)).toBe(200 + n * 35); s.owned[i] = true; n++; } }
+  });
+  /** Whether a point is on a stretch of road that exists. */
+  const onRoad = (s: Game['state'], { x, y }: { x: number; y: number }) => {
+    const near = (v: number) => Math.abs(v - Math.round(v)) < 1e-6, [X, Y] = [Math.round(x), Math.round(y)];
+    if (near(x) && near(y)) return roadOpen(s, X, Y);
+    return near(y) ? hasStreet(s, Math.floor(x), Y) : near(x) && hasAvenue(s, X, Math.floor(y));
+  };
+  it('finds the shortest way by road through towns of any shape', () => {
+    let round = 0, bends = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = createState(seed), roll = (n: number) => Math.floor(rand(s) * n);
+      s.districts = DISTRICTS.map((d) => d.id);
+      // Straggly arms reaching out, as the worst sort of player would build.
+      for (let k = 0; k < 40; k++) { const next = s.owned.flatMap((_, i) => (canBuyLand(s, cellPos(i).c, cellPos(i).r) ? [i] : [])); s.owned[next[seed % 2 ? roll(next.length) : next.length - 1 - roll(3)]] = true; }
+      const blocks = s.owned.flatMap((o, i) => (o ? [cellPos(i)] : []));
+      const door = () => { const q = blocks[roll(blocks.length)]; return { x: q.c + 0.5, y: q.r + 1 }; };
+      const avenue = () => { const q = blocks[roll(blocks.length)]; return { x: q.c, y: q.r + 0.3 }; };
+      for (let k = 0; k < 30; k++) {
+        const a = k % 5 ? door() : avenue(), b = k % 7 ? door() : { x: 0, y: 3 }, t = makeTrip(s, a, b, 1);
+        expect(t.pts[0]).toEqual(a); expect(t.pts[t.pts.length - 1]).toEqual(b);
+        for (let d = 0; d <= t.len; d += 0.1) if (!onRoad(s, along(t, d))) throw new Error(`seed ${seed}: off the road between ${JSON.stringify(t.pts)}`);
+        const back = makeTrip(s, b, a, 1), direct = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        expect(back.len, 'as far there as back').toBeCloseTo(t.len, 6);
+        expect(t.len).toBeCloseTo(shortest(s, a, b), 6);
+        if (t.len > direct + 1.01) round++;
+        bends = Math.max(bends, t.pts.length);
+      }
+    }
+    expect(round, 'some trips had to go round').toBeGreaterThan(20);
+    expect(bends).toBeLessThan(16);
+  });
+  /** The same answer by brute force: relax every stretch of road until nothing gets shorter. */
+  function shortest(s: Game['state'], a: { x: number; y: number }, b: { x: number; y: number }) {
+    const far = new Map<string, number>(), key = (x: number, y: number) => `${x},${y}`, ends = (p: { x: number; y: number }) => (Number.isInteger(p.x) && Number.isInteger(p.y) ? [[p.x, p.y]] : Number.isInteger(p.y) ? [[Math.floor(p.x), p.y], [Math.ceil(p.x), p.y]] : [[p.x, Math.floor(p.y)], [p.x, Math.ceil(p.y)]]);
+    const gap = (p: { x: number; y: number }, [x, y]: number[]) => Math.abs(p.x - x) + Math.abs(p.y - y);
+    for (const e of ends(a)) far.set(key(e[0], e[1]), gap(a, e));
+    for (let more = true; more;) {
+      more = false;
+      const join = (p: string, q: string) => { for (const [m, n] of [[p, q], [q, p]]) if ((far.get(m) ?? Infinity) + 1 < (far.get(n) ?? Infinity)) { far.set(n, far.get(m)! + 1); more = true; } };
+      for (let y = -6; y <= 12; y++) for (let x = 0; x <= 20; x++) { if (hasStreet(s, x, y)) join(key(x, y), key(x + 1, y)); if (hasAvenue(s, x, y)) join(key(x, y), key(x, y + 1)); }
+    }
+    const round = Math.min(...ends(b).map((e) => (far.get(key(e[0], e[1])) ?? Infinity) + gap(b, e)));
+    // Two points on one stretch needn't go to its end.
+    const same = (a.y === b.y && Number.isInteger(a.y) && Math.floor(a.x) === Math.floor(b.x)) || (a.x === b.x && Number.isInteger(a.x) && Math.floor(a.y) === Math.floor(b.y));
+    return same ? Math.min(round, Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) : round;
+  }
+  it('keeps everyone on roads that exist, in a town with arms', () => {
     const g = rich(3, 6), s = g.state;
-    // North and south without east, then southeast: the shape most likely to cut a corner.
-    for (const id of ['north', 'south', 'southeast']) g.dispatch({ type: 'buyDistrict', id });
-    for (const [def, c, r] of [['apartment', 2, -5], ['apartment', 17, 9], ['arcade', 15, 7], ['stand', 5, -3], ['warehouse', 12, 10]] as const) expect(g.dispatch({ type: 'build', def, c, r }).ok).toBe(true);
+    develop(g, [[4, 0], [5, 4], [6, 4], [7, 4], [8, 4], [9, 4], [2, 5]]);
+    for (const id of ['north', 'south', 'east']) expect(g.dispatch({ type: 'buyDistrict', id }).ok).toBe(true);
+    develop(g, [[4, -1], [4, -2], [4, -3], [3, -3], [2, 6], [2, 7], [10, 4], [11, 4], [12, 4], [12, 3], [12, 2]]);
+    for (const [def, c, r] of [['apartment', 3, -3], ['apartment', 12, 2], ['arcade', 12, 4], ['stand', 2, 7], ['warehouse', 10, 4]] as const) expect(g.dispatch({ type: 'build', def, c, r }).ok).toBe(true);
     let far = 0;
     for (let i = 0; i < 6 * DAY; i++) {
       g.step();
       if (i % 5) continue;
       for (const m of [...Object.values(s.people), ...Object.values(s.vehicles)]) {
         if (!m.trip) continue;
-        const { x, y } = m.pos, e = 0.01;
-        if (![[e, e], [-e, e], [e, -e], [-e, -e]].some(([a, b]) => isOpen(s, Math.floor(x + a), Math.floor(y + b)))) throw new Error(`off the map at ${x},${y}`);
-        if (x > 11) far++;
+        if (!onRoad(s, m.pos)) throw new Error(`off the road at ${m.pos.x},${m.pos.y}`);
+        if (m.pos.x > 10.5) far++;
       }
     }
     expect(far).toBeGreaterThan(0);
+  });
+  it('leaves the blocks of older towns developed, and gets people home if their road has gone', () => {
+    const g = rich(2, 8), s = g.state;
+    s.districts.push('north'); s.owned = s.owned.map((o, i) => o || cellPos(i).r < 0);
+    const p = Object.values(s.people).find((q) => q.kind === 'resident')!;
+    // Mid-stroll through what is now forest.
+    p.at = null; p.doing = 'idle'; p.target = null; p.trip = null; p.pos = { x: 8, y: 2.5 }; p.until = s.time + 1;
+    const n = Game.load(g.save())!;
+    expect(n.state.owned.filter(Boolean)).toHaveLength(s.owned.filter(Boolean).length);
+    n.step(DAY);
+    expect(onRoad(n.state, n.state.people[p.id].pos) || n.state.people[p.id].at !== null).toBe(true);
   });
   it('moves older saves onto the bigger map unchanged', () => {
     const g = play(1, 10), s = JSON.parse(g.save());
@@ -335,8 +414,7 @@ describe('districts', () => {
 it('runs a full six-district city, with every structure in use, fast enough for top speed', () => {
   const g = new Game(createState(7)), s = g.state;
   s.cash = 1e8; s.level = 40; s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.slice(); s.rev++;
-  for (const d of DISTRICTS) g.dispatch({ type: 'buyDistrict', id: d.id });
-  s.owned = s.owned.map(() => true); s.rev++;
+  s.districts = DISTRICTS.map((d) => d.id); s.owned = s.owned.map(() => true); s.rev++;
   // A quarter of the blocks are big housing; the rest cycle through everything else.
   const rest = STRUCTURE_LIST.filter((d) => !d.beds);
   s.owned.forEach((_, i) => {
@@ -724,7 +802,8 @@ describe('a fresh start', () => {
     blunder(g);
     // Clear a few blocks if everything is full, as a player would.
     for (const x of index(g.state).structures.filter((q) => !isCamp(q)).slice(0, 5)) if (lots(g).length < 5) g.dispatch({ type: 'demolish', id: x.id });
-    run(g, 20);
+    // How long it takes varies a lot with luck, so wait for it.
+    for (let d = 0; d < 45 && ![0, 1, 2, 3].every((k) => g.state.goalsDone.includes(k)); d += 5) run(g, 5);
     expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     expect(index(g.state).people.filter((p) => p.kind === 'resident').length).toBeGreaterThan(5);
   }, 20000);

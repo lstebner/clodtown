@@ -1,17 +1,21 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, STRUCTURES, WORLD, along, avenueName, cell, comboOf, crews, index, isBuilt, isOpen, lakeActivity, minuteOf, openBounds, seasonOf, statusOf, streetName, sunOf,
+  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
   type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { GOOD_COLOR, SHIRTS, isLit, nightAmount } from './theme';
+import { GOOD_COLOR, SHIRTS, isLit, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
-const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#86b56b', summer: '#8cb064', autumn: '#bd9a5b', winter: '#c3d1c9' };
+const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
+/** Blocks of forest around the edge of the map, so it never just stops. */
+const EDGE = 1;
+/** Trees on each block of forest, before and after the town gets the rights to it. */
+const TREES = { wild: 11, ours: 8 };
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 const LIGHTS = {
   day: { back: '#2f7f78', sun: '#fff1d0', power: 3.1, sky: '#b9d2ff', ground: '#9a92ae', fill: 1.75 },
@@ -36,7 +40,7 @@ export class PaperScene {
   walkers: { id: number; x: number; y: number; z: number }[] = [];
   private renderer: T.WebGLRenderer; private scene = new T.Scene(); private camera = new T.PerspectiveCamera(FOV, 1, 1, 1000);
   private sun = new T.DirectionalLight(); private sky = new T.HemisphereLight(); private m: Materials;
-  private town = new T.Group(); private districts = new Map<string, { key: string; group: T.Group }>(); private entries = new Map<number, Entry>();
+  private town = new T.Group(); private land = new T.Group(); private landKey = ''; private owned = ''; private felled: { mesh: T.Mesh; up: number }[] = []; private districts = new Map<string, { key: string; group: T.Group }>(); private entries = new Map<number, Entry>();
   private movers = new Map<string, Mover>(); private folded = new Map<string, Folded>(); private pictures = new Map<string, string>();
   private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
@@ -52,7 +56,7 @@ export class PaperScene {
     this.lampMap = new T.DataTexture(new Uint8Array((WORLD.cols + 2) * (WORLD.rows + 2) * 4), WORLD.cols + 2, WORLD.rows + 2);
     uniforms.uLamps.value = this.lampMap; uniforms.uLampArea.value.set(WORLD.c0 - 1, WORLD.r0 - 1, WORLD.cols + 2, WORLD.rows + 2);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 4;
-    this.scene.add(this.sun, this.sun.target, this.sky, this.town, this.extras);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.town, this.land, this.extras);
     this.people = this.crowd('people'); this.bikes = this.crowd('bikes');
     const frame = (c: string, o: number) => {
       const f = new Model(this.m.sheet), n = 7.9; f.box(0, 0.16, n / 2, n + 0.4, 0.1, 0.4, c).box(0, 0.16, -n / 2, n + 0.4, 0.1, 0.4, c).box(n / 2, 0.16, 0, 0.4, 0.1, n, c).box(-n / 2, 0.16, 0, 0.4, 0.1, n, c);
@@ -116,72 +120,117 @@ export class PaperScene {
   }
 
   // ---- the ground, folded again only when land or buildings change
-  private groundOf(s: GameState, id: string) {
-    const d = DISTRICTS.find((q) => q.id === id)!, m = new Model(this.m.sheet, dice(d.dc * 31 + d.dr * 7 + 60)), grid = index(s).grid, open = s.districts.includes(id), wild = WILD[seasonOf(s.time)];
-    const c0 = d.dc * COLS, r0 = d.dr * ROWS;
-    const woods = (x: number, z: number, n: number, spread: number) => { for (let i = 0; i < n; i++) { const a = x + (m.roll() - 0.5) * spread, b = z + (m.roll() - 0.5) * spread, k = m.roll(); if (k < 0.12) m.cut('bush', a, 0.1, b, 0.9); else m.tree(a, b, 2.6 + m.roll() * 1.5, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2'); } };
-    if (!open) {
-      m.box((c0 + COLS / 2) * PITCH, -0.4, (r0 + ROWS / 2) * PITCH, COLS * PITCH - 2.2, 0.5, ROWS * PITCH - 2.2, wild);
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) woods((c0 + c + 0.5) * PITCH, (r0 + r + 0.5) * PITCH, 4, 9);
-      return m.done();
+  /** Trees, rocks and fallen logs on a block nobody has developed. The same block always looks the same, and keeps clear of any road beside it. */
+  private woods(m: Model, s: GameState, c: number, r: number, thick: number) {
+    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, inside = c >= WORLD.c0 && c < WORLD.c0 + WORLD.cols && r >= WORLD.r0 && r < WORLD.r0 + WORLD.rows, gate = c < 0 && !inside;
+    m.roll = roll;
+    const road = { w: inside && hasAvenue(s, c, r), e: inside && hasAvenue(s, c + 1, r), n: gate ? r === GATE.y : inside && hasStreet(s, c, r), s: gate ? r === GATE.y - 1 : inside && hasStreet(s, c, r + 1) };
+    for (let i = 0; i < thick + 2; i++) {
+      const u = roll() * PITCH, v = roll() * PITCH, k = roll(), size = roll(), near = 2.3, x = c * PITCH + u, z = r * PITCH + v;
+      const turn = roll(), w = u < near, e = u > PITCH - near, n = v < near, f = v > PITCH - near;
+      if ((w && road.w) || (e && road.e) || (n && road.n) || (f && road.s) || (inside && (w || e) && (n || f) && roadOpen(s, c + +e, r + +f))) continue;
+      if (i >= thick) {
+        // Rubble: a rock with a smaller one leaning on it, or a log.
+        if (k < 0.65) m.cyl(x, -0.12, z, 0.25 + size * 0.3, 0.5 + size * 0.45, 0.4 + size * 0.5, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }).cyl(x + 0.75, -0.12, z + 0.3, 0.14, 0.32, 0.3, '#c3bdb2', { seg: 5 });
+        else m.cyl(x, 0.1, z, 0.22, 0.24, 1.7, C.wood, turn < 0.5 ? { rx: Math.PI / 2, seg: 7 } : { rz: Math.PI / 2, seg: 7 });
+      } else if (k < 0.12) m.cut('bush', x, -0.1, z, 0.9);
+      else m.tree(x, z, 2.6 + size * 1.5, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
     }
+    m.roll = keep;
+  }
+  private groundOf(s: GameState, id: string) {
+    const d = DISTRICTS.find((q) => q.id === id)!, m = new Model(this.m.sheet), grid = index(s).grid, open = s.districts.includes(id), season = seasonOf(s.time);
+    const c0 = d.dc * COLS, r0 = d.dr * ROWS;
+    m.box((c0 + COLS / 2) * PITCH, -0.55, (r0 + ROWS / 2) * PITCH, COLS * PITCH, 0.45, ROWS * PITCH, open ? WILD[season] : DEEP[season], { plain: true });
     for (let r = r0; r < r0 + ROWS; r++) for (let c = c0; c < c0 + COLS; c++) {
-      const x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH, own = s.owned[cell(c, r)];
-      if (own) {
+      const x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH;
+      if (isDeveloped(s, c, r)) {
         m.box(x, -0.2, z, 7.7, 0.32, 7.7, C.walk).sheetAt(x, 0.13, z, 6.4, 6.4, '#ffffff', MARK.grass);
         if (!grid.has(cell(c, r))) for (const q of [-1, 1]) for (let i = -2; i <= 2; i++) { m.sheetAt(x + i * 1.2, 0.145, z + q * 2.9, 0.6, 0.14, '#ffffff'); m.sheetAt(x + q * 2.9, 0.145, z + i * 1.2, 0.14, 0.6, '#ffffff'); }
-      } else { m.box(x, -0.2, z, 7.7, 0.3, 7.7, wild); woods(x, z, 6, 5.6); }
-      m.cyl(c * PITCH + LAMP.x, 0.1, r * PITCH + LAMP.z, 0.06, 0.1, 2.3, C.dark, { seg: 6 }).box(c * PITCH + LAMP.x, 2.35, r * PITCH + LAMP.z, 0.36, 0.42, 0.36, '#fff2c4', { glow: 1.2, plain: true });
+        m.cyl(c * PITCH + LAMP.x, 0.1, r * PITCH + LAMP.z, 0.06, 0.1, 2.3, C.dark, { seg: 6 }).box(c * PITCH + LAMP.x, 2.35, r * PITCH + LAMP.z, 0.36, 0.42, 0.36, '#fff2c4', { glow: 1.2, plain: true });
+      } else this.woods(m, s, c, r, open ? TREES.ours : TREES.wild);
+      // Surveyors have staked out the land the town has the rights to.
+      if (open && !roadOpen(s, c, r)) m.box(c * PITCH, -0.12, r * PITCH, 0.16, 1, 0.16, C.wood, { plain: true }).box(c * PITCH + 0.28, 0.5, r * PITCH, 0.5, 0.3, 0.05, C.red, { plain: true });
     }
-    // Lane markings, with gaps where the road names go.
-    for (let r = r0; r <= r0 + ROWS; r++) for (let c = c0; c < c0 + COLS; c++) if (c !== c0 + 2) for (let i = 0; i < 4; i++) m.sheetAt((c + 0.23 + i * 0.18) * PITCH, 0.012, r * PITCH, 0.8, 0.15, '#fbf6ea');
-    for (let c = c0; c <= c0 + COLS; c++) for (let r = r0; r < r0 + ROWS; r++) if (r !== r0 + 1) for (let i = 0; i < 4; i++) m.sheetAt(c * PITCH, 0.012, (r + 0.23 + i * 0.18) * PITCH, 0.15, 0.8, '#fbf6ea');
-    m.box((c0 + COLS / 2) * PITCH, -0.5, (r0 + ROWS / 2) * PITCH, COLS * PITCH + 2.2, 0.5, ROWS * PITCH + 2.2, C.road, { plain: true });
+    // The edge of land that is still for sale is marked with tape.
+    if (!open) for (const [x, z, w, h, n] of [[c0, r0, 1, 0, COLS], [c0, r0 + ROWS, 1, 0, COLS], [c0, r0, 0, 1, ROWS], [c0 + COLS, r0, 0, 1, ROWS]]) for (let i = 0; i < n * 5; i++) {
+      const u = x + (w * (i + 0.5)) / 5, v = z + (h * (i + 0.5)) / 5;
+      if (w ? !hasStreet(s, Math.floor(u), v) : !hasAvenue(s, u, Math.floor(v))) m.sheetAt(u * PITCH, -0.085, v * PITCH, w ? 1.1 : 0.16, h ? 1.1 : 0.16, '#ffffff');
+    }
+    return m.done();
+  }
+  /** Card strips for every stretch of road there is. */
+  private roadsOf(s: GameState, labels: RoadLabel[]) {
+    const m = new Model(this.m.sheet), named = new Set(labels.map((q) => `${q.up}${Math.floor(q.x)},${Math.floor(q.y)}`)), line = '#fbf6ea', { c0, r0, cols, rows } = WORLD;
+    const strips = (lines: number, length: number, has: (line: number, i: number) => boolean, lay: (line: number, from: number, to: number) => void) => {
+      for (let l = 0; l <= lines; l++) for (let i = 0; i < length; i++) if (has(l, i)) { const from = i; while (i < length && has(l, i)) i++; lay(l, from, i); }
+    };
+    strips(rows, cols, (y, x) => hasStreet(s, c0 + x, r0 + y), (y, a, b) => {
+      m.box((c0 + (a + b) / 2) * PITCH, -0.4, (r0 + y) * PITCH, (b - a) * PITCH + 2.2, 0.4, 2.2, C.road, { plain: true });
+      for (let x = c0 + a; x < c0 + b; x++) if (!named.has(`false${x},${r0 + y}`)) for (let i = 0; i < 4; i++) m.sheetAt((x + 0.23 + i * 0.18) * PITCH, 0.012, (r0 + y) * PITCH, 0.8, 0.15, line);
+    });
+    strips(cols, rows, (x, y) => hasAvenue(s, c0 + x, r0 + y), (x, a, b) => {
+      m.box((c0 + x) * PITCH, -0.405, (r0 + (a + b) / 2) * PITCH, 2.2, 0.4, (b - a) * PITCH + 2.2, C.road, { plain: true });
+      for (let y = r0 + a; y < r0 + b; y++) if (!named.has(`true${c0 + x},${y}`)) for (let i = 0; i < 4; i++) m.sheetAt((c0 + x) * PITCH, 0.012, (y + 0.23 + i * 0.18) * PITCH, 0.15, 0.8, line);
+    });
     return m.done();
   }
   private drop(g: T.Object3D, dispose: boolean) { g.removeFromParent(); if (dispose) g.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
   private syncGround(s: GameState) {
-    const b = openBounds(s), season = seasonOf(s.time);
+    const season = seasonOf(s.time), was = this.owned;
     for (const d of DISTRICTS) {
-      const c = d.dc * COLS, r = d.dr * ROWS, open = s.districts.includes(d.id), shown = open || (c >= b.c0 && c < b.c1 && r >= b.r0 && r < b.r1), old = this.districts.get(d.id);
+      const c = d.dc * COLS, r = d.dr * ROWS, open = s.districts.includes(d.id), old = this.districts.get(d.id);
       let key = `${open}${season}`;
-      if (open) for (let q = r; q < r + ROWS; q++) for (let p = c; p < c + COLS; p++) key += s.owned[cell(p, q)] ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : '-';
-      if (old && (!shown || old.key !== key)) { this.drop(old.group, true); this.districts.delete(d.id); }
-      if (!shown || this.districts.has(d.id)) continue;
+      // One block further each way, because a road there takes trees with it.
+      for (let q = r - 1; q <= r + ROWS; q++) for (let p = c - 1; p <= c + COLS; p++) key += isDeveloped(s, p, q) ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : '-';
+      if (old?.key === key) continue;
+      if (old) this.drop(old.group, true);
       const group = new T.Group(), f = this.groundOf(s, d.id);
       this.mesh(f.card, this.m.lit, group); this.mesh(f.cut, this.m.cut, group); this.scene.add(group); this.districts.set(d.id, { key, group });
     }
-    const key = [b.c0, b.c1, b.r0, b.r1, s.districts.length, s.town, s.streets.join()].join();
+    const own = s.owned.map((o) => +o).join(''), key = [own, s.town, s.streets.join()].join();
+    if (this.landKey !== season) { this.landKey = season; this.makeLand(s); }
     if (key === this.townKey) return;
-    this.townKey = key;
+    this.townKey = key; this.owned = own;
     for (const q of [...this.town.children]) this.drop(q, true);
-    const m = new Model(this.m.sheet), x0 = b.c0 * PITCH, x1 = b.c1 * PITCH, z0 = b.r0 * PITCH, z1 = b.r1 * PITCH, gate = GATE.y * PITCH;
-    m.box((x0 + x1) / 2 - 2, -1.35, (z0 + z1) / 2, x1 - x0 + 11, 0.4, z1 - z0 + 7, C.kraft).box((x0 + x1) / 2 - 2, -0.95, (z0 + z1) / 2, x1 - x0 + 10.2, 0.4, z1 - z0 + 6.2, C.white);
-    m.box(x0 - 3.6, -0.55, gate, 5.4, 0.55, 2.2, C.road, { plain: true });
+    const labels = roadLabels(s);
+    this.mesh(this.roadsOf(s, labels).card, this.m.lit, this.town);
+    this.town.add(this.roadNames(labels), this.gateSign(s.town, WORLD.c0 * PITCH - 3.2, GATE.y * PITCH));
+    const lamps = this.lampMap.image.data as Uint8Array; lamps.fill(0);
+    s.owned.forEach((o, i) => { const { c, r } = cellPos(i); if (o) lamps[((r - WORLD.r0 + 1) * (WORLD.cols + 2) + c - WORLD.c0 + 1) * 4] = 255; });
+    this.lampMap.needsUpdate = true;
+    // The trees on a block that has just been developed fold down before they go.
+    if (was) s.owned.forEach((o, i) => {
+      if (!o || was[i] === '1') return;
+      const { c, r } = cellPos(i), m = new Model(this.m.sheet), before = { ...s, owned: [...was].map((k) => k === '1') };
+      this.woods(m, before, c, r, TREES.ours);
+      const mesh = this.mesh(m.done().cut, this.m.cut, this.scene); if (mesh) this.felled.push({ mesh, up: 1 });
+    });
+  }
+  /** Everything around the town that never changes shape: the board, the forest beyond the edge, and the hills. */
+  private makeLand(s: GameState) {
+    for (const q of [...this.land.children]) this.drop(q, true);
+    const { c0, r0, cols, rows } = WORLD, season = seasonOf(s.time), x0 = c0 * PITCH, x1 = (c0 + cols) * PITCH, z0 = r0 * PITCH, z1 = (r0 + rows) * PITCH, e = EDGE * PITCH, gate = GATE.y * PITCH, m = new Model(this.m.sheet);
+    m.box((x0 + x1) / 2, -1.35, (z0 + z1) / 2, x1 - x0 + e * 2 + 2.4, 0.4, z1 - z0 + e * 2 + 2.4, C.kraft).box((x0 + x1) / 2, -0.95, (z0 + z1) / 2, x1 - x0 + e * 2 + 1.6, 0.4, z1 - z0 + e * 2 + 1.6, C.white);
+    for (const [x, z, w, d] of [[(x0 + x1) / 2, z0 - e / 2, x1 - x0 + e * 2, e], [(x0 + x1) / 2, z1 + e / 2, x1 - x0 + e * 2, e], [x0 - e / 2, (z0 + z1) / 2, e, z1 - z0], [x1 + e / 2, (z0 + z1) / 2, e, z1 - z0]]) m.box(x, -0.55, z, w, 0.45, d, DEEP[season], { plain: true });
+    for (let r = r0 - EDGE; r < r0 + rows + EDGE; r++) for (let c = c0 - EDGE; c < c0 + cols + EDGE; c++) if (c < c0 || c >= c0 + cols || r < r0 || r >= r0 + rows) this.woods(m, s, c, r, TREES.wild);
+    // The road in, and the arch over it.
+    m.box(x0 - e / 2 - 0.55, -0.4, gate, e + 1.1, 0.395, 2.2, C.road, { plain: true });
+    for (let i = 0; i < EDGE * 5; i++) m.sheetAt(x0 - 1.9 - i * 2, 0.012, gate, 0.8, 0.15, '#fbf6ea');
     for (const q of [-1, 1]) m.box(x0 - 3.2, -0.55, gate + q * 2.1, 0.5, 5.2, 0.5, C.white);
     m.box(x0 - 3.2, 4.2, gate, 0.4, 0.3, 5.4, C.wood);
-    const f = m.done(); this.mesh(f.card, this.m.lit, this.town);
-    this.town.add(this.roadNames(s), this.gateSign(s.town, x0 - 3.2, gate));
-    this.makeBackdrop(x0, x1, z0);
-    const lamps = this.lampMap.image.data as Uint8Array; lamps.fill(0);
-    for (let r = WORLD.r0; r < WORLD.r0 + WORLD.rows; r++) for (let c = WORLD.c0; c < WORLD.c0 + WORLD.cols; c++) if (isOpen(s, c, r)) lamps[((r - WORLD.r0 + 1) * (WORLD.cols + 2) + c - WORLD.c0 + 1) * 4] = 255;
-    this.lampMap.needsUpdate = true;
+    const f = m.done(); this.mesh(f.card, this.m.lit, this.land); this.mesh(f.cut, this.m.cut, this.land);
+    this.makeBackdrop(x0 - e, x1 + e, z0 - e);
   }
-  private roadNames(s: GameState) {
-    const names: string[] = [], at: [string, number, number, boolean][] = [];
-    for (const d of DISTRICTS) if (s.districts.includes(d.id)) {
-      const c = d.dc * COLS, r = d.dr * ROWS;
-      for (let y = r; y <= r + ROWS; y++) at.push([streetName(s, y), c + 2.5, y, false]);
-      for (let x = c; x <= c + COLS; x++) at.push([avenueName(s, x), x, r + 1.5, true]);
-    }
-    for (const [n] of at) if (!names.includes(n)) names.push(n);
+  private roadNames(at: RoadLabel[]) {
+    const names = [...new Set(at.map((q) => q.name))];
     const canvas = document.createElement('canvas'), h = 40, rows = Math.ceil(names.length / 2); canvas.width = 1024; canvas.height = Math.max(h, rows * h);
     const g = canvas.getContext('2d')!; g.font = '800 34px Overpass, sans-serif'; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     names.forEach((n, i) => g.fillText(n.toUpperCase(), (i % 2) * 512 + 256, Math.floor(i / 2) * h + h / 2 + 2));
     const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
     const pos: number[] = [], uv: number[] = [], nor: number[] = [], w = 15, t = w * (h / 512);
-    for (const [n, x, y, up] of at) {
-      const i = names.indexOf(n), u = (i % 2) * 0.5, v = 1 - ((Math.floor(i / 2) + 1) * h) / canvas.height;
+    for (const { name, x, y, up } of at) {
+      const i = names.indexOf(name), u = (i % 2) * 0.5, v = 1 - ((Math.floor(i / 2) + 1) * h) / canvas.height;
       for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { pos.push(x * PITCH + (up ? b * t : a * w), 0.02, y * PITCH + (up ? a * w : -b * t)); nor.push(0, 1, 0); uv.push(u + (a + 0.5) * 0.5, v + ((b + 0.5) * h) / canvas.height); }
     }
     const f = (a: number[], n: number) => new T.Float32BufferAttribute(a, n), geo = new T.BufferGeometry().setAttribute('position', f(pos, 3)).setAttribute('normal', f(nor, 3)).setAttribute('uv', f(uv, 2));
@@ -199,7 +248,7 @@ export class PaperScene {
   }
   private makeBackdrop(x0: number, x1: number, z0: number) {
     if (this.backdrop) this.drop(this.backdrop.group, true);
-    const group = new T.Group(), wide = x1 - x0 + 14, m = new Model(this.m.sheet, dice(3)), ratio = this.m.sheet.cells.hill.ratio;
+    const group = new T.Group(), wide = x1 - x0 + 4, m = new Model(this.m.sheet, dice(3)), ratio = this.m.sheet.cells.hill.ratio;
     for (const [name, h, back] of [['hill', 6, 4.4], ['hill2', 8.6, 5.8], ['hill3', 11.5, 7.2]] as const) { const w = h * ratio, n = Math.ceil(wide / w); for (let i = 0; i < n; i++) m.cut(name, (x0 + x1) / 2 + (i - (n - 1) / 2) * (w - 0.9), -1.2, z0 - back - (i % 2) * 0.12, h); }
     this.mesh(m.done().cut, this.m.cut, group);
     const card = (name: string, h: number, glow = 0) => { const q = new Model(this.m.sheet); q.cut(name, 0, -h / 2, 0, h, { glow }); return this.mesh(q.done().cut, glow ? this.m.cutLit : this.m.cut, group)!; };
@@ -211,7 +260,7 @@ export class PaperScene {
   /** A few times a second: brings every building in line with the game. */
   sync() {
     const s = ui.game.state;
-    if (this.game !== ui.game) { this.game = ui.game; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = ''; }
+    if (this.game !== ui.game) { this.game = ui.game; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = this.owned = ''; }
     this.syncGround(s);
     const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size;
     for (const x of index(s).structures) {
@@ -345,7 +394,7 @@ export class PaperScene {
     if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 5; cam.far = r * 2 + 120; cam.updateProjectionMatrix(); }
     const b = this.backdrop;
     if (b) {
-      const { c0, c1, r0 } = openBounds(s), w = (c1 - c0) * PITCH, z = r0 * PITCH - 8.4, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
+      const { c0, c1, r0 } = townBounds(s), w = (c1 - c0) * PITCH, z = r0 * PITCH - 12, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
       b.sun.position.set(c0 * PITCH + w * (1 - f), 6 + Math.sin(f * Math.PI) * 6.5, z); b.moon.position.set(c0 * PITCH + w * (1 - Math.min(1, nf)), 6 + Math.sin(Math.min(1, nf) * Math.PI) * 6.5, z); b.sun.visible = f > 0 && f < 1; b.moon.visible = !b.sun.visible;
       b.clouds.forEach((q, i) => { const grey = s.weather !== 'clear'; q.visible = grey || i < 2; q.position.set(c0 * PITCH + ((((i * 0.27 + 0.1) * w + u.uTime.value * 0.25) % (w + 12)) - 6), 10.2 + (i % 2) * 1.4 + Math.sin(u.uTime.value * 0.4 + i) * 0.15, z + 1.2 + i * 0.6); });
     }
@@ -359,8 +408,8 @@ export class PaperScene {
   /** Roughly how far the visible ground stretches from the middle of the screen. */
   private reach() { const px = PITCH / this.view.unit; return Math.min(190, Math.max((this.width / 2) * px, (this.height / 2 / Math.sin(this.view.tilt)) * px) * 1.18 + 9); }
   aim() {
-    const v = this.view, d = (PITCH * this.height) / (2 * v.unit * HALF_TAN), b = openBounds(ui.game.state);
-    v.x = Math.min(b.c1 * PITCH, Math.max(b.c0 * PITCH, v.x)); v.z = Math.min(b.r1 * PITCH, Math.max(b.r0 * PITCH, v.z));
+    const v = this.view, d = (PITCH * this.height) / (2 * v.unit * HALF_TAN), w = WORLD;
+    v.x = Math.min((w.c0 + w.cols) * PITCH, Math.max(w.c0 * PITCH, v.x)); v.z = Math.min((w.r0 + w.rows) * PITCH, Math.max(w.r0 * PITCH, v.z));
     this.camera.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * d, Math.sin(v.tilt) * d, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * d);
     this.camera.near = Math.max(2, d - 260); this.camera.far = d + 420; this.camera.lookAt(v.x, 0, v.z); this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
   }
@@ -431,6 +480,8 @@ export class PaperScene {
       e.group.scale.y = e.up * low; if (e.site && e.body) e.body.scale.y = this.progress(e.x);
       e.flames.forEach((m, i) => { m.visible = Math.floor(now / 170) % 2 === i; });
     }
+    for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
+    this.felled = this.felled.filter((q) => q.up > 0);
     this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;

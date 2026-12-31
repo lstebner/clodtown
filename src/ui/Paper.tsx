@@ -1,7 +1,8 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, districtCost, districtState, index, isOpen, landCost, openBounds, statusOf, topLevel, type Point } from '../sim';
+import { COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Point } from '../sim';
+import { districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, PaperScene } from './paper-scene';
 import { isPhone, isTouch, onSim, pickLot, set, setLook, toast, ui, useUi } from './store';
@@ -11,6 +12,8 @@ let scene: PaperScene | null = null, tags: HTMLElement | null = null, floats: HT
 const spots = new WeakMap<Element, () => [number, number, number]>();
 const world = (p: Point) => ({ x: p.x * PITCH, z: p.y * PITCH });
 
+/** The town, and the land it could grow into next. */
+const around = (): [number, number, number, number] => { const b = townBounds(ui.game.state); return [b.c0 - 0.3, b.r0 - 1, b.c1 + 1, b.r1 + 1]; };
 /** What the rest of the page may ask of this map. Everything is safe to call before it has loaded. */
 export const paper = {
   centre: (): Point => (scene ? { x: scene.view.x / PITCH, y: scene.view.z / PITCH } : { x: COLS / 2, y: ROWS / 2 }),
@@ -24,8 +27,7 @@ export const paper = {
   zoom(k: number) { if (scene) { scene.goal = { ...scene.goal, unit: clamp((scene.goal?.unit ?? scene.view.unit) * k, SIZE.min, SIZE.max) }; scene.wake(1500); } },
   fitAll() {
     if (!scene) return;
-    const b = openBounds(ui.game.state);
-    scene.goal = scene.fit(b.c0, b.r0, b.c1, b.r1); scene.wake(1500);
+    scene.goal = scene.fit(...around()); scene.wake(1500);
   },
   draw() {
     if (!scene || document.hidden) return;
@@ -75,15 +77,14 @@ function Tags({ hover }: { hover: Hit }) {
   s.owned.forEach((own, i) => {
     const { c, r } = cellPos(i);
     if (!seen(c, r) || !isOpen(s, c, r) || index(s).grid.has(i) || (!own && !canBuyLand(s, c, r))) return;
-    const looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (ui.placing ? `looks ${looks > 0 ? '+' : ''}${looks}` : 'Build here') : `$${landCost(s).toLocaleString('en-US')}`;
-    out.push(<button key={`l${i}`} class={`tag plot ${(own ? ui.placing : !ui.placing) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, 0.3, (r + 0.5) * PITCH + 1])}
-      aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `Land for sale at ${addressOf(s, { c, r })}, ${text}`} onClick={() => pickLot(c, r)}><span>{text}</span></button>);
+    const looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (ui.placing ? `looks ${looks > 0 ? '+' : ''}${looks}` : 'Build here') : `$${landCost(s, c, r).toLocaleString('en-US')}`;
+    out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : !ui.placing) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, 0.3, (r + 0.5) * PITCH + 1])}
+      aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `Forest at ${addressOf(s, { c, r })}, ${text} to develop`} onClick={() => pickLot(c, r)}><span>{text}</span></button>);
   });
-  const b = openBounds(s);
   for (const d of DISTRICTS) {
     const c = d.dc * COLS, r = d.dr * ROWS;
-    if (s.districts.includes(d.id) || c < b.c0 || c >= b.c1 || r < b.r0 || r >= b.r1) continue;
-    out.push(<button key={d.id} class="tag land loud" ref={pin(() => [(c + COLS / 2) * PITCH, 3, (r + ROWS / 2) * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtState(s, d.id) === 'sale' ? `$${districtCost(s).toLocaleString('en-US')}` : 'Not for sale yet'}</span></button>);
+    if (s.districts.includes(d.id)) continue;
+    out.push(<button key={d.id} class="tag land loud" ref={pin(() => [(c + COLS / 2) * PITCH, 3, (r + ROWS / 2) * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtSign(s, d.id)}</span></button>);
   }
   for (const p of index(s).people) if (p.at === null && (p.star || p.critic || (sel?.kind === 'person' && sel.id === p.id)) && p.doing !== 'drive' && seen(p.pos.x - 0.5, p.pos.y - 0.5)) {
     const id = p.id;
@@ -109,7 +110,7 @@ export function PaperMap() {
       if (isPhone() && own.length) { q.view.x = (own.reduce((n, k) => n + k.c + 0.5, 0) / own.length) * PITCH; q.view.z = (own.reduce((n, k) => n + k.r + 0.5, 0) / own.length) * PITCH; q.view.unit = clamp(r.width / 4.4, 70, 130); }
       const ro = new ResizeObserver(() => { const k = el.getBoundingClientRect(); q.resize(k.width, k.height); fresh = true; });
       q.resize(r.width, r.height); q.sync();
-      if (!isPhone()) Object.assign(q.view, q.fit(0, 0, COLS, ROWS)); ro.observe(el);
+      if (!isPhone()) Object.assign(q.view, q.fit(...around())); ro.observe(el);
       stop = () => { ro.disconnect(); q.dispose(); };
       if (import.meta.env.DEV) Object.assign(window, { paper: q });
       setReady(true); set({});

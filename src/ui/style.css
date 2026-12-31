@@ -44,9 +44,9 @@ main { flex: 1; display: flex; min-height: 0; }
 .guide p { flex: 1; margin: 0; line-height: 1.3; } .guide p b { margin-right: 4px; } .guide em { font-style: normal; font-weight: 700; } .guide button { flex: none; margin: 0; } .guide .quiet { color: var(--ink); }
 .option.wanted { border-color: var(--line); box-shadow: 0 0 0 3px var(--line); } .next { font-style: normal; font-size: 12px; background: var(--line); border-radius: 4px; padding: 2px 7px 0; margin-left: 7px; }
 .viewport { position: relative; flex: 1; display: grid; min-height: 0; overflow: auto; user-select: none; --night: #131a40; --grass: #8cc474; --wild: #6cab62; background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); }
-.map { position: relative; margin: auto; isolation: isolate; overflow: hidden; border-radius: 8px;}
+.map { position: relative; margin: auto; isolation: isolate; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); }
 .viewport.summer { --grass: #a0c465; --wild: #7ba953; } .viewport.autumn { --grass: #c9b060; --wild: #b98a45; } .viewport.winter { --grass: #dfe9ea; --wild: #c0d2d2; }
-.roads { position: absolute; inset: 0; background-color: color-mix(in srgb, #59626a, #0d1230 calc(var(--n) * .75)); }
+.roads { position: absolute; background-color: color-mix(in srgb, #59626a, #0d1230 calc(var(--n) * .75)); }
 .tile, .lot { position: absolute; width: calc(var(--u) * .8); height: calc(var(--u) * .8); border-radius: 5px; padding: 0; overflow: hidden; }
 .tile { --dark: calc(var(--n) * .72); background: color-mix(in srgb, var(--c), var(--night) var(--dark)); border: 0; border-bottom: calc(var(--u) * .045) solid color-mix(in srgb, var(--c), #000 calc(30% + var(--n) * .4)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--u) * .05) 0 calc(var(--u) * .02); color: #1b1a22; }
 .tile pre { font-size: calc(var(--u) * .088); line-height: 1.08; font-weight: 700; white-space: pre; }
@@ -186,7 +186,7 @@ dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
 .tag > b { display: none; } .tag.open > b, .tag:focus-visible > b, .tag.land > b { display: block; }
 .tag.loud, .tag.open, .tag:focus-visible { opacity: 1; } .tag.loud:not(.name-tag) { pointer-events: auto; } .tag.open, .tag:focus-visible { z-index: 3; }
 .tag.warn, .tag.alert { font-weight: 700; } .tag.warn { background: #ffd661; } .tag.alert { background: var(--bad); color: #fff; z-index: 2; } .tag.alert i { color: #ffe08a; } .tag.build { background: #f0dcb6; }
-.tag.plot { font-weight: 700; } .tag.plot.open { background: #fff; } .tag.land { background: var(--sign); color: #fff; padding: 9px 20px 7px; font-size: 15px; font-weight: 700; } .tag.land b { font-size: 21px; }
+.tag.plot { font-weight: 700; } .tag.forest { padding: 1px 6px 0; font-size: 11.5px; background: #fffdf5e0; box-shadow: 0 1px 2px #0004; } .tag.warn, .tag.build { z-index: 1; } .tag.plot.open { background: #fff; } .tag.land { background: var(--sign); color: #fff; padding: 9px 20px 7px; font-size: 15px; font-weight: 700; } .tag.land b { font-size: 21px; }
 .tag.name-tag { padding: 1px 6px 0; font-size: 12px; font-weight: 700; background: #ffe9a8; }
 .floats b { display: block; font-size: 14px; font-weight: 800; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; animation: rise 1.5s ease-out forwards; } .floats .plus { color: #d6ffab; } .floats .minus { color: #ffc2b3; }
 .pic { display: block; object-fit: contain; } .option .pic { flex: none; width: 84px; height: auto; align-self: stretch; object-fit: cover; background: linear-gradient(#cfe5e2, #b4d3cd); } .plate:has(.pic) { padding: 4px; background: linear-gradient(#d5e8e6, #aecfc9); } .plate .pic { width: 100%; max-width: 270px; }

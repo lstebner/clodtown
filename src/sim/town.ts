@@ -8,7 +8,7 @@ import { canBorrow, collectLoans, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, openBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
 
 // ---- weather
 function nextWeather(s: GameState) {
@@ -145,7 +145,7 @@ export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'ducks' | 'bal
     s.scenes.push({ id: s.nextId++, kind, pos: a, trip: makeTrip(s, a, b, WALK_SPEED * 0.4), until: s.time + 400 });
     log(s, `A family of ducks is waddling along ${streetName(s, a.y)}. Trucks will wait.`, 'meh');
   } else {
-    const b = openBounds(s), y = b.r0 + rand(s) * (b.r1 - b.r0);
+    const b = townBounds(s), y = b.r0 + rand(s) * (b.r1 - b.r0);
     const pts = [{ x: -1, y }, { x: b.c1 + 1, y: clamp(y + rand(s) * 3 - 1.5, b.r0, b.r1) }];
     s.scenes.push({ id: s.nextId++, kind, pos: pts[0], trip: { pts, len: b.c1 + 2 + Math.abs(pts[1].y - y), d: 0, speed: 0.02 }, until: s.time + 2400 });
     log(s, 'A hot air balloon is drifting over town.', 'good');

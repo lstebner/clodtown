@@ -1,4 +1,4 @@
-import { crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -60,6 +60,10 @@ export function botTurn(g: Game, upgrades = true) {
   const rank = ([c, r]: [number, number]) => s.districts.indexOf(districtAt(c, r)!.id);
   free.sort((a, b) => rank(a) - rank(b));
   if (free.length) { const [c, r] = ugly ? free[free.length - 1] : free[0]; g.dispatch({ type: 'build', def: want, c, r }); }
-  else if (s.cash > landCost(s)) for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (canBuyLand(s, c, r)) { g.dispatch({ type: 'buyLand', c, r }); return; }
+  else {
+    // Develop the cheapest block within reach.
+    const land = s.owned.flatMap((_, i) => { const { c, r } = cellPos(i); return canBuyLand(s, c, r) ? [{ c, r, cost: landCost(s, c, r) }] : []; }).sort((a, b) => a.cost - b.cost)[0];
+    if (land && s.cash > land.cost) { g.dispatch({ type: 'buyLand', c: land.c, r: land.r }); return; }
+  }
   if (free.length < 2) { const d = DISTRICTS.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }
 }

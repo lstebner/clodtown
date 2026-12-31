@@ -39,6 +39,7 @@ highway signs. The original look, CSS boxes with a little ASCII art, is still th
 
 ## Words
 - **Block:** one square of land, holding one structure. **District:** a rectangle of blocks. **Old Town** is the first.
+- **Developed:** cleared, with roads around it (`owned` in code). **Rights:** the town may develop a block, but hasn't.
 - **Structure:** anything on a block. A **venue** is one that people visit. A **depot** is one that stores goods
   and runs trucks: the Warehouse and the Distribution Center.
 - **Resident:** lives here, and may have a job. **Visitor:** comes for the day.
@@ -70,13 +71,18 @@ and land.
 - Nothing happens while the game is closed. The town waits.
 
 ## Land and roads
-- Roads run along every edge of every block, so the town is a full grid. Each structure's door is on the street
-  below it.
-- In Old Town the player buys single blocks. Each must touch one already owned, and each costs more than the last.
-- Beyond that they buy whole districts, at rising prices. A district needs a neighbouring one first. Buying one
-  makes all its blocks ready to build on.
-- A trip goes along one road, turns onto another, and turns once more to arrive. There is no pathfinding
-  (see [Known limits](#known-limits)).
+- Land starts as forest and rubble, with no roads. **Developing** a block clears it and lays a road along all four of
+  its edges. Only developed blocks can be built on. Each structure's door is on the street below it.
+- A block can be developed if the town has the rights to it and it touches one that is already developed. So the roads
+  always join up, and the town grows outward in whatever shape the player likes. It happens at once.
+- Each block costs more than the last one in the same district. Every district starts again from a low price.
+- In Old Town the town already has the rights to everything. Beyond it, buying a **district** buys the rights to its
+  blocks, at rising prices. It needs a neighbouring district first, and a road that reaches its edge, so that nobody
+  pays for land they can't use yet.
+- The player can look around the whole map from the start, including land the town doesn't have the rights to. Forest
+  carries on a little past the edge.
+- A trip goes along one road, turns onto another, and turns once more to arrive. If the town's shape rules that out, it
+  takes the shortest way round, with as few turns as possible.
 - Every road has its own name, drawn when the town is founded. The road through the gate is always Main Street.
 - People cycle when a trip is long.
 
@@ -296,7 +302,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 **Drawing in papercraft**
 - Everything is made in code. There are no model or image files. Each building is one mesh of card and one of cut-outs,
   folded once for each type, level and variant, then shared.
-- The ground is folded again only when land or buildings change.
+- The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
+  the same, and is left out where a road needs the room.
 - Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
 - The map loads separately, so the classic map never downloads the 3D library.
 - It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
@@ -342,6 +349,7 @@ Settled with Luke. Ask before going against one.
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Not built yet. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
 | Where will it be released? | iOS, Android, the web and desktop. |
+| What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 
 **Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
@@ -351,8 +359,9 @@ several towns, and whether to rename the game Clodtown, like its repository.
 - **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
   desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
-- **Trips assume a full grid of roads.** Step 1 of the roadmap needs real pathfinding.
-- **Cards run out.** Each can be taken once. After that, offers are small cash grants. Step 2 fixes this.
+- **People judge distance in a straight line,** not by road. In a town with long arms, someone may pick a place that is
+  a long walk round.
+- **Cards run out.** Each can be taken once. After that, offers are small cash grants. Step 2 of the roadmap fixes this.
 - **Visitor numbers hit a limit** in large towns. Step 3 raises it.
 - **Money spent on upgrades isn't refunded** on demolition, even if the upgrade is unfinished. Goods stored there are
   lost too.
@@ -361,10 +370,7 @@ several towns, and whether to rename the game Clodtown, like its repository.
 
 ## Roadmap
 In this order, agreed with Luke:
-1. **Land.** Buying a district buys the land rights, and still has an upfront price. Each block is then developed for a
-   cost, in the way single blocks are bought today, which feels good. Undeveloped land is forest and rubble with no
-   roads. Roads appear as blocks are developed. The player can pan to see land beyond the town before buying it, with
-   some space around the edge. This applies to Old Town too. Blocks that older towns own stay developed.
+1. **Land.** Done. See [Land and roads](#land-and-roads).
 2. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
 3. **Bringing people in:** hotels, several kinds of advertising, a fairground with seasonal events, a train depot
    (visitors and bigger orders), then one airport per town. These raise the visitor limit.
@@ -374,6 +380,17 @@ In this order, agreed with Luke:
 **Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
 their own map layer that the player builds out.
 
+**Not yet placed in the order: customizing buildings.** The player can change how a building looks, with colour
+changes, skins, or both. How far this goes is still open.
+
 **On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
+
+**Small fixes to make:**
+- On the papercraft map, people walking away from the camera still face it, so they seem to walk backwards. Show their
+  backs instead. `drawPerson` in `paper-kit.ts` only draws a front so far.
+- Once every card has been taken, the County Grant is the only card offered, and it stretches across the width of three.
+  Keep it the size of a normal card. A hand of two stretches too, because `.hand` in `style.css` fills the row.
+- The County Grant (`c-cash` in `data.ts`) pays $1,500, which is too little to matter by then. Make it worth having. The
+  new amount isn't decided. It can also turn up earlier, whenever fewer than three other cards are available.
 
 **Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound.

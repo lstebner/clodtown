@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
-  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
+  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
 import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
@@ -311,11 +311,11 @@ function PersonPanel({ p }: { p: Person }) {
 }
 
 function DistrictPanel({ id }: { id: string }) {
-  const s = st(), d = DISTRICTS.find((q) => q.id === id)!, cost = districtCost(s), later = districtState(s, id) === 'later';
+  const s = st(), d = DISTRICTS.find((q) => q.id === id)!, cost = districtCost(s), wait = districtWait(s, id);
   return <>
     <h2>{d.name} district</h2>
-    <p>Sixty new blocks, all yours to build on straight away. The town keeps running as one: people and trucks travel between districts.</p>
-    {later ? <p class="status warn">Buy {d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.</p>
+    <p>This buys the rights to sixty blocks of forest. You then develop them one at a time, starting from {money(DEVELOP.district.first)} each, and roads follow as you go.</p>
+    {wait ? <p class="status warn">{wait}</p>
       : <button class="main" aria-disabled={s.cash < cost} onClick={() => { if (send({ type: 'buyDistrict', id }).ok) { set({ tab: 'build', selection: null, sheet: 'closed' }); lookAt({ x: d.dc * 10 + 5, y: d.dr * 6 + 3 }, true); } }}>Buy for {money(cost)}</button>}
     <p class="hint gap">Each district costs more than the last. Long trips are made by bike, but a warehouse and a few shops nearby will help it thrive.</p>
   </>;
@@ -342,8 +342,11 @@ export function Panel() {
   const x = sel?.kind === 'structure' ? s.structures[sel.id] : undefined, p = sel?.kind === 'person' ? s.people[sel.id] : undefined;
   const land = sel?.kind === 'lot' && !s.owned[cell(sel.c, sel.r)] ? sel : null;
   const inspect = x ? <StructurePanel key={x.id} x={x} /> : p ? <PersonPanel key={p.id} p={p} /> : land ? <>
-    <h2>Land for sale</h2><p>Buying this block lets you build here and reach the blocks beyond it.</p>
-    <button class="main" aria-disabled={s.cash < landCost(s)} onClick={() => { if (send({ type: 'buyLand', c: land.c, r: land.r }).ok) set({ tab: 'build' }); }}>Buy for {money(landCost(s))}</button>
+    <h2>Forest and rubble</h2>
+    <p>Developing this block clears it and lays roads around it, so you can build here and carry on to the blocks beyond.</p>
+    {canBuyLand(s, land.c, land.r) ? <><button class="main" aria-disabled={s.cash < landCost(s, land.c, land.r)} onClick={() => { if (send({ type: 'buyLand', c: land.c, r: land.r }).ok) set({ tab: 'build', selection: { kind: 'lot', c: land.c, r: land.r } }); }}>Develop for {money(landCost(s, land.c, land.r))}</button>
+      <p class="hint gap">Each block costs a little more than the last one in the same district.</p></>
+      : <p class="status warn">Too far out for now. It has to touch a block that is already developed.</p>}
   </> : sel?.kind === 'district' && districtState(s, sel.id) !== 'open' ? <DistrictPanel id={sel.id} /> : null;
   return <aside class={`panel ${ui.sheet}`}>
     <Grip />

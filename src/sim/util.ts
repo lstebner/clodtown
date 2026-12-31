@@ -49,23 +49,94 @@ export const cell = (c: number, r: number) => (r - WORLD.r0) * WORLD.cols + c - 
 export const cellPos = (i: number) => ({ c: (i % WORLD.cols) + WORLD.c0, r: Math.floor(i / WORLD.cols) + WORLD.r0 });
 export const inMap = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < WORLD.c0 + WORLD.cols && r < WORLD.r0 + WORLD.rows;
 export const districtAt = (c: number, r: number) => DISTRICTS.find((d) => d.dc === Math.floor(c / COLS) && d.dr === Math.floor(r / ROWS));
-/** Whether a block is in a district the town has bought. */
+/** Whether the town has the rights to a block, developed or not. */
 export const isOpen = (s: GameState, c: number, r: number) => inMap(c, r) && s.districts.includes(districtAt(c, r)?.id ?? '');
-/** The rectangle that holds every open district, in blocks. */
-export function openBounds(s: GameState) {
-  const ds = DISTRICTS.filter((d) => s.districts.includes(d.id));
-  return {
-    c0: Math.min(...ds.map((d) => d.dc)) * COLS, c1: (Math.max(...ds.map((d) => d.dc)) + 1) * COLS,
-    r0: Math.min(...ds.map((d) => d.dr)) * ROWS, r1: (Math.max(...ds.map((d) => d.dr)) + 1) * ROWS,
-  };
+/** Whether a block has been cleared and has roads around it. */
+export const isDeveloped = (s: GameState, c: number, r: number) => inMap(c, r) && s.owned[cell(c, r)];
+/** The rectangle that holds every developed block. */
+export function townBounds(s: GameState) {
+  const b = { c0: Infinity, c1: -Infinity, r0: Infinity, r1: -Infinity };
+  s.owned.forEach((own, i) => {
+    if (!own) return;
+    const { c, r } = cellPos(i);
+    b.c0 = Math.min(b.c0, c); b.c1 = Math.max(b.c1, c + 1); b.r0 = Math.min(b.r0, r); b.r1 = Math.max(b.r1, r + 1);
+  });
+  return b;
 }
-/** Whether an intersection borders the town. */
-export const roadOpen = (s: GameState, x: number, y: number) => isOpen(s, x, y) || isOpen(s, x - 1, y) || isOpen(s, x, y - 1) || isOpen(s, x - 1, y - 1);
-/** Whether going along road ay to vx, then to road by, stays inside the town. */
-function routeOpen(s: GameState, a: Point, vx: number, b: Point) {
-  for (let y = Math.min(a.y, b.y); y < Math.max(a.y, b.y); y++) if (!isOpen(s, vx, y) && !isOpen(s, vx - 1, y)) return false;
-  for (const p of [a, b]) for (let x = Math.floor(Math.min(p.x, vx)); x < Math.max(p.x, vx); x++) if (!isOpen(s, x, p.y) && !isOpen(s, x, p.y - 1)) return false;
-  return true;
+
+// ---- roads: a stretch of road is there once a block beside it is developed
+/** The stretch of street y between avenues x and x + 1. */
+export const hasStreet = (s: GameState, x: number, y: number) => isDeveloped(s, x, y) || isDeveloped(s, x, y - 1);
+/** The stretch of avenue x between streets y and y + 1. */
+export const hasAvenue = (s: GameState, x: number, y: number) => isDeveloped(s, x, y) || isDeveloped(s, x - 1, y);
+/** Whether any road reaches an intersection. */
+export const roadOpen = (s: GameState, x: number, y: number) => hasStreet(s, x, y) || hasStreet(s, x - 1, y);
+/** Whether there is road the whole way along a straight line. */
+function straight(s: GameState, a: Point, b: Point) {
+  if (a.y === b.y && Number.isInteger(a.y)) {
+    for (let x = Math.floor(Math.min(a.x, b.x)); x < Math.max(a.x, b.x); x++) if (!hasStreet(s, x, a.y)) return false;
+    return true;
+  }
+  if (a.x === b.x && Number.isInteger(a.x)) {
+    for (let y = Math.floor(Math.min(a.y, b.y)); y < Math.max(a.y, b.y); y++) if (!hasAvenue(s, a.x, y)) return false;
+    return true;
+  }
+  return false;
+}
+/** The intersections at either end of the stretch of road a point is on. */
+function cornersOf(s: GameState, p: Point): Point[] {
+  const { x, y } = p, x0 = Math.floor(x), y0 = Math.floor(y);
+  if (x === x0 && y === y0) return roadOpen(s, x, y) ? [{ x, y }] : [];
+  if (y === y0) return hasStreet(s, x0, y) ? [{ x: x0, y }, { x: x0 + 1, y }] : [];
+  if (x === x0) return hasAvenue(s, x, y0) ? [{ x, y: y0 }, { x, y: y0 + 1 }] : [];
+  return [];
+}
+const WIDE = WORLD.cols + 1, WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+const crossing = (p: Point) => (p.y - WORLD.r0) * WIDE + p.x - WORLD.c0;
+const crossingAt = (i: number): Point => ({ x: (i % WIDE) + WORLD.c0, y: Math.floor(i / WIDE) + WORLD.r0 });
+/** Whether road leaves an intersection in one of the four directions. */
+const leads = (s: GameState, p: Point, way: number) => (way === 0 ? hasStreet(s, p.x, p.y) : way === 1 ? hasAvenue(s, p.x, p.y) : way === 2 ? hasStreet(s, p.x - 1, p.y) : hasAvenue(s, p.x, p.y - 1));
+/** The shortest way round by road, with as few turns as possible. Null if no road joins the two. */
+function findRoute(s: GameState, a: Point, b: Point): Point[] | null {
+  const ends = cornersOf(s, b);
+  let best: { len: number; end: Point; steps: Int16Array; order: number[]; from: Point } | null = null;
+  for (const from of cornersOf(s, a)) {
+    const steps = new Int16Array(WIDE * (WORLD.rows + 1)).fill(-1), order = [crossing(from)];
+    steps[order[0]] = 0;
+    for (let i = 0; i < order.length; i++) {
+      const p = crossingAt(order[i]);
+      for (let w = 0; w < 4; w++) {
+        if (!leads(s, p, w)) continue;
+        const n = crossing({ x: p.x + WAYS[w][0], y: p.y + WAYS[w][1] });
+        if (steps[n] < 0) { steps[n] = steps[order[i]] + 1; order.push(n); }
+      }
+    }
+    for (const end of ends) {
+      const n = steps[crossing(end)], len = dist(a, from) + n + dist(end, b);
+      if (n >= 0 && (!best || len < best.len)) best = { len, end, steps, order, from };
+    }
+  }
+  if (!best) return null;
+  // Fewest turns to reach each intersection, for each direction of arrival, along shortest ways only.
+  const { steps, order, from, end } = best, turns = new Float64Array(steps.length * 4).fill(Infinity), first = WAYS.findIndex(([x, y]) => x === Math.sign(from.x - a.x) && y === Math.sign(from.y - a.y));
+  for (let w = 0; w < 4; w++) if (first < 0 || w === first) turns[order[0] * 4 + w] = 0;
+  for (const i of order) {
+    const p = crossingAt(i);
+    for (let w = 0; w < 4; w++) {
+      if (!leads(s, p, w)) continue;
+      const n = crossing({ x: p.x + WAYS[w][0], y: p.y + WAYS[w][1] });
+      if (steps[n] !== steps[i] + 1) continue;
+      for (let v = 0; v < 4; v++) turns[n * 4 + w] = Math.min(turns[n * 4 + w], turns[i * 4 + v] + (v === w ? 0 : 1));
+    }
+  }
+  const back: Point[] = [b, end], last = WAYS.findIndex(([x, y]) => x === Math.sign(b.x - end.x) && y === Math.sign(b.y - end.y));
+  for (let p = end, way = last; steps[crossing(p)] > 0;) {
+    const i = crossing(p), cost = (w: number) => turns[i * 4 + w] + (way < 0 || w === way ? 0 : 1);
+    way = [0, 1, 2, 3].reduce((m, w) => (cost(w) < cost(m) ? w : m));
+    p = { x: p.x - WAYS[way][0], y: p.y - WAYS[way][1] };
+    back.push(p);
+  }
+  return [a, ...back.reverse()];
 }
 export const doorOf = (s: { c: number; r: number }): Point => ({ x: s.c + 0.5, y: s.r + 1 });
 export const doorById = (s: GameState, id: number): Point => (id === 0 || !s.structures[id] ? { ...GATE } : doorOf(s.structures[id]));
@@ -80,16 +151,19 @@ export const avenueName = (s: GameState, x: number) => `${s.streets[WORLD.rows +
 export const roadAt = (s: GameState, p: Point) => (Math.abs(p.y - Math.round(p.y)) < 0.001 ? streetName(s, Math.round(p.y)) : avenueName(s, Math.round(p.x)));
 export const addressOf = (s: GameState, x: { c: number; r: number }) => `${(x.c - WORLD.c0 + 1) * 2} ${streetName(s, x.r + 1)}`;
 
-/** Walk along the road, turn at one intersection, walk along the next road. */
+/** Walk along the road, turn at one intersection, walk along the next road. Where the town's shape rules that out, go round. */
 export function makeTrip(s: GameState, a: Point, b: Point, speed: number): Trip {
   let pts = [a, b];
-  if (a.y !== b.y && a.x === b.x && Number.isInteger(a.x)) pts = [a, b];
-  else if (a.y !== b.y) {
-    const lo = Math.ceil(Math.min(a.x, b.x)), hi = Math.floor(Math.max(a.x, b.x));
-    let vx = lo <= hi ? randInt(s, lo, hi) : rand(s) < 0.5 ? lo : hi;
-    // The road between the west and east halves always connects, so it is the fallback.
-    if (s.districts.length > 1 && !routeOpen(s, a, vx, b)) vx = COLS;
-    pts = [a, { x: vx, y: a.y }, { x: vx, y: b.y }, b];
+  if (!straight(s, a, b)) {
+    const lo = Math.ceil(Math.min(a.x, b.x)), hi = Math.floor(Math.max(a.x, b.x)), open: Point[][] = [];
+    for (let x = Math.min(lo, hi); x <= Math.max(lo, hi); x++) {
+      const p = { x, y: a.y }, q = { x, y: b.y };
+      if (straight(s, a, p) && straight(s, p, q) && straight(s, q, b)) open.push([a, p, q, b]);
+    }
+    // The last resort is for people an older save left where there is no longer a road.
+    pts = open.length ? pick(s, open) : findRoute(s, a, b) ?? [a, { x: b.x, y: a.y }, b];
+    // Keep only the ends and the turns.
+    pts = pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 0).filter((p, i, all) => !i || i === all.length - 1 || !((all[i - 1].x === p.x && p.x === all[i + 1].x) || (all[i - 1].y === p.y && p.y === all[i + 1].y)));
   }
   let len = 0;
   for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1], pts[i]);

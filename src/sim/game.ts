@@ -1,5 +1,5 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { trackPeak, xpFor, xpOf } from './level';
 import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
@@ -8,7 +8,7 @@ import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacanc
 import { updateStructures } from './production';
 import { takeCard, updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, inMap, index, isBuilt, isDepot, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
+import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
   const s: GameState = {
@@ -19,7 +19,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
       const { c, r } = cellPos(i);
       return c >= START_LAND.c0 && c <= START_LAND.c1 && r >= START_LAND.r0 && r <= START_LAND.r1;
     }),
-    landBought: 0, structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
+    structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
     unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
     market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
@@ -74,16 +74,30 @@ export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cos
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
 export const upgradeQuote = (s: GameState, x: Structure, to = 'apartment') => split(s, Math.round(isCamp(x) ? STRUCTURES[to].cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]), x);
-export const landCost = (s: GameState) => Math.round((200 + s.landBought * 35) * mod(s, 'land'));
+/** What developing a block costs. The price climbs with every block already developed in its district. */
+export function landCost(s: GameState, c: number, r: number) {
+  const home = districtAt(c, r)?.id === 'home', { first, step } = home ? DEVELOP.home : DEVELOP.district, c0 = Math.floor(c / COLS) * COLS, r0 = Math.floor(r / ROWS) * ROWS;
+  let done = 0;
+  for (let y = r0; y < r0 + ROWS; y++) for (let x = c0; x < c0 + COLS; x++) if (isDeveloped(s, x, y)) done++;
+  return Math.round((first + Math.max(0, done - (home ? START_BLOCKS : 0)) * step) * mod(s, 'land'));
+}
+const START_BLOCKS = (START_LAND.c1 - START_LAND.c0 + 1) * (START_LAND.r1 - START_LAND.r0 + 1);
 export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const touchesRoad = (s: GameState, c: number, r: number) => SIDES.some(([dc, dr]) => isDeveloped(s, c + dc, r + dr));
+/** Why a district can't be bought yet, or null if it can. */
+export function districtWait(s: GameState, id: string): string | null {
+  const d = DISTRICTS.find((q) => q.id === id)!;
+  if (!d.needs.some((n) => s.districts.includes(n))) return `Buy ${d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.`;
+  // Without a road to it, nothing there could be developed.
+  for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d && touchesRoad(s, c, r)) return null; }
+  return "The town's roads don't reach it yet. Develop a block along its edge first.";
+}
 export function districtState(s: GameState, id: string): 'open' | 'sale' | 'later' {
-  if (s.districts.includes(id)) return 'open';
-  return DISTRICTS.find((d) => d.id === id)?.needs.some((n) => s.districts.includes(n)) ? 'sale' : 'later';
+  return s.districts.includes(id) ? 'open' : districtWait(s, id) ? 'later' : 'sale';
 }
-export function canBuyLand(s: GameState, c: number, r: number) {
-  return isOpen(s, c, r) && !s.owned[cell(c, r)]
-    && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => inMap(c + dc, r + dr) && s.owned[cell(c + dc, r + dr)]);
-}
+/** Whether a block can be developed: the town has the rights to it, and a road can be continued to it. */
+export const canBuyLand = (s: GameState, c: number, r: number) => isOpen(s, c, r) && !isDeveloped(s, c, r) && touchesRoad(s, c, r);
 /** Unfinished sites give back most of their cash; lumber still on the road is refunded too. */
 export function refundOf(s: GameState, x: Structure) {
   const full = defOf(x).cost, onRoad = Object.values(s.vehicles).reduce((n, v) => n + (v.target === x.id ? v.value ?? 0 : 0), 0);
@@ -103,7 +117,7 @@ export function apply(s: GameState, cmd: Command): Result {
   switch (cmd.type) {
     case 'build': {
       if (!STRUCTURES[cmd.def] || !s.unlocked.includes(cmd.def)) return no('That blueprint is still locked.');
-      if (!inMap(cmd.c, cmd.r) || !s.owned[cell(cmd.c, cmd.r)]) return no("You don't own that block yet.");
+      if (!isDeveloped(s, cmd.c, cmd.r)) return no('That block has not been developed yet.');
       if (index(s).grid.has(cell(cmd.c, cmd.r))) return no('That block is taken.');
       const q = quote(s, cmd.def);
       if (s.cash < q.cost) return short(s, q.cost);
@@ -115,20 +129,23 @@ export function apply(s: GameState, cmd: Command): Result {
       return { ok: true, id: site.id };
     }
     case 'buyLand': {
-      if (!canBuyLand(s, cmd.c, cmd.r)) return no('Land has to touch a block you own.');
-      if (s.cash < landCost(s)) return short(s, landCost(s));
-      earn(s, -landCost(s)); s.landBought++; s.owned[cell(cmd.c, cmd.r)] = true;
+      if (isDeveloped(s, cmd.c, cmd.r)) return no('That block is already developed.');
+      if (!isOpen(s, cmd.c, cmd.r)) return no("The town doesn't have the rights to that land.");
+      if (!canBuyLand(s, cmd.c, cmd.r)) return no('It has to touch a block that is already developed.');
+      const cost = landCost(s, cmd.c, cmd.r);
+      if (s.cash < cost) return short(s, cost);
+      earn(s, -cost); s.owned[cell(cmd.c, cmd.r)] = true;
       return OK;
     }
     case 'buyDistrict': {
       const d = DISTRICTS.find((q) => q.id === cmd.id);
       if (!d || districtState(s, d.id) === 'open') return no('The town already has that district.');
-      if (districtState(s, d.id) === 'later') return no(`Buy ${d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.`);
+      const wait = districtWait(s, d.id);
+      if (wait) return no(wait);
       if (s.cash < districtCost(s)) return short(s, districtCost(s));
       earn(s, -districtCost(s));
       s.districts.push(d.id);
-      for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d) s.owned[i] = true; }
-      log(s, `${s.town} has grown: the ${d.name} district is open for building.`, 'good');
+      log(s, `${s.town} has grown: the ${d.name} district is ours to develop.`, 'good');
       return OK;
     }
     case 'demolish': {

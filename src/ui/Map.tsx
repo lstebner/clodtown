@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, topLevel, streetName, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, colorOf, isLit, lakeArt, nightness, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, colorOf, districtSign, isLit, lakeArt, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { isPhone, isTouch, onSim, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
 const ROAD = 0.2;
 /** Pixels per block, shared with the movement layer. */
 let unit = 100;
-/** The block at the map's top left, which moves as districts are bought. */
-let origin = { c: 0, r: 0 };
+/** The whole map, bought or not. */
+const LAND = { c0: WORLD.c0, c1: WORLD.c0 + WORLD.cols, r0: WORLD.r0, r1: WORLD.r0 + WORLD.rows };
+/** The block at the map's top left. */
+const origin = { c: LAND.c0, r: LAND.r0 };
 const px = (p: Point) => ({ x: (p.x - origin.c + ROAD / 2) * unit, y: (p.y - origin.r + ROAD / 2) * unit });
 const spot = (c: number, r: number) => ({ left: `calc(var(--u) * ${c - origin.c + ROAD})`, top: `calc(var(--u) * ${r - origin.r + ROAD})` });
 /** Blocks currently on screen, with a margin. Nothing outside is drawn. */
@@ -52,10 +54,10 @@ function Lot({ c, r }: { c: number; r: number }) {
   const at = spot(c, r);
   if (!own) {
     const buy = canBuyLand(s, c, r), pic = <pre aria-hidden="true">{WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
-    if (!buy) return <div class="lot wild" style={at}>{pic}</div>;
+    if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
-      <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Land for sale, column ${c + 1}, row ${r + 1}`}>
-        {pic}<span>${landCost(s)}</span>
+      <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Forest to develop, column ${c + 1}, row ${r + 1}`}>
+        {pic}<span>${landCost(s, c, r).toLocaleString('en-US')}</span>
       </button>
     );
   }
@@ -74,32 +76,31 @@ function Tract({ id }: { id: string }) {
   const size = { width: `calc(var(--u) * ${COLS - ROAD})`, height: `calc(var(--u) * ${ROWS - ROAD})` };
   return <button class={`tract ${on ? 'on' : ''}`} style={{ ...spot(d.dc * COLS, d.dr * ROWS), ...size }} onClick={() => set({ selection: { kind: 'district', id }, placing: null })}>
     <pre aria-hidden="true">{Array.from({ length: 3 }, (_, r) => [0, 1, 2].map((n) => WILD[(r * 2 + n) % WILD.length].split('\n').map((l) => l.padEnd(12)).slice(0, 3)).reduce((x, y) => x.map((l, i) => `${l}      ${y[i] ?? ''}`)).join('\n')).join('\n\n\n')}</pre>
-    <span><b>{d.name}</b>{districtState(s, id) === 'sale' ? `$${districtCost(s).toLocaleString('en-US')}` : 'Not for sale yet'}</span>
+    <span><b>{d.name}</b>{districtSign(s, id)}</span>
   </button>;
 }
 /** Names painted on the roads, once per district. */
 function RoadNames() {
-  const s = useUi().game.state, out = new Map<string, preact.JSX.Element>();
-  const add = (key: string, x: number, y: number, name: string, cls = '') => {
-    if (inView(x, y)) out.set(key, <i key={key} class={`road ${cls}`} style={{ left: `calc(var(--u) * ${x - origin.c + ROAD / 2})`, top: `calc(var(--u) * ${y - origin.r + ROAD / 2})` }}>{name}</i>);
-  };
-  for (const d of DISTRICTS) if (s.districts.includes(d.id)) {
-    const c = d.dc * COLS, r = d.dr * ROWS;
-    for (let y = r; y <= r + ROWS; y++) add(`s${d.dc},${y}`, c + 2.5, y, streetName(s, y));
-    for (let x = c; x <= c + COLS; x++) add(`a${x},${d.dr}`, x, r + 1.5, avenueName(s, x), 'avenue');
-  }
-  return <>{[...out.values()]}</>;
+  const s = useUi().game.state;
+  return <>{roadLabels(s).map(({ name, x, y, up }) => inView(x, y) && <i key={`${up}${x},${y}`} class={`road ${up ? 'avenue' : ''}`} style={{ left: `calc(var(--u) * ${x - origin.c + ROAD / 2})`, top: `calc(var(--u) * ${y - origin.r + ROAD / 2})` }}>{name}</i>)}</>;
 }
+/** Tarmac under and around every developed block. */
+const Roads = () => {
+  const s = useUi().game.state, u = unit, line = lanes();
+  return <>{s.owned.map((own, i) => {
+    const { c, r } = cellPos(i);
+    return own && inView(c, r) && <div key={i} class="roads" style={{ left: `${(c - origin.c) * u}px`, top: `${(r - origin.r) * u}px`, width: `${(1 + ROAD) * u}px`, height: `${(1 + ROAD) * u}px`, backgroundImage: line, backgroundSize: `${u}px ${u}px`, backgroundPosition: `${(ROAD / 2) * u - 1}px ${(ROAD / 2) * u - 1}px` }} />;
+  })}</>;
+};
 const Tiles = () => {
-  const s = useUi().game.state, grid = index(s).grid, b = openBounds(s), out = [];
+  const s = useUi().game.state, grid = index(s).grid, b = LAND, out = [];
   for (let r = Math.max(b.r0, Math.floor(view.r0)); r < Math.min(b.r1, view.r1); r++) for (let c = Math.max(b.c0, Math.floor(view.c0)); c < Math.min(b.c1, view.c1); c++) {
     if (!isOpen(s, c, r)) continue;
     const x = grid.get(cell(c, r));
     out.push(x ? <Tile key={`s${x.id}`} x={x} /> : <Lot key={`l${c},${r}`} c={c} r={r} />);
   }
   for (const d of DISTRICTS) {
-    const c = d.dc * COLS, r = d.dr * ROWS;
-    if (!s.districts.includes(d.id) && c >= b.c0 && c < b.c1 && r >= b.r0 && r < b.r1) out.push(<Tract key={d.id} id={d.id} />);
+    if (!s.districts.includes(d.id)) out.push(<Tract key={d.id} id={d.id} />);
   }
   return <>{out}</>;
 };
@@ -208,8 +209,8 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   const { game } = useUi(), s = game.state, box = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null);
   const [base, setBase] = useState(unit), [, redraw] = useState(0), zoomNow = useRef(zoom);
   zoomNow.current = zoom;
-  const b = openBounds(s), u = clamp(Math.round(base * zoom), 24, 220);
-  if (u !== unit || b.c0 !== origin.c || b.r0 !== origin.r) { sprites.forEach((q) => { q.x = NaN; }); unit = u; origin = { c: b.c0, r: b.r0 }; }
+  const b = LAND, u = clamp(Math.round(base * zoom), 24, 220);
+  if (u !== unit) { sprites.forEach((q) => { q.x = NaN; }); unit = u; }
 
   const look = (moved: boolean) => {
     const el = box.current!, map = el.firstElementChild as HTMLElement;
@@ -259,7 +260,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     box.current!.addEventListener('touchend', lift);
     return () => { ro.disconnect(); layer = screen = null; for (const q of sprites.values()) q.el.remove(); sprites.clear(); };
   }, []);
-  useLayoutEffect(() => { scrollTo(centre, false); look(false); }, [u, b.c0, b.c1, b.r0, b.r1]);
+  useLayoutEffect(() => { scrollTo(centre, false); look(false); }, [u]);
 
   // Drag to move around with a mouse. Touch screens scroll natively.
   const drag = useRef<{ x: number; y: number; l: number; t: number; moved: boolean } | null>(null);
@@ -282,15 +283,15 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     if (hit) { e.stopPropagation(); set({ selection: { kind: 'person', id: hit } }); }
   };
   {
-    const el = box.current;
-    if (el) fitUnit = Math.min((el.clientWidth - 12) / (b.c1 - b.c0 + ROAD), (el.clientHeight - 12) / (b.r1 - b.r0 + ROAD));
+    const el = box.current, t = townBounds(s);
+    if (el) fitUnit = Math.min((el.clientWidth - 12) / (t.c1 - t.c0 + 2), (el.clientHeight - 12) / (t.r1 - t.r0 + 2));
   }
   const night = nightness(s.time);
   return (
     <div class={`viewport ${seasonOf(s.time)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
       <div class={`map ${s.weather} ${night > 0.45 ? 'night' : ''} ${u < 62 ? 'far' : ''}`}
         style={{ '--u': `${u}px`, width: `${(b.c1 - b.c0 + ROAD) * u}px`, height: `${(b.r1 - b.r0 + ROAD) * u}px` }}>
-        <div class="roads" style={{ backgroundImage: lanes(), backgroundSize: `${u}px ${u}px`, backgroundPosition: `${(ROAD / 2) * u - 1}px ${(ROAD / 2) * u - 1}px` }} />
+        <Roads />
         <RoadNames />
         <Tiles />
         <div class="gate" style={{ top: `calc(var(--u) * ${3 - b.r0 + ROAD / 2})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
@@ -335,8 +336,8 @@ const ZOOM = [0.3, 2];
 export function Stage() {
   const { game } = useUi(), s = game.state, [zoom, set1] = useState(1);
   const setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), ZOOM[0], ZOOM[1]));
-  const b = openBounds(s), folded = ui.look === 'paper', mid = folded ? paper.centre() : centre, here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id;
-  const wide = b.c1 - b.c0 > COLS || b.r1 - b.r0 > ROWS;
+  const b = townBounds(s), folded = ui.look === 'paper', mid = folded ? paper.centre() : centre, here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id;
+  const wide = s.districts.length > 1;
   const zoomBy = (k: number) => (folded ? paper.zoom(k) : setZoom((z) => z * k));
   const fitAll = () => { if (folded) return paper.fitAll(); centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.floor(fitUnit) / baseUnit); };
   // The sheet takes room from the map, so bring whatever was picked back into view.

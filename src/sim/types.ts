@@ -101,9 +101,10 @@ export interface GameState {
   version: number; seed: number; rng: number; nextId: number; rev: number;
   town: string; time: number; cash: number;
   weather: Weather; weatherUntil: number; rainedUntil: number;
-  /** Districts bought so far, by id. */
+  /** Districts the town has the rights to, by id. */
   districts: string[];
-  owned: boolean[]; landBought: number;
+  /** Blocks that have been developed, so they can be built on and have roads around them. */
+  owned: boolean[];
   structures: Record<number, Structure>; people: Record<number, Person>;
   vehicles: Record<number, Vehicle>; jobs: Job[]; scenes: Scene[];
   unlocked: string[]; crops: Good[]; perks: string[]; taken: string[]; waitingStars: string[];
