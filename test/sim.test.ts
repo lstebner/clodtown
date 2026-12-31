@@ -142,10 +142,10 @@ describe('lumber', () => {
     expect(quote(s, 'apartment')).toMatchObject({ cost: 1300, cash: 910, lumber: 13, buy: 13 });
     const { id } = g.dispatch({ type: 'build', def: 'apartment', c: 4, r: 4 }) as { id: number };
     g.step(5);
-    expect(s.structures[id]).toMatchObject({ lumberDue: 13, buildLeft: 540 });
+    expect(s.structures[id]).toMatchObject({ lumberDue: 13, buildLeft: STRUCTURES.apartment.build });
     g.step(200);
     expect(s.structures[id].lumberDue).toBe(0);
-    expect(s.structures[id].buildLeft).toBeLessThan(540);
+    expect(s.structures[id].buildLeft).toBeLessThan(STRUCTURES.apartment.build);
   });
   it("uses the town's own lumber first, and never charges for it", () => {
     const { g, s, w } = withWarehouse();
@@ -159,7 +159,7 @@ describe('lumber', () => {
     g.step(DAY);
     expect(s.structures[r.id].lumberDue).toBe(0);
   });
-  it('upgrades once lumber arrives, while staying open', () => {
+  it('upgrades once lumber arrives and the work is done', () => {
     const { g, s, w } = withWarehouse();
     expect(g.dispatch({ type: 'upgrade', id: w.id }).ok).toBe(true);
     expect(w.level).toBe(1);
@@ -343,6 +343,7 @@ it('runs a full six-district city, with every structure in use, fast enough for 
     const { c, r } = cellPos(i);
     g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : rest[(i * 7) % rest.length].id, c, r });
   });
+  for (const x of index(s).structures) { x.lumberDue = 0; x.buildLeft = 0; }
   g.step(4 * DAY);
   s.cash = 1e8;
   // Fill the beds at once instead of waiting weeks.

@@ -1,4 +1,4 @@
-import { WAGES } from './config';
+import { BUILD_SCALE, WAGES } from './config';
 import type { Category, Good, ModKey, Shift, Tag } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
@@ -70,7 +70,7 @@ export interface StructureDef {
   auto?: boolean;
 }
 const def = (d: Omit<StructureDef, 'upkeep' | 'aura' | 'jobs' | 'shifts' | 'wage'> & Partial<StructureDef>): StructureDef =>
-  ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], wage: WAGES[d.category], ...d });
+  ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], wage: WAGES[d.category], ...d, build: Math.round((d.build * BUILD_SCALE) / 10) * 10 });
 
 const list: StructureDef[] = [
   def({ id: 'camp', name: 'Tent Camp', category: 'housing', blurb: 'People with nowhere to live. They will move as soon as a bed is free.', cost: 0, build: 0, beds: 6, rent: 0, upkeep: 0, aura: -1, auto: true }),
@@ -115,7 +115,7 @@ const list: StructureDef[] = [
 
   def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 18, wage: 34, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
   def({ id: 'warehouse', name: 'Warehouse', category: 'infrastructure', blurb: 'Trucks and shelves. Nothing moves without one.', cost: 1000, build: 360, jobs: 6, wage: 32, storage: 320, trucks: 3, aura: -1 }),
-  def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'Its crew speeds up every building site.', cost: 1400, build: 480, jobs: 4, wage: 44, shifts: ['early'], aura: -2 }),
+  def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'More building sites at once, and faster work on all of them.', cost: 1400, build: 480, jobs: 4, wage: 44, shifts: ['early'], aura: -2 }),
   def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
   def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, wage: 38, shifts: ['early'], trucks: 1, aura: -6 }),
 ];
@@ -193,7 +193,7 @@ export const CARDS: CardDef[] = [
   { id: 'b-pumpkin', kind: 'blueprint', name: 'Prize Pumpkins', text: 'A slow, valuable crop for your farms.', crop: 'pumpkin' },
   { id: 'b-cinema', kind: 'blueprint', name: 'Now Showing', text: 'Movie Theater. Draws an evening crowd.', unlock: ['cinema'] },
   { id: 'b-grocery', kind: 'blueprint', name: 'Aisle Five', text: 'Grocery Store. Feeds a big town cheaply.', unlock: ['grocery'] },
-  { id: 'b-builders', kind: 'blueprint', name: 'Hard Hats', text: 'Construction Co. Faster building sites.', unlock: ['builders'] },
+  { id: 'b-builders', kind: 'blueprint', name: 'Hard Hats', text: 'Construction Co. More sites at once, built faster.', unlock: ['builders'] },
   { id: 'b-highrise', kind: 'blueprint', name: 'Going Up', text: 'Highrise. Sixteen beds on one block.', unlock: ['highrise'], minPop: 20 },
   { id: 'b-sports', kind: 'blueprint', name: 'Home Team', text: 'Sports Complex. Huge crowds.', unlock: ['sports'], minPop: 25 },
   { id: 'b-casino', kind: 'blueprint', name: 'High Stakes', text: 'Casino. Very profitable, poor neighbour.', unlock: ['casino'], minPop: 30 },
@@ -251,7 +251,7 @@ export const MILESTONES: Milestone[] = [
 ];
 
 /** Structures that come with a level, on top of its card. */
-export const LEVEL_UNLOCKS: Record<number, string[]> = { 2: ['treefarm', 'mill'], 3: ['lake'], 4: ['fire'], 5: ['dump'] };
+export const LEVEL_UNLOCKS: Record<number, string[]> = { 2: ['treefarm', 'mill'], 3: ['lake'], 4: ['fire', 'builders'], 5: ['dump'] };
 
 export interface District { id: string; name: string; dc: number; dr: number; /** Any one of these must be bought first. */ needs: string[] }
 /** Position in whole districts from Old Town. The west side is the road out of town. */

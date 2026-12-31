@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
-  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
+  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
 import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
@@ -41,7 +41,26 @@ function NameField({ value, save, label }: { value: string; save: (v: string) =>
     onBlur={(e) => { if (e.currentTarget.value !== value) save(e.currentTarget.value); }} />;
 }
 
-const lumberText = (q: Quote) => !q.buy ? `Uses ${q.lumber} of your lumber` : q.own ? `Uses ${q.own} of your lumber, buys ${q.buy} for ${money(q.buyCost)}` : `Includes ${money(q.buyCost)} for ${q.buy} lumber`;
+const lumberText = (q: Quote) => q.wait ? `${q.own ? `Uses ${q.own} of your lumber, then waits` : 'Waits'} for ${q.wait} more` : !q.buy ? `Uses ${q.lumber} of your lumber` : q.own ? `Uses ${q.own} of your lumber, buys ${q.buy} for ${money(q.buyCost)}` : `Includes ${money(q.buyCost)} for ${q.buy} lumber`;
+
+/** Whether a site short of lumber buys it or waits. One choice for the whole town. */
+function LumberChoice() {
+  const wait = !!st().waitLumber, pick = (v: boolean) => send({ type: 'setWaitLumber', wait: v });
+  return <div class="choice"><span>If short of lumber</span><div class="seg" role="group" aria-label="If short of lumber">
+    <button aria-pressed={!wait} onClick={() => pick(false)}>Import</button><button aria-pressed={wait} onClick={() => pick(true)}>Wait</button></div></div>;
+}
+/** Real minutes at normal speed, as things stand. */
+const timeText = (min: number) => { const real = min / TICKS_PER_SECOND / 60; return real < 0.75 ? 'under a minute' : `about ${Math.round(real)} min`; };
+/** Buttons for a site that is held up. */
+function SiteButtons({ x }: { x: Structure }) {
+  const s = st(), gap = lumberGap(s, x), held = crews(s).waiting.includes(x);
+  return <>{gap.qty > 0 && <button aria-disabled={s.cash < gap.cost} onClick={() => send({ type: 'importLumber', id: x.id })}>Import {gap.qty} lumber for {money(gap.cost)}</button>}
+    {held && <button onClick={() => send({ type: 'buildFirst', id: x.id })}>Put it first in line</button>}</>;
+}
+function Crews() {
+  const { limit, active, waiting } = crews(st());
+  return active.length ? <p class="hint">{active.length} of {limit} building crews busy{waiting.length ? `, ${plural(waiting.length, 'site')} waiting` : ''}.</p> : null;
+}
 
 // ---- tabs
 function Build() {
@@ -54,6 +73,7 @@ function Build() {
   };
   return <>
     <p class="hint">{ui.placing ? `${tap()} an empty block to build: ${STRUCTURES[ui.placing].name}.${isTouch() ? '' : ' Press Esc to cancel.'}` : lot ? 'Pick what to build on this block.' : `Pick a structure, then ${tap().toLowerCase()} an empty block.`}</p>
+    <Crews /><LumberChoice />
     {(Object.keys(CATEGORY) as Category[]).map((cat) => {
       const defs = STRUCTURE_LIST.filter((d) => d.category === cat && s.unlocked.includes(d.id));
       return defs.length > 0 && <Section key={cat} title={CATEGORY[cat].label}>
@@ -63,7 +83,7 @@ function Build() {
             <pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre>
             <span><b>{d.name}{wanted === d.id && <i class="next">Next</i>}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
               <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`].filter(Boolean).join(', ')}</small>
-              <small class="facts">{lumberText(q)}</small></span>
+              <small class="facts">{lumberText(q)}, {timeText(s.quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build)} to build</small></span>
           </button>;
         })}
       </Section>;
@@ -199,7 +219,7 @@ function staffAdvice(x: Structure): string {
   if (d.venue) { const n = Math.ceil(d.jobs / 2); return `${pay} Every seat is open with ${n} on duty, so ${n * 2} covers both shifts. Fewer means fewer seats or shorter hours.`; }
   if (x.farm) return `${pay} More hands plant and harvest faster. Crops grow by themselves, but everyone is still paid.`;
   if (d.recipe) return `${pay} More hands make goods faster, if there is enough to work with.`;
-  if (x.def === 'builders') return `${pay} Each one on duty speeds up every building site.`;
+  if (x.def === 'builders') return `${pay} Each one on duty speeds up every site. With any staff at all, the town can work on ${CREWS_PER_COMPANY + x.level} more sites at once.`;
   return `${pay} One ${one ? 'is enough to keep it running' : 'keeps it on call day and night'}.`;
 }
 function StructurePanel({ x }: { x: Structure }) {
@@ -214,6 +234,7 @@ function StructurePanel({ x }: { x: Structure }) {
     <NameField value={x.name} label="Structure name" save={(name) => send({ type: 'rename', id: x.id, name })} />
     <div class="plate" style={{ '--c': colorOf(x.def, d.category) }}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></div>
     <p class={`status ${status.tone}`}>{status.long}</p>
+    {!isBuilt(x) && <p><SiteButtons x={x} /></p>}
     <p class="hint">{addressOf(s, x)}. {d.name}{isCamp(x) ? '' : `, level ${x.level}`}. {d.blurb}</p>
     {isBuilt(x) && <>
       <div class="figures">
@@ -243,7 +264,7 @@ function StructurePanel({ x }: { x: Structure }) {
       </Section>
       {isTop(x) && <Section title={special.name}><p>{special.text}</p></Section>}
       {camp && !x.upgrading && <Section title="Turn the camp into homes"><p>Build homes elsewhere and they will move out. Or build here for less than new, because the campers pitch in.</p>
-        {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}</span></button>; })}
+        {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}, {timeText(upgradeTime(x, o.id))} to build</span></button>; })}
       </Section>}
       {up && !camp && !x.upgrading && <Section title={`What level ${x.level + 1} would add`}><ul class="gains">
         <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.venue ? 'Room for more guests' : 'More capacity'}</li>
@@ -251,7 +272,7 @@ function StructurePanel({ x }: { x: Structure }) {
         {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
         {x.level + 1 < topLevel(x) && topLevel(x) > MAX_LEVEL && <li>It can grow to {bedsAt(x, topLevel(x))} beds at level {topLevel(x)}</li>}
       </ul></Section>}
-      {x.upgrading ? <p class="status warn">{camp ? `Building ${STRUCTURES[x.becomes ?? 'apartment'].name}` : 'Upgrading'} once {x.lumberDue} lumber arrives.</p> : up && !camp && <><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}.</p></>}
+      {x.upgrading ? <><p class="status warn">{upgradeNews(s, x)}</p>{!!x.workTotal && <Bar v={x.workTotal - (x.workLeft ?? 0)} max={x.workTotal} />}<p class="gap"><SiteButtons x={x} /></p></> : up && !camp && <><LumberChoice /><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}. Takes {timeText(upgradeTime(x))}. {d.beds ? 'People stay in their homes meanwhile.' : `It closes once the crew arrives, and staff aren't paid until it reopens.${isDepot(x) && index(s).structures.filter((q) => isDepot(q) && isUsable(q)).length < 2 ? ' This is your only open warehouse, so deliveries will stop.' : ''}`}</p></>}
     </>}
     <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : 'Demolish it for good?'} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
   </>;

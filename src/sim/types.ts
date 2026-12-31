@@ -40,6 +40,14 @@ export interface Structure {
   /** Lumber still to arrive before building or upgrading can go ahead. */
   lumberDue: number;
   upgrading: boolean;
+  /** Minutes of upgrading left, once the lumber is here, and how many there were. */
+  workLeft?: number; workTotal?: number;
+  /** A crew has started here, so it keeps its crew until it is finished. */
+  begun?: boolean;
+  /** Its place in the line for a crew. The lowest goes first. */
+  turn?: number;
+  /** Waits for the town's own lumber instead of buying it. */
+  waits?: boolean;
   /** What a camp is being turned into. */
   becomes?: string;
   today: Ledger; last: Ledger; total: number;
@@ -111,6 +119,8 @@ export interface GameState {
   /** The days those last figures are counted from. Later than 0 in towns that began before they existed. */
   counted: { cash: number; goods: number };
   best: { day: number; net: number } | null;
+  /** New sites wait for the town's own lumber instead of buying what is missing. */
+  waitLumber?: boolean;
   /** Goods other towns asked for lately, newest first. */
   asked: Good[];
 }
@@ -130,6 +140,9 @@ export type Command =
   | { type: 'buyDistrict'; id: string }
   | { type: 'demolish'; id: number }
   | { type: 'upgrade'; id: number; /** What to turn a camp into. */ to?: string }
+  | { type: 'setWaitLumber'; wait: boolean }
+  | { type: 'importLumber'; id: number }
+  | { type: 'buildFirst'; id: number }
   | { type: 'setPrice'; id: number; price: number }
   | { type: 'setSlots'; id: number; slots: number }
   | { type: 'setCrop'; id: number; crop: Good }

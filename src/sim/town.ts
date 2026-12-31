@@ -1,7 +1,7 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
-import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type CardDef, type Metric, type Milestone } from './data';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
@@ -65,7 +65,9 @@ export function milestoneAt(i: number): Milestone {
 export function drawOffer(s: GameState, reason: string) {
   const pop = metric(s, 'pop');
   const pending = new Set(s.offers.flatMap((o) => o.cards));
-  const free = CARDS.filter((c) => c.id !== 'c-cash' && !s.taken.includes(c.id) && !pending.has(c.id) && pop >= (c.minPop ?? 0) && s.level >= (c.minLevel ?? 0));
+  // A blueprint the town already has some other way is no prize.
+  const known = (c: CardDef) => c.kind === 'blueprint' && (c.unlock ?? []).every((u) => s.unlocked.includes(u)) && [c.crop ?? []].flat().every((g) => s.crops.includes(g));
+  const free = CARDS.filter((c) => c.id !== 'c-cash' && !known(c) && !s.taken.includes(c.id) && !pending.has(c.id) && pop >= (c.minPop ?? 0) && s.level >= (c.minLevel ?? 0));
   const blue = free.filter((c) => c.kind === 'blueprint'), rest = free.filter((c) => c.kind !== 'blueprint');
   // Two blueprints and one other, topped up from whatever is left.
   const ids = [...sample(s, blue, 2), ...sample(s, rest, 1)].map((c) => c.id);

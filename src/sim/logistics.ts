@@ -1,10 +1,10 @@
 import { isCamp } from './camp';
-import { DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
-import { ALL_GOODS, GOODS, specialtyOf } from './data';
+import { CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
+import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { makePerson } from './people';
 import type { Emit, GameState, Good, Job, Person, Structure, Vehicle } from './types';
 import {
-  advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -133,7 +133,7 @@ function release(s: GameState, v: Vehicle) {
     const p = s.people[id];
     if (!p) continue;
     p.pos = { ...v.pos }; p.trip = null;
-    if (home && p.job === home.id) {
+    if (home && p.job === home.id && !isShut(home)) {
       // Back on shift, or clocking off if it ended while they were out.
       const m = minuteOf(s.time), { start, end } = SHIFTS[p.shift];
       p.at = p.target = home.id; p.doing = 'work';
@@ -272,16 +272,25 @@ export function supplySite(s: GameState, x: Structure, qty: number) {
   for (const from of lumberSources(s, x).sort((a, b) => dist(doorOf(a), doorOf(x)) - dist(doorOf(b), doorOf(x)))) {
     for (;;) {
       const n = Math.min(truckCap(s), qty, available(s, from, 'lumber'));
-      if (n < 1) break;
+      // A waiting site doesn't send trucks for a plank at a time.
+      if (n < Math.max(1, x.waits ? Math.min(6, qty) : 1)) break;
       addJob(s, 'deliver', from.id, x.id, 'lumber', n);
       qty -= n;
     }
   }
-  if (qty > 0) sendSupplier(s, x, qty);
+  if (qty > 0 && !x.waits) sendSupplier(s, x, qty);
 }
 function receiveLumber(s: GameState, x: Structure, n: number) {
   x.lumberDue = Math.max(0, x.lumberDue - n);
-  if (x.lumberDue || !x.upgrading) return;
+  if (x.lumberDue) return;
+  x.waits = undefined;
+  if (x.upgrading) x.workLeft = x.workTotal = upgradeTime(x);
+}
+/** Minutes of work to reach the next level, or to turn a camp into homes. */
+export const upgradeTime = (x: Structure, to = x.becomes ?? 'apartment') => Math.round(isCamp(x) ? STRUCTURES[to].build * CAMP_PRICE : defOf(x).build * UPGRADE_TIME[x.level - 1]);
+export function finishUpgrade(s: GameState, x: Structure, emit: Emit) {
+  x.workLeft = x.workTotal = undefined; x.begun = false;
+  emit({ type: 'pop', at: doorOf(x), text: '* upgraded *' });
   if (isCamp(x)) {
     const to = x.becomes ?? 'apartment', name = nameFor(s, to);
     if (x.name === defOf(x).name) x.name = name;
@@ -296,10 +305,14 @@ function receiveLumber(s: GameState, x: Structure, n: number) {
   // Homes change how their neighbours look.
   s.rev++;
 }
-/** Replaces lumber that went missing on the way, such as when its warehouse was demolished. */
+/** Lumber a waiting site still has no source for, and what buying it would cost. */
+export function lumberGap(s: GameState, x: Structure) {
+  const qty = x.waits ? Math.max(0, x.lumberDue - coming(s, x.id, 'lumber')) : 0;
+  return { qty, cost: qty * lumberPrice(s) };
+}
+/** Sends sites the lumber they are waiting for as it turns up, and replaces lumber that went missing on the way, such as when its warehouse was demolished. */
 function checkSites(s: GameState) {
-  for (const x of index(s).structures) {
-    if (!x.lumberDue) continue;
+  for (const x of index(s).structures.filter((q) => q.lumberDue).sort((a, b) => (a.turn ?? 0) - (b.turn ?? 0))) {
     const bought = Object.values(s.vehicles).reduce((n, v) => n + (v.kind === 'supplier' && v.target === x.id ? v.cargo : 0), 0);
     const short = x.lumberDue - bought - coming(s, x.id, 'lumber');
     if (short > 0) supplySite(s, x, short);

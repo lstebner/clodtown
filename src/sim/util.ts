@@ -173,7 +173,9 @@ export function interrupt(s: GameState, p: Person) {
 }
 export const defOf = (x: Structure): StructureDef => STRUCTURES[x.def];
 export const isBuilt = (x: Structure) => x.buildLeft <= 0;
-export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0;
+/** Businesses shut while a crew upgrades them. People stay in their homes. */
+export const isShut = (x: Structure) => !!x.begun && !!x.workLeft && !defOf(x).beds;
+export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !isShut(x);
 const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
 export const topLevel = (x: Structure) => defOf(x).levels ?? MAX_LEVEL;
 /** Whether it has gained its specialty. Big housing can still grow after that. */

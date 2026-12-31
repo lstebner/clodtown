@@ -1,16 +1,29 @@
 import { isCamp } from './camp';
 import { CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
-import { inputsOf } from './logistics';
+import { inputsOf, lumberGap } from './logistics';
 import { lakeActivity, venueOpen } from './people';
-import { growthFactor } from './production';
+import { crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
-import { bedsOf, defOf, index, isBuilt, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
+import { bedsOf, defOf, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
 const st = (tone: Tone, short: string, long = short): Status => ({ tone, short, long });
 
+const workDone = (x: Structure) => Math.floor((1 - (x.workLeft ?? 0) / (x.workTotal || 1)) * 100);
+const lumberNews = (s: GameState, x: Structure) => {
+  const gap = lumberGap(s, x).qty;
+  if (!gap) return `Waiting for ${x.lumberDue} lumber. It is on its way by truck.`;
+  return `Waiting for ${gap} more of the town's own lumber. ${index(s).structures.some((q) => q.def === 'mill') ? 'It comes as the mill makes it.' : 'The town has no Lumber Mill, so import it or build one.'}`;
+};
+const crewNews = (s: GameState) => `Waiting for a crew. The town can work on ${crews(s).limit} sites at once, and a Construction Co with staff adds more.`;
+/** How an upgrade is getting on, from lumber to finished. */
+export function upgradeNews(s: GameState, x: Structure): string {
+  const what = isCamp(x) ? `Turning into ${STRUCTURES[x.becomes ?? 'apartment'].name}` : `Upgrading to level ${x.level + 1}`;
+  if (x.lumberDue) return `${what}. ${lumberNews(s, x)}`;
+  return x.begun ? `${what}, ${workDone(x)}% done.` : `${what}. ${crewNews(s)}`;
+}
 /** Too full to send for a decent load. */
 const noRoom = (x: Structure) => stockTotal(x) + 12 >= storageOf(x);
 function whyNoTruck(s: GameState): string {
@@ -22,16 +35,18 @@ function whyNoTruck(s: GameState): string {
 /** Says what a structure is doing and, if it is stuck, why. */
 export function statusOf(s: GameState, x: Structure): Status {
   const d = defOf(x), ix = index(s);
-  if (!isBuilt(x) && x.lumberDue) return st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber. It is on its way by truck.`);
+  if (!isBuilt(x) && x.lumberDue) return st('build', 'needs lumber', lumberNews(s, x));
+  if (!isBuilt(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', crewNews(s));
   if (!isBuilt(x)) { const p = Math.floor((1 - x.buildLeft / x.buildTotal) * 100); return st('build', `building ${p}%`, `Under construction, ${p}% done`); }
   if (x.fire) {
     const cover = ix.structures.some((q) => q.def === 'fire' && isBuilt(q) && ix.staff.get(q.id)?.length);
     return st('alert', 'on fire!', cover ? 'On fire. A crew is on the way.' : 'On fire, and there is no staffed fire station.');
   }
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
+  if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
-  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber to build ${STRUCTURES[x.becomes ?? 'apartment'].name}`) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
-  if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
+  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
+  if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', x.begun ? `upgrade ${workDone(x)}%` : `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
   if (d.jobs && !staff) return x.slots ? st('warn', 'needs staff', 'Nobody works here. Every resident may already have a job: add housing.') : st('idle', 'no positions', 'You have closed all positions here.');
   if (x.farm) {
     const f = x.farm, name = GOODS[f.crop].name, pc = `${Math.floor(f.progress)}%`;

@@ -68,6 +68,12 @@ records how its open questions were settled and what was added.
   a position for every truck on both shifts, so upgrading one never leaves trucks without drivers. Each workplace says
   what extra staff are good for, and the People tab says whether the town is short of homes or of work.
 - **Big housing:** Apartments and Highrises go to level 5, four times their first size. Levels past 3 add beds only.
+- **Building takes time.** Every listed time is stretched by `BUILD_SCALE`: about 2 real minutes for Apartments and 10 for a
+  Theme Park at 1x. A new town's first four buildings are quick. Two sites can be worked on at once; the rest wait in line,
+  and the player can move one to the front. A Construction Co (unlocked by level 4) adds more crews and speeds them all up.
+- **Upgrades are building work.** Businesses shut once the crew arrives, and their staff go home unpaid. Homes stay lived in.
+- **Short of lumber?** One town-wide choice: import what is missing, or wait for the town's own. A waiting site can still
+  import the rest later.
 - **Orders** never double up on one good and favour what is in stock. They can use goods the player keeps back, but only
   as many as they need.
 - **Town history:** lifetime totals, and charts of money and population for up to ten years (`History.tsx`).
@@ -98,16 +104,12 @@ and add rows to `DISTRICTS`. Old saves then need their `owned` list moved, as `m
 
 ## Agreed next steps
 In this order:
-1. **Construction and lumber.** Slower building: about 2 real minutes for Apartments and 10 or more for a Theme Park at 1x,
-   before a Construction Co helps. A limit on how many sites run at once, which a Construction Co raises. Upgrades take
-   building time: businesses close for it, homes stay occupied. A choice to wait for the town's own lumber or import it,
-   with a way to import the rest later so no site gets stuck.
-2. **Land.** Buying a district buys the land rights. Each block is then developed for a cost like today's block prices.
+1. **Land.** Buying a district buys the land rights. Each block is then developed for a cost like today's block prices.
    Undeveloped land is forest and rubble with no roads, and roads appear as blocks are developed. Land beyond the town
    can be seen before it is bought. Blocks that older towns own stay developed.
-3. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
-4. **Bringing people in:** hotels, advertising, a fairground, a train depot, then an airport. These raise the visitor limit.
-5. **New places,** a few at a time: golf, putt-putt, go-karts, pool, skate park, record store, bakery, zoo, monuments, solar
+2. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
+3. **Bringing people in:** hotels, advertising, a fairground, a train depot, then an airport. These raise the visitor limit.
+4. **New places,** a few at a time: golf, putt-putt, go-karts, pool, skate park, record store, bakery, zoo, monuments, solar
    and wind farms, a water plant. Outdoor ones close in winter.
 
 Separately, and late in the game: **buses and a subway** as large, expensive infrastructure, possibly on their own map

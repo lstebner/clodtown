@@ -3,14 +3,15 @@ export * from './types';
 export * from './config';
 export * from './data';
 export { Game, createState, quote, landCost, canBuyLand, districtCost, districtState, upgradeQuote, campOptions, refundOf, type Quote } from './game';
-export { statusOf, activityOf, vehicleText, type Status, type Tone } from './status';
+export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
-export { exportPrice, outputOf, lumberPrice, lumberRoom } from './logistics';
+export { exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
+export { buildSpeed, crews } from './production';
 export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
-  addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, openBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isDaytime, along,
+  addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, openBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,
   maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { isCamp } from './camp';

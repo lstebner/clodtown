@@ -1,10 +1,11 @@
 import { isCamp } from './camp';
-import { DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, MAX_PLANTING_TIME, TILL_TIME } from './config';
+import { finishUpgrade } from './logistics';
+import { CREWS, CREWS_PER_COMPANY, DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, MAX_PLANTING_TIME, TILL_TIME } from './config';
 import { CROPS, GOODS } from './data';
 import { comboOf, productivity } from './people';
 import type { Emit, GameState, Structure } from './types';
 import {
-  clamp, defOf, doorOf, earn, index, isBuilt, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
+  clamp, defOf, doorOf, earn, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
 
 /** Work done here this minute: the sum of everyone on duty. */
 export function labour(s: GameState, x: Structure): number {
@@ -82,16 +83,35 @@ export function buildSpeed(s: GameState): number {
   return (1 + Math.min(12, crew) * 0.35) * mod(s, 'build');
 }
 
+/** Sites and upgrades that have their lumber, in the order they will get a crew. */
+function readySites(s: GameState) {
+  return index(s).structures.filter((x) => !x.lumberDue && (!isBuilt(x) || (x.workLeft && !x.fire && !x.repairLeft)))
+    .sort((a, b) => +!!b.begun - +!!a.begun || (a.turn ?? 0) - (b.turn ?? 0) || a.id - b.id);
+}
+/** How many sites can be worked on at once, and which are being worked on now. */
+export function crews(s: GameState) {
+  const ix = index(s), limit = ix.structures.reduce((n, x) => n + (x.def === 'builders' && isBuilt(x) && ix.staff.get(x.id)?.length ? CREWS_PER_COMPANY + x.level : 0), CREWS);
+  const ready = readySites(s);
+  return { limit, active: ready.slice(0, limit), waiting: ready.slice(limit) };
+}
+/** A crew arrives. If the place has to shut, everyone inside leaves. */
+function begin(s: GameState, x: Structure) {
+  x.begun = true;
+  if (!isShut(x)) return;
+  for (const p of index(s).people) if (p.at === x.id && (p.doing === 'work' || p.doing === 'visit')) interrupt(s, p);
+}
+
 export function updateStructures(s: GameState, emit: Emit) {
-  const ix = index(s), speed = buildSpeed(s);
+  const ix = index(s), speed = buildSpeed(s), busy = new Set(crews(s).active);
   const canBurn = s.unlocked.includes('fire') && ix.structures.length > 6;
   const safe = ix.structures.filter((x) => x.def === 'fire' && isTop(x));
   for (const x of ix.structures) {
     if (!isBuilt(x)) {
-      if (x.lumberDue > 0) continue;
+      if (!busy.has(x)) continue;
+      x.begun = true;
       x.buildLeft -= speed;
       if (isBuilt(x)) {
-        x.buildLeft = 0; s.stats.built++; s.rev++;
+        x.buildLeft = 0; x.begun = false; s.stats.built++; s.rev++;
         log(s, `${x.name} is open at ${addressOf(s, x)}.`, 'good');
         emit({ type: 'pop', at: doorOf(x), text: '* open *' });
       }
@@ -109,7 +129,12 @@ export function updateStructures(s: GameState, emit: Emit) {
       continue;
     }
     if (x.repairLeft > 0) { x.repairLeft = Math.max(0, x.repairLeft - speed); continue; }
-    if (canBurn && !isCamp(x) && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
+    if (x.workLeft && busy.has(x)) {
+      if (!x.begun) begin(s, x);
+      x.workLeft = Math.max(0, x.workLeft - speed);
+      if (!x.workLeft) finishUpgrade(s, x, emit);
+    }
+    if (canBurn && !isShut(x) && !isCamp(x) && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
       x.fire = 1;
       log(s, `Fire at ${x.name} on ${streetName(s, x.r + 1)}!`, 'bad');
       emit({ type: 'toast', text: `Fire at ${x.name}!`, mood: 'bad' });

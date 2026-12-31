@@ -3,7 +3,7 @@ import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_P
 import { borrow, canBorrow, isBehind } from './bank';
 import { trackPeak, xpFor, xpOf } from './level';
 import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
-import { lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
+import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
 import { takeCard, updateTown } from './town';
@@ -62,13 +62,13 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
 }
 
 // ---- prices the UI needs to show
-export interface Quote { /** Everything payable now. */ cost: number; cash: number; lumber: number; own: number; buy: number; buyCost: number }
+export interface Quote { /** Everything payable now. */ cost: number; cash: number; lumber: number; own: number; buy: number; buyCost: number; /** Lumber the site will wait for instead of buying. */ wait: number }
 /** Splits a listed price into cash and lumber, using the town's lumber before buying more. */
 function split(s: GameState, full: number, site?: Structure): Quote {
   const lumber = Math.max(1, Math.round((full * LUMBER_SHARE) / LUMBER_PRICE));
-  const own = Math.min(lumber, townLumber(s, site)), buy = lumber - own, buyCost = buy * lumberPrice(s);
+  const own = Math.min(lumber, townLumber(s, site)), wait = s.waitLumber ? lumber - own : 0, buy = lumber - own - wait, buyCost = buy * lumberPrice(s);
   const cash = full - lumber * LUMBER_PRICE;
-  return { cost: cash + buyCost, cash, lumber, own, buy, buyCost };
+  return { cost: cash + buyCost, cash, lumber, own, buy, buyCost, wait };
 }
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
@@ -109,7 +109,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (s.cash < q.cost) return short(s, q.cost);
       earn(s, -q.cash);
       const site = place(s, cmd.def, cmd.c, cmd.r);
-      site.lumberDue = q.lumber;
+      site.lumberDue = q.lumber; site.turn = s.time; site.waits = s.waitLumber;
       if (s.quick) { s.quick--; site.buildLeft = site.buildTotal = Math.min(site.buildTotal, QUICK_BUILD_TIME); }
       supplySite(s, site, q.lumber);
       return { ok: true, id: site.id };
@@ -145,9 +145,23 @@ export function apply(s: GameState, cmd: Command): Result {
       const q = upgradeQuote(s, x, cmd.to);
       if (s.cash < q.cost) return short(s, q.cost);
       earn(s, -q.cash);
-      x.upgrading = true; x.lumberDue = q.lumber;
+      x.upgrading = true; x.lumberDue = q.lumber; x.turn = s.time; x.waits = s.waitLumber;
       if (isCamp(x)) x.becomes = cmd.to ?? 'apartment';
       supplySite(s, x, q.lumber);
+      return OK;
+    }
+    case 'setWaitLumber': s.waitLumber = cmd.wait || undefined; return OK;
+    case 'importLumber': {
+      if (!x?.waits || !x.lumberDue) return no('That site is not waiting for lumber.');
+      const { qty, cost } = lumberGap(s, x);
+      if (s.cash < cost) return short(s, cost);
+      x.waits = undefined;
+      if (qty) sendSupplier(s, x, qty);
+      return OK;
+    }
+    case 'buildFirst': {
+      if (!x || (isBuilt(x) && !x.upgrading)) return no('Nothing is being built there.');
+      x.turn = Math.min(...index(s).structures.map((q) => q.turn ?? 0)) - 1;
       return OK;
     }
     case 'setPrice': if (!x) return no('That structure is gone.'); x.price = clamp(cmd.price, 0.5, 1.5); return OK;
@@ -352,7 +366,10 @@ export class Game {
       if (s?.version === 3) migrate3(s);
       if (s?.version === 4) migrate4(s);
       if (s?.version === 5) migrate5(s);
-      return s?.version === SAVE_VERSION ? new Game(s) : null;
+      if (s?.version !== SAVE_VERSION) return null;
+      // Levels reached before a structure was tied to them still count.
+      for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);
+      return new Game(s);
     } catch { return null; }
   }
 }

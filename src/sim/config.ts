@@ -16,7 +16,7 @@ export const START_LAND = { c0: 0, c1: 4, r0: 1, r1: 4 };
 export const GATE = { x: 0, y: 3 };
 export const START_CASH = 5500;
 /** In a new town the first few buildings go up in at most this many minutes. */
-export const QUICK_BUILDS = 2;
+export const QUICK_BUILDS = 4;
 export const QUICK_BUILD_TIME = 90;
 export const WALK_SPEED = 0.05;
 export const DRIVE_SPEED = 0.15;
@@ -33,6 +33,13 @@ export const MAX_LEVEL = 3;
 export const LEVEL_SIZE = [1, 1.5, 2, 3, 4];
 /** Price of levels 2 to 5, as a share of building new. */
 export const UPGRADE_COST = [0.6, 1, 1.4, 1.8];
+/** Stretches every listed building time. Apartments then take about two real minutes at 1x. */
+export const BUILD_SCALE = 2.2;
+/** Time for levels 2 to 5, as a share of building new. */
+export const UPGRADE_TIME = [0.5, 0.7, 0.85, 1];
+/** Building sites the town can work on at once. Each Construction Co adds this many more, plus one per level. */
+export const CREWS = 2;
+export const CREWS_PER_COMPANY = 1;
 /** Extra charged per level, for tickets and meals, and for rent. */
 export const LEVEL_PRICE = 0.15;
 export const LEVEL_RENT = 0.2;

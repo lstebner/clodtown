@@ -1,4 +1,4 @@
-import { guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -36,13 +36,15 @@ export function botTurn(g: Game, upgrades = true) {
       return;
     }
   }
+  // No use starting more than the crews can get to.
+  const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;
+  if (sites >= crews(s).limit) return;
   if (upgrades) upgradeBest(g);
-  if (ix.structures.filter((x) => !isBuilt(x)).length >= s.districts.length) return;
   const n = (d: string) => ix.structures.filter((x) => x.def === d).length;
   const residents = ix.people.filter((p) => p.kind === 'resident').length;
   const beds = ix.structures.reduce((a, x) => a + (isCamp(x) ? 0 : bedsOf(x)), 0);
   const jobs = ix.structures.reduce((a, x) => a + (defOf(x).jobs ?? 0), 0);
-  const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'builders', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
+  const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'builders', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
   else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)

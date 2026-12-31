@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { auraOf, bedsOf, rentOf, topLevel, campOptions, createState, DAY, Game, homesAndJobs, index, isCamp, maxJobs, mod, modText, offerOrder, perkTotals, quote, STRUCTURE_LIST, STRUCTURES, trucksOf, upgradeQuote, wageOf } from '../src/sim';
+import { cellPos, crews, isShut, isUsable, lumberGap, statusOf, upgradeTime, TICKS_PER_SECOND, auraOf, bedsOf, rentOf, topLevel, campOptions, createState, DAY, Game, homesAndJobs, index, isCamp, maxJobs, mod, modText, offerOrder, perkTotals, quote, STRUCTURE_LIST, STRUCTURES, trucksOf, upgradeQuote, wageOf } from '../src/sim';
+import { drawOffer } from '../src/sim/town';
 import { botTurn } from '../scripts/bot';
 
 function play(seed: number, days: number) {
@@ -105,7 +106,7 @@ describe('what a camp can become', () => {
     expect(campOptions(s).map((d) => d.id)).toEqual(['apartment', 'highrise', 'skyscraper']);
     expect(upgradeQuote(s, x, 'highrise').cost).toBeLessThan(quote(s, 'highrise').cost);
     expect(g.dispatch({ type: 'upgrade', id: x.id, to: 'highrise' }).ok).toBe(true);
-    g.step(DAY);
+    g.step(2 * DAY);
     expect(s.structures[x.id]).toMatchObject({ def: 'highrise', name: 'Highrise', upgrading: false });
     expect(index(s).homes.get(x.id)!.length).toBeGreaterThanOrEqual(4);
   });
@@ -130,5 +131,93 @@ describe('big housing', () => {
   it('leaves a shift worth more than a night of rent', () => {
     const least = Math.min(...STRUCTURE_LIST.filter((d) => d.jobs).map((d) => d.wage));
     for (const d of STRUCTURE_LIST) if (d.beds && d.id !== 'villa') expect(d.rent! * 1.4, d.id).toBeLessThanOrEqual(least);
+  });
+});
+
+describe('building sites', () => {
+  const free = (g: Game) => g.state.owned.flatMap((o, i) => (o && !index(g.state).grid.has(i) ? [cellPos(i)] : []));
+  const put = (g: Game, def: string, done = false) => {
+    const k = g.dispatch({ type: 'build', def, ...free(g)[0] }) as { ok: true; id: number }, x = g.state.structures[k.id];
+    if (done) { x.buildLeft = x.lumberDue = 0; g.state.vehicles = {}; g.state.rev++; }
+    return x;
+  };
+  const rich = () => { const g = new Game(createState(1)); g.state.cash = 1e6; g.state.unlocked = STRUCTURE_LIST.map((d) => d.id); return g; };
+  it('takes about two minutes for apartments and over ten for a theme park', () => {
+    const minutes = (id: string) => STRUCTURES[id].build / TICKS_PER_SECOND / 60;
+    expect(minutes('apartment')).toBeCloseTo(2, 0);
+    expect(minutes('themepark')).toBeGreaterThan(10);
+  });
+  it('works on two sites at once, in order, and more with a construction company', () => {
+    const g = rich(), s = g.state, sites = ['house', 'house', 'house', 'house'].map((d) => put(g, d));
+    sites.forEach((x) => { x.lumberDue = 0; }); g.step(10);
+    expect(sites.map((x) => x.buildLeft < x.buildTotal)).toEqual([true, true, false, false]);
+    expect(statusOf(s, sites[2]).short).toBe('needs crew');
+    g.dispatch({ type: 'buildFirst', id: sites[3].id });
+    expect(crews(s).waiting.map((x) => x.id)).toEqual([sites[3].id, sites[2].id]);
+    // Sites already started are never dropped for one that jumped the line.
+    expect(crews(s).active.map((x) => x.id)).toEqual([sites[0].id, sites[1].id]);
+    const co = put(g, 'builders', true); index(s).people[0].job = co.id; s.rev++;
+    expect(crews(s).limit).toBe(4);
+    co.level = 3; expect(crews(s).limit).toBe(6);
+  });
+  it('shuts a business only while it is being upgraded, and sends everyone out', () => {
+    const g = rich(), s = g.state, x = put(g, 'arcade', true);
+    const hand = index(s).people.find((p) => p.job === null)!; hand.job = x.id; hand.pinned = true;
+    s.weatherUntil = 1e9;
+    g.dispatch({ type: 'upgrade', id: x.id });
+    expect(isUsable(x)).toBe(true);
+    let shut = 0, inside = 0;
+    for (let m = 0; m < 2 * DAY && x.level < 2; m++) { g.step(); if (isShut(x)) { shut++; inside += index(s).people.filter((p) => p.at === x.id && p.doing !== 'idle').length; } }
+    expect(x).toMatchObject({ level: 2, upgrading: false });
+    expect(shut).toBeGreaterThan(300);
+    expect(inside).toBe(0);
+    expect(isUsable(x)).toBe(true);
+  });
+  it('keeps homes lived in during an upgrade', () => {
+    const g = rich(), s = g.state, x = index(s).structures.find((q) => q.def === 'apartment')!;
+    g.dispatch({ type: 'upgrade', id: x.id });
+    let working = 0;
+    for (let m = 0; m < 2 * DAY && x.level < 2; m++) { g.step(); if (x.begun) { working++; expect(isUsable(x)).toBe(true); expect(index(s).homes.get(x.id)!.length).toBeGreaterThanOrEqual(4); } }
+    expect(working).toBeGreaterThan(300);
+    expect(x.level).toBe(2);
+  });
+  it('waits for the town\'s own lumber when asked, and can import it later', () => {
+    const g = rich(), s = g.state, cash = quote(s, 'arcade');
+    g.dispatch({ type: 'setWaitLumber', wait: true });
+    expect(quote(s, 'arcade')).toMatchObject({ cost: cash.cash, buy: 0, wait: cash.lumber });
+    const x = put(g, 'arcade');
+    g.step(DAY);
+    expect(x.lumberDue).toBe(cash.lumber);
+    expect(Object.values(s.vehicles).some((v) => v.kind === 'supplier')).toBe(false);
+    expect(statusOf(s, x).long).toMatch(/no Lumber Mill/);
+    expect(lumberGap(s, x).qty).toBe(cash.lumber);
+    expect(g.dispatch({ type: 'importLumber', id: x.id }).ok).toBe(true);
+    expect(g.dispatch({ type: 'importLumber', id: x.id }).ok).toBe(false);
+    g.step(DAY);
+    expect(x.lumberDue).toBe(0);
+  });
+  it('sends a waiting site lumber as the town gets some', () => {
+    const g = rich(), s = g.state, w = put(g, 'warehouse', true);
+    index(s).people.forEach((p) => { p.job = w.id; p.pinned = true; });
+    g.dispatch({ type: 'setWaitLumber', wait: true });
+    const x = put(g, 'arcade'), need = x.lumberDue;
+    g.step(DAY); expect(x.lumberDue).toBe(need);
+    w.stock.lumber = need + 5;
+    g.step(DAY); expect(x.lumberDue).toBe(0);
+    expect(s.structures[w.id].stock.lumber).toBe(5);
+  });
+  it('gives every town a construction company by level 4, and stops offering its card', () => {
+    const g = new Game(createState(1)), s = g.state;
+    s.level = 6;
+    const back = Game.load(g.save())!.state;
+    expect(back.unlocked).toContain('builders');
+    for (let i = 0; i < 40; i++) { back.offers = []; drawOffer(back, 'Level 6'); expect(back.offers[0].cards).not.toContain('b-builders'); expect(back.offers[0].cards).toHaveLength(3); }
+  });
+  it('finishes an upgrade that an older save had under way', () => {
+    const g = rich(), s = g.state, x = index(s).structures.find((q) => q.def === 'farm')!;
+    g.dispatch({ type: 'upgrade', id: x.id }); delete x.turn;
+    const back = Game.load(g.save())!; back.step(2 * DAY);
+    expect(back.state.structures[x.id].level).toBe(2);
+    expect(upgradeTime(x)).toBeLessThan(STRUCTURES.farm.build);
   });
 });
