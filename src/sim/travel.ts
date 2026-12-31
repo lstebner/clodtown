@@ -1,6 +1,7 @@
 import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, GATE, LEVEL_PRICE, LEVEL_SIZE, MAX_LEVEL, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
 import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type StructureDef } from './data';
 import { comboOf, makePerson } from './people';
+import { landmarkDraw } from './utilities';
 import type { Emit, GameState, Person, Point, Structure, Tag } from './types';
 import { appealAt, dayOf, defOf, dist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, think } from './util';
 
@@ -23,13 +24,14 @@ function now(s: GameState): Now {
   const ix = index(s), hit = known.get(ix);
   if (hit) return hit;
   const on = new Set<string>(), inns: Structure[] = [];
-  let fair = false;
+  let fair = false, sights = 1;
   for (const x of ix.structures) {
     const d = defOf(x);
+    if (d.landmark) sights *= landmarkDraw(x);
     if (d.campaigns) { if (!campaignWait(s, x)) on.add(x.campaign!); } else if (d.rooms) { if (isUsable(x)) inns.push(x); } else if (d.fair && isUsable(x)) fair = fairOn(s.time);
   }
   const ads = CAMPAIGNS.filter((c) => on.has(c.id));
-  const n = { fair, ads, inns, pull: ads.reduce((k, c) => k * c.draw, fair ? FAIRS[seasonOf(s.time)].draw : 1) };
+  const n = { fair, ads, inns, pull: ads.reduce((k, c) => k * c.draw, sights * (fair ? FAIRS[seasonOf(s.time)].draw : 1)) };
   known.set(ix, n);
   return n;
 }

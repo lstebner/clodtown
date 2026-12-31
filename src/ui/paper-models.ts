@@ -5,6 +5,9 @@ import { GOOD_COLOR } from './theme';
 import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
 
 const Y = 0.12, HALF = Math.PI / 2;
+/** Where each wind turbine stands, and how tall it is. A level 1 farm has the first two. */
+export const TURBINES = [[-1.7, -2, 5.4], [1.7, -1.5, 4.8], [-1.9, 1, 4], [1.6, 1.9, 3.6]] as const;
+export const foldRotor = (m: Model) => { for (let i = 0; i < 3; i++) { const a = HALF + (i * Math.PI * 2) / 3; m.box(Math.cos(a) * 0.75, Math.sin(a) * 0.75 - 0.12, 0, 1.4, 0.24, 0.05, C.white, { rz: a, plain: true }).box(Math.cos(a) * 1.32, Math.sin(a) * 1.32 - 0.12, 0.01, 0.2, 0.24, 0.05, C.red, { rz: a, plain: true }); } m.ball(0, 0, 0.04, 0.17, C.yellow); };
 /** The middle of the go-kart track: how far it reaches each way from its centre, which is at z. */
 export const KART = { x: 2.05, d: 1.35, z: 0.75 };
 type Recipe = (m: Model, level: number, variant: number) => void;
@@ -188,6 +191,50 @@ const RECIPES: Record<string, Recipe> = {
     for (let i = 0; i < 1 + lv; i++) m.box(-2.4 + i * 1.5, Y + 0.12, 2.65, 0.95, 0.1, 0.42, pick(i, C.pink, C.yellow, C.blue, C.orange)).box(-2.8 + i * 1.5, Y + 0.18, 2.65, 0.1, 0.36, 0.42, C.white);
     if (lv > 1) { parasol(m, -2.75, -0.95, C.red); parasol(m, 2.75, -0.95, C.yellow); }
     if (lv > 2) canopy(m, C.blue, C.white, 3.3);
+  },
+  solar(m, lv) {
+    m.box(0, Y, 0, 6, 0.03, 5.9, '#b5cf8a');
+    const rows = lv < 2 ? [-1.5, 0.9] : [-2, 0, 2];
+    for (const z of rows) for (const x of [-1.95, 0, 1.95]) {
+      if (lv < 3 && z === rows[rows.length - 1] && x > 1) continue;
+      m.box(x, Y, z - 0.3, 0.12, 0.95, 0.12, C.metal).box(x, Y + 0.72, z, 1.75, 0.07, 1.3, C.white, { rx: 0.6 }).box(x, Y + 0.78, z + 0.02, 1.6, 0.05, 1.16, '#3d5c9e', { rx: 0.6, plain: true });
+      for (const q of [-0.4, 0, 0.4]) m.box(x + q, Y + 0.8, z + 0.03, 0.04, 0.05, 1.16, '#9db7e0', { rx: 0.6, plain: true });
+    }
+    if (lv < 3) m.walls(2.1, Y, rows[rows.length - 1] + 0.2, 1.1, 1, 0.9, C.cream).parapet(2.1, Y + 1, rows[rows.length - 1] + 0.2, 1.1, 0.9, C.yellow).cut('sun', 2.1, Y + 1.35, rows[rows.length - 1] + 0.3, 1, { glow: 0.4 });
+    else m.cut('sun', -2.6, Y + 0.6, 2.85, 0.9, { glow: 0.4 });
+  },
+  wind(m, lv, v) {
+    m.box(0, Y, 0, 0.7, 0.03, 5.9, C.sand, { plain: true });
+    for (const [x, z, h] of TURBINES.slice(0, 1 + lv)) {
+      m.cyl(x, Y, z, 0.5, 0.6, 0.2, C.metal).cyl(x, Y + 0.2, z, 0.1, 0.22, h - 0.2, C.white, { seg: 10 }).box(x, Y + h - 0.16, z - 0.05, 0.3, 0.32, 0.75, C.white);
+      // On the map the blades turn, so they are drawn apart.
+      if (v < 3) { const at = [x, Y + h, z + 0.42] as const; for (let i = 0; i < 3; i++) { const a = HALF + (i * Math.PI * 2) / 3; m.box(at[0] + Math.cos(a) * 0.75, at[1] + Math.sin(a) * 0.75 - 0.12, at[2], 1.4, 0.24, 0.05, C.white, { rz: a, plain: true }); } m.ball(at[0], at[1], at[2], 0.17, C.yellow); }
+    }
+    m.cut('flowers', 1, Y, 0.4, 0.5).cut('bush', -0.9, Y, -0.6, 0.7).cut('flowers', -0.8, Y, 2.5, 0.5);
+  },
+  water(m, lv) {
+    const tub = (x: number, z: number, r: number) => m.cyl(x, Y, z, r, r, 0.7, C.white, { seg: 20 }).cyl(x, Y + 0.68, z, r - 0.18, r - 0.18, 0.05, '#7cc4e4', { seg: 20 }).box(x, Y + 0.78, z, r * 1.9, 0.1, 0.16, C.metal).cyl(x, Y + 0.7, z, 0.16, 0.16, 0.4, C.blue, { seg: 8 });
+    m.box(0, Y, 0, 6, 0.03, 5.9, '#d5dae0'); tub(-1.55, 1.25, 1.3); tub(1.55, 1.25, 1.3); m.cyl(0, Y + 0.1, 1.25, 0.16, 0.16, 0.7, C.teal, { rz: HALF, seg: 8 });
+    m.walls(-1, Y, -1.9, 3.6, 1.7, 1.7, C.blue).parapet(-1, Y + 1.7, -1.9, 3.6, 1.7, C.white).door(-2, Y, -1.05, C.white, 0.7, 1.2).win(-0.9, Y + 0.95, -1.05, 0.9, 0.7, 0, { lit: true }).win(0.2, Y + 0.95, -1.05, 0.9, 0.7, 0, { lit: true }).sign('water', -1, Y + 1.95, -1, 0.95, { most: 3.4 });
+    const h = 1.6 + lv * 0.6; for (const [a, b] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) m.box(2.05 + a, Y, -1.8 + b, 0.12, h, 0.12, C.metal); m.cyl(2.05, Y + h, -1.8, 0.95, 0.75, 1.1, C.white, { seg: 14 }).cyl(2.05, Y + h + 0.35, -1.8, 0.92, 0.88, 0.3, C.blue, { seg: 14 }).cyl(2.05, Y + h + 1.1, -1.8, 0.05, 1.05, 0.5, C.blue, { seg: 14 });
+    if (lv > 1) for (const z of [-0.55, -0.2]) m.cyl(0.2, Y + 0.2 - 2.6, z, 0.12, 0.12, 5.2, C.teal, { rz: HALF, seg: 8 });
+    if (lv > 2) { m.box(-1, Y + 2.08, -1.9, 3, 0.1, 1.2, '#93c06a', { plain: true }); for (const x of [-2, -1, 0]) m.cut('bush', x, Y + 2.1, -1.7, 0.65); }
+  },
+  statue(m, lv, v) {
+    const bronze = pick(v, '#7fb3a0', '#b98d4e', '#9aa3b5'), h = 0.9 + lv * 0.3, k = 1 + (lv - 1) * 0.12, y = Y + h + 0.42;
+    m.cyl(0, Y, 0, 2.5, 2.6, 0.12, C.cream, { seg: 20 }).cyl(0, Y + 0.12, 0, 1.6, 1.75, 0.18, C.white, { seg: 16 }).box(0, Y + 0.3, 0, 1.5, h, 1.5, C.white).box(0, Y + 0.3 + h, 0, 1.75, 0.14, 1.75, C.cream).box(0, Y + 0.3 + h * 0.35, 0.77, 0.9, 0.4, 0.05, bronze);
+    for (const x of [-0.17, 0.17]) m.box(x * k, y, 0, 0.24 * k, 0.75 * k, 0.28 * k, bronze); m.cyl(0, y + 0.7 * k, 0, 0.3 * k, 0.48 * k, 0.95 * k, bronze, { seg: 9 }).ball(0, y + 1.95 * k, 0, 0.32 * k, bronze).cyl(0, y + 2.12 * k, 0, 0.42 * k, 0.42 * k, 0.07, bronze, { seg: 12 }).cyl(0, y + 2.15 * k, 0, 0.22 * k, 0.25 * k, 0.28 * k, bronze, { seg: 10 });
+    m.box(0.52 * k, y + 1.35 * k, 0, 0.17, 0.95 * k, 0.17, bronze, { rz: -0.55 }).box(-0.42 * k, y + 0.8 * k, 0.1, 0.17, 0.75 * k, 0.17, bronze, { rz: -0.25 }); m.cut('star', 0.85 * k, y + 2.1 * k, 0.05, 0.6, { glow: lv > 2 ? 1 : 0.2 });
+    for (const [x, z] of [[-2, 1.5], [2, 1.5], [-2.1, -1.4], [2.1, -1.4]].slice(0, 2 + (lv > 1 ? 2 : 0))) m.cut('flowers', x, Y + 0.1, z, 0.65); m.tree(-2.6, -2.6, 2.5).tree(2.6, -2.6, 2.6, 'tree2');
+    if (lv > 1) for (const x of [-1.9, 1.9]) m.box(x, Y + 0.45, 2.5, 1, 0.1, 0.4, C.wood).box(x, Y + 0.1, 2.5, 0.8, 0.35, 0.25, C.dark);
+  },
+  monument(m, lv) {
+    [2.9, 2.35, 1.8].forEach((r, i) => m.box(0, Y + i * 0.32, -0.3, r * 2, 0.32, r * 2, i % 2 ? C.white : C.cream));
+    const y = Y + 0.96, h = 4 + lv * 0.9; m.box(0, y, -0.3, 2.3, 1.1, 2.3, C.white).parapet(0, y + 1.1, -0.3, 2.1, 2.1, C.yellow).shape([[-0.75, 0], [0.75, 0], [0.42, h], [0, h + 0.8], [-0.42, h]], 0, y + 1.45, -0.3, 1, C.cream).shape([[-0.5, 0], [0.5, 0], [0.26, h - 0.5], [-0.26, h - 0.5]], 0, y + 1.7, 0.24, 0.05, C.white);
+    m.cut('star', 0, y + h + 1.9, -0.25, 1.5, { glow: 1 }).door(0, y, 0.88, C.yellow, 0.7, 0.9);
+    for (const x of [-2.05, 2.05]) for (const z of lv > 1 ? [-2.2, 1.55] : [1.55]) m.cyl(x, Y + 0.64, z, 0.2, 0.26, 1.9, C.white, { seg: 10 }).ball(x, Y + 2.75, z, 0.32, lv > 2 ? '#ffe2a0' : C.yellow, lv > 2 ? 1 : 0);
+    if (lv > 1) bunting(m, Y + 2.5, 1.6, 3.9); if (lv > 2) { m.bulbs(0, y + 1.6, 0.95, 2.2, 7); for (const x of [-1, 1]) m.cyl(x * 1.5, Y + 0.96, 0.4, 0.3, 0.2, 0.3, C.dark, { seg: 8 }).cyl(x * 1.5, Y + 1.26, 0.4, 0.26, 0.26, 0.05, '#fff2c4', { seg: 8, glow: 1.3 }); }
+    m.cut('flowers', -2.5, Y + 0.05, 2.85, 0.55).cut('flowers', 2.5, Y + 0.05, 2.85, 0.55);
   },
   records(m, lv) {
     const s = shop(m, 'records', C.navy, C.yellow, { w: 4.6, h: 2.3, awning: C.red });

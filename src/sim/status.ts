@@ -7,6 +7,7 @@ import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
 import { MAX_LEVEL } from './config';
+import { landmarkDraw, powerPay, waterSupply } from './utilities';
 import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
@@ -89,6 +90,13 @@ export function statusOf(s: GameState, x: Structure): Status {
     const wait = lineWait(s, x), what = d.only ? 'flight' : 'train';
     return wait ? st('warn', d.only ? 'grounded' : 'no trains', wait) : st('good', clockText(nextLine(s, x)), `The next ${what} is at ${clockText(nextLine(s, x))}, with about ${ridersOf(s, x)} visitors`);
   }
+  if (d.power) {
+    const pay = powerPay(s, x), sun = d.power.from === 'sun';
+    return st(pay ? 'good' : 'idle', pay ? `$${pay} an hour` : 'dark', pay ? `Selling $${pay} of power an hour` : sun ? 'No sun, so no power until morning' : 'Not a breath of wind');
+  }
+  if (d.water) { const w = waterSupply(s); return st(w.share < 1 ? 'warn' : 'good', `${Math.round(w.share * 100)}% served`, w.share < 1 ? `The town can clean water for ${w.served} of its ${w.needed} residents. An upgrade or another works would reach the rest.` : `Clean water for all ${w.needed} residents, and enough for ${w.served}`); }
+  if (d.landmark) return st('good', 'famous', `Bringing ${Math.round((landmarkDraw(x) - 1) * 100)}% more visitors to town`);
+  if (x.def === 'statue') return st('good', 'admired', 'Making the neighbourhood look better');
   const queue = s.jobs.filter((j) => j.vehicle === null).length;
   if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} driving jobs are filled here, so some trucks sit idle.` : 'An upgrade or another warehouse would add trucks.'}`);
   if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items, so it can't collect more. Export more in the Trade tab, or build another.`);

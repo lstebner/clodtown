@@ -137,6 +137,8 @@ is left where they are. People work faster when they like the job and when they 
 **Happiness** drifts towards a target built from parts: food, fun, job, neighbourhood, friends, perks, festivals, and a
 recent swim. The **public pool** is there for that more than for money (`lift` in `data.ts`): a visit costs about $5 to $10
 and keeps a resident happier for two days. Once that wears off they are keen to go again, even if it is a walk.
+**Clean water** from a Water Works lifts everyone a little. Each works serves a set number of residents, and if there isn't
+enough, everyone gets a smaller share. Nobody is unhappy for lack of it, so older towns lose nothing.
 The person's panel lists them. Residents never leave because they are unhappy. They leave only if evicted, or if
 their home is demolished and there is no bed or tent for them.
 
@@ -207,6 +209,11 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   value is bookkeeping, not cash.
 - **Wages** depend on the kind of work, and some buildings set their own. Notable people cost more. People are paid
   when they clock off, for the time they worked.
+- **Power:** solar and wind farms sell to the county by the hour, with no staff (`utilities.ts`). Solar follows the sun and
+  clear skies, wind does best in storms, so having both evens things out. They pay back slowly. The town itself never needs
+  power, so nothing can run short.
+- **Statues and the Grand Monument** are things to spend on. A statue makes the blocks around it look better. The monument,
+  one to a town, brings more visitors at every level.
 - **Rent** is collected daily, up to what the resident has. **Upkeep** is daily too, and grows with level.
 - **Pay and rent are linked.** Wages are also what residents pay rent and shop with. Change them together, and check
   that wallets neither run dry nor pile up. In bot games, wages should take about a quarter to a third of what
@@ -311,6 +318,7 @@ one tick must count them live.
 |---|---|
 | `game.ts` | Starting a town, prices, commands, the tick, saves and their upgrades |
 | `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
+| `utilities.ts` | Power sold to the county, clean water, and what a monument draws |
 | `travel.ts` | Hotels, advertising, fairs, trains and flights, and the visitor limit |
 | `production.ts` | Farms, factories, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
@@ -415,9 +423,8 @@ In this order, agreed with Luke:
 1. **Land.** Done. See [Land and roads](#land-and-roads).
 2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
 3. **Tourism.** Done. See [People](#people).
-4. **New places,** a few at a time. Outdoor ones close in winter. Done: public pool, skate park, putt-putt, bakery,
-   record store, go-karts, golf, zoo. Still to come: monuments and statues, solar and wind farms that depend on the
-   weather, water treatment.
+4. **New places.** Done: public pool, skate park, putt-putt, bakery, record store, go-karts, golf, zoo, statues, a monument,
+   solar and wind farms, water works. Outdoor attractions close in winter. More can be added a few at a time.
 
 **Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
 their own map layer that the player builds out.

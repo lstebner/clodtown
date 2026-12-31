@@ -1,14 +1,14 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
+  BIKE_FROM, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
   type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
 import { GOOD_COLOR, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
-import { KART, foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, TURBINES, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -28,12 +28,12 @@ const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, rain: 0.42, 
 const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
 
 interface Entry { x: Structure; key: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
-interface Mover { x: number; z: number; turn: number; seen: number; mesh?: T.Mesh; key?: string }
+interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string }
 /** Places where people stay in sight. */
 const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
-const variantOf = (s: GameState, x: Structure) => (x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
+const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
 export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 
 export class PaperScene {
@@ -366,6 +366,17 @@ export class PaperScene {
       q.mesh!.position.set(q.x, 0.02, q.z); q.mesh!.rotation.y = q.turn; q.mesh!.scale.setScalar(Math.max(1, 34 / this.view.unit));
     }
   }
+  /** Wind turbines turn as fast as the wind blows. */
+  private drawRotors(s: GameState, now: number) {
+    for (const { x } of this.entries.values()) {
+      if (x.def !== 'wind' || !isBuilt(x) || !s.structures[x.id]) continue;
+      TURBINES.slice(0, 1 + x.level).forEach(([a, b, h], i) => {
+        const q = this.mover(`w${x.id}:${i}`); q.mesh ??= this.mesh(this.fold('rotor', foldRotor).card, this.m.card, this.scene)!;
+        q.mesh.position.set((x.c + 0.5) * PITCH + a, 0.12 + h, (x.r + 0.5) * PITCH + b + 0.42);
+        q.turn -= isPaused() ? 0 : Math.min(60, now - (q.seenAt ?? now)) * 0.002 * powerShare(s, x); q.seenAt = now; q.mesh.rotation.z = q.turn + (i ? 0 : 0.4);
+      });
+    }
+  }
   /** Trains and planes run to a timetable, so where they are follows from the time. */
   private drawLines(s: GameState) {
     for (const { x } of this.entries.values()) {
@@ -509,7 +520,7 @@ export class PaperScene {
     }
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawLines(s); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.render();

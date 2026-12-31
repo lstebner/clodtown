@@ -265,7 +265,7 @@ export const isTop = (x: Structure) => x.level >= MAX_LEVEL;
 const rank = (x: Structure) => Math.min(x.level, MAX_LEVEL) - 1;
 export const rentOf = (x: Structure) => Math.round((defOf(x).rent ?? 0) * x.price * (1 + LEVEL_RENT * rank(x)));
 /** How a structure affects its neighbours' looks. */
-export const auraOf = (x: Structure) => (x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? rank(x) * LEVEL_AURA : 0));
+export const auraOf = (x: Structure) => (x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? rank(x) * LEVEL_AURA : rank(x) * (defOf(x).auraUp ?? 0)));
 /** Depots have a driver for every truck on both shifts. */
 export const maxJobs = (x: Structure) => (isDepot(x) ? trucksOf(x) * 2 : defOf(x).jobs ? defOf(x).jobs + x.level - 1 : 0);
 export const bedsAt = (x: Structure, level: number) => Math.floor((defOf(x).beds ?? 0) * LEVEL_SIZE[level - 1]);

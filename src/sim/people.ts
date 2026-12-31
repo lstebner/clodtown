@@ -1,5 +1,6 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
-import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
+import { waterSupply } from './utilities';
+import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
@@ -447,6 +448,7 @@ export function happinessTarget(s: GameState, p: Person): { label: string; value
   add('Friends', Math.min(3, p.friends.length) * 3);
   const lift = lifted(s, p) ? STRUCTURES[p.lift!.def]?.lift : undefined;
   if (lift) add(lift.label, lift.value);
+  add('Clean water', waterSupply(s).share * CLEAN_WATER);
   add('Town perks', mod(s, 'happy'));
   if (s.festivalUntil > s.time) add('Festival!', 8);
   return rows;
@@ -472,6 +474,7 @@ export function updatePeople(s: GameState, emit: Emit) {
 export function expectedVisitors(s: GameState): number {
   const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || offSeason(s, x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && !defOf(x).outdoor && defOf(x).category === 'entertainment' ? 3 : 1), 0);
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
+  n += (s.rating / 100) * 7 * index(s).structures.reduce((k, x) => k + (x.def === 'statue' && isTop(x) && isUsable(x) ? 1 : 0), 0);
   n *= pull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
   n *= { clear: 1.1, cloudy: 1, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
   if ((s.reviewUntil ?? 0) > s.time) n *= 1.4;

@@ -60,7 +60,8 @@ export function botTurn(g: Game, upgrades = true) {
   // Things that bring people in, once there is a town for them to visit.
   order.splice(12, 0, 'motel', 'agency', 'fairground', 'station'); order.splice(24, 0, 'hotel', 'airport');
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
-  order.push('golf', 'zoo');
+  order.splice(30, 0, 'statue', 'solar', 'water', 'wind');
+  order.push('golf', 'zoo', 'monument');
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
   else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)

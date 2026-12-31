@@ -4,6 +4,7 @@ export * from './config';
 export * from './data';
 export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, type Quote } from './game';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
+export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
 export { buildSpeed, crews } from './production';

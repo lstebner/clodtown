@@ -187,6 +187,31 @@ export const ART: Record<string, string> = {
     X    |
    /_\ . |
  ~~|_|~~(_)~`,
+  solar: art`
+     \ | /
+  __ --O-- __
+ /#/ /#/ /#/
+ |   |   |`,
+  wind: art`
+  \ /    \ /
+ --o--  --o--
+   |      |
+ __|______|__`,
+  water: art`
+  .--.   .--.
+ ( ~~ )=( ~~ )
+  '--'   '--'
+ |_WATER_[]_|`,
+  statue: art`
+     o/
+    /|
+    / \
+  _[___]_`,
+  monument: art`
+      *
+     /|\
+     |||
+  __/|||\__`,
   records: art`
    .-"""-.
   /  (o)  \

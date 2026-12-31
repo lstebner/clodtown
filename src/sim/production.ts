@@ -4,6 +4,7 @@ import { CREWS, CREWS_PER_COMPANY, DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, M
 import { CROPS, GOODS } from './data';
 import { comboOf, productivity } from './people';
 import type { Emit, GameState, Structure } from './types';
+import { sellPower, waterSupply } from './utilities';
 import {
   clamp, defOf, doorOf, earn, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
 
@@ -19,7 +20,7 @@ export function growthFactor(s: GameState, x: Structure): number {
   let f = isDaytime(s.time) ? 1 : crop.night;
   if (crop.indoor) f *= isTop(x) ? 1.25 : 1;
   else {
-    const sky = s.weather === 'snow' ? crop.snow ?? 0 : s.weather === 'rain' || s.weather === 'storm' ? crop.rain ?? 0.6 : s.rainedUntil > s.time ? 1.5 : 1;
+    const sky = s.weather === 'snow' ? crop.snow ?? 0 : s.weather === 'rain' || s.weather === 'storm' ? crop.rain ?? 0.6 : s.rainedUntil > s.time ? 1.5 : waterSupply(s).dry;
     // Top farms shrug off bad weather and still enjoy the good.
     f *= isTop(x) ? Math.max(1, sky) : sky;
   }
@@ -134,7 +135,8 @@ export function updateStructures(s: GameState, emit: Emit) {
       x.workLeft = Math.max(0, x.workLeft - speed);
       if (!x.workLeft) finishUpgrade(s, x, emit);
     }
-    if (canBurn && !isShut(x) && !isCamp(x) && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
+    // Statues and monuments are stone and bronze, so they never burn.
+    if (canBurn && !isShut(x) && !isCamp(x) && !defOf(x).auraUp && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
       x.fire = 1;
       log(s, `Fire at ${x.name} on ${streetName(s, x.r + 1)}!`, 'bad');
       emit({ type: 'toast', text: `Fire at ${x.name}!`, mood: 'bad' });
@@ -142,6 +144,7 @@ export function updateStructures(s: GameState, emit: Emit) {
     if (!isUsable(x)) continue;
     if (x.farm) updateFarm(s, x, emit);
     else if (defOf(x).recipe) updateFactory(s, x);
+    sellPower(s, x);
     if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6, 0, 100);
     if (!s.unlocked.includes('dump')) x.trash = Math.min(x.trash, 40);
   }

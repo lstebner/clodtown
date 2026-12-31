@@ -78,6 +78,14 @@ export interface StructureDef {
   outdoor?: boolean;
   /** Residents who visit are this much happier for a couple of days. For places that are there for the town's good more than its income. */
   lift?: { label: string; value: number };
+  /** Sells power to the county. `rate` is what a level 1 farm earns in an hour of full sun or a good wind. */
+  power?: { from: 'sun' | 'wind'; rate: number };
+  /** Residents a level 1 works gives clean water to. */
+  water?: number;
+  /** How many times as many visitors come, at each level. */
+  landmark?: number[];
+  /** Extra looks for each level after the first. */
+  auraUp?: number;
   /** A town can only have one. */
   only?: boolean;
   /** Appears by itself. Never offered to build. */
@@ -120,11 +128,13 @@ const list: StructureDef[] = [
 
   def({ id: 'park', name: 'Park', category: 'entertainment', blurb: 'Free, green, and good for the neighbours.', cost: 350, build: 150, venue: { tag: 'nature', price: 0, seats: 16, stay: 50, eat: 0, fun: 26, free: true }, aura: 5, upkeep: 4 }),
   def({ id: 'lake', name: 'Lake', category: 'entertainment', blurb: 'Swim in summer, skate in winter, fish in between. Trucks sell the catch.', cost: 1400, build: 480, venue: { tag: 'nature', price: 0, seats: 30, stay: 70, eat: 0, fun: 45, free: true }, haul: 'fish', storage: 60, aura: 6, upkeep: 6 }),
+  def({ id: 'statue', name: 'Statue', category: 'entertainment', blurb: 'Nobody agrees on who it is.', cost: 1800, build: 300, upkeep: 2, aura: 7, auraUp: 2 }),
+  def({ id: 'monument', name: 'Grand Monument', category: 'entertainment', blurb: 'Enormous, expensive and on every postcard. One to a town.', cost: 45000, build: 3200, upkeep: 80, aura: 8, auraUp: 1, landmark: [1.15, 1.25, 1.5], only: true }),
   def({ id: 'skatepark', name: 'Skate Park', category: 'entertainment', blurb: 'Free ramps for anyone with a board.', cost: 800, build: 240, venue: { tag: 'skate', price: 0, seats: 18, stay: 60, eat: 0, fun: 42, free: true }, outdoor: true, upkeep: 6, aura: -1 }),
   def({ id: 'putt', name: 'Putt-Putt', category: 'entertainment', blurb: 'Nine tiny holes and one windmill.', cost: 1700, build: 540, jobs: 2, wage: 28, venue: { tag: 'golf', price: 16, seats: 18, stay: 70, eat: 0, fun: 56 }, outdoor: true, upkeep: 10, aura: 2 }),
   def({ id: 'pool', name: 'Public Pool', category: 'entertainment', blurb: 'Cheap swims that keep the whole town cheerful.', cost: 2800, build: 780, jobs: 3, wage: 32, venue: { tag: 'swim', price: 6, seats: 34, stay: 90, eat: 0, fun: 66 }, outdoor: true, lift: { label: 'Went swimming', value: 8 }, upkeep: 24, aura: 2 }),
   def({ id: 'arcade', name: 'Arcade', category: 'entertainment', blurb: 'Bleeps, bloops, pocket change.', cost: 1100, build: 420, jobs: 2, wage: 28, shifts: ['late', 'early'], venue: { tag: 'games', price: 15, seats: 12, stay: 60, eat: 0, fun: 55 }, upkeep: 10 }),
-  def({ id: 'records', name: 'Record Store', category: 'entertainment', blurb: 'Dusty crates, strong opinions.', cost: 1900, build: 560, jobs: 2, wage: 32, venue: { tag: 'records', price: 20, seats: 10, stay: 45, eat: 0, fun: 44 }, upkeep: 12, aura: 1 }),
+  def({ id: 'records', name: 'Record Store', category: 'entertainment', blurb: 'Dusty crates, strong opinions.', cost: 1900, build: 560, jobs: 2, wage: 32, venue: { tag: 'records', price: 16, seats: 10, stay: 45, eat: 0, fun: 44 }, upkeep: 12, aura: 1 }),
   def({ id: 'karts', name: 'Go-Karts', category: 'entertainment', blurb: 'Loud laps and bumped elbows.', cost: 4200, build: 960, jobs: 3, wage: 34, venue: { tag: 'karts', price: 15, seats: 20, stay: 45, eat: 0, fun: 68 }, outdoor: true, upkeep: 34, aura: -3 }),
   def({ id: 'cinema', name: 'Movie Theater', category: 'entertainment', blurb: 'Two hours in the dark with popcorn.', cost: 2200, build: 720, jobs: 3, wage: 30, shifts: ['late', 'early'], venue: { tag: 'movies', price: 22, seats: 24, stay: 110, eat: 8, fun: 72 }, upkeep: 18, aura: 1 }),
   def({ id: 'sports', name: 'Sports Complex', category: 'entertainment', blurb: 'Big crowds, big noise.', cost: 3600, build: 1000, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'sports', price: 28, seats: 44, stay: 120, eat: 10, fun: 80 }, upkeep: 30, aura: -1 }),
@@ -144,6 +154,9 @@ const list: StructureDef[] = [
   def({ id: 'agency', name: 'Advertising Agency', category: 'infrastructure', blurb: 'Tells the world about your town, for a daily fee.', cost: 3000, build: 600, jobs: 3, wage: 46, shifts: ['early'], campaigns: true, upkeep: 14 }),
   def({ id: 'station', name: 'Train Station', category: 'infrastructure', blurb: 'Trains full of visitors, exports from the platform, and bigger orders.', cost: 14000, build: 1500, jobs: 6, wage: 40, line: { times: [540, 720, 900, 1050], people: 10, room: 60, wallet: 1 }, upkeep: 60, aura: -1 }),
   def({ id: 'airport', name: 'Airport', category: 'infrastructure', blurb: 'Visitors from far away, with money to spend. One to a town.', cost: 60000, build: 3400, jobs: 14, wage: 48, line: { times: [600, 840, 1020], people: 24, room: 100, wallet: 2.5 }, only: true, upkeep: 260, aura: -5 }),
+  def({ id: 'solar', name: 'Solar Farm', category: 'infrastructure', blurb: 'Sells power to the county. It likes a clear day.', cost: 6000, build: 700, power: { from: 'sun', rate: 34 }, upkeep: 8 }),
+  def({ id: 'wind', name: 'Wind Farm', category: 'infrastructure', blurb: 'Sells power to the county. The worse the weather, the better.', cost: 10000, build: 1000, power: { from: 'wind', rate: 15 }, upkeep: 20, aura: -2 }),
+  def({ id: 'water', name: 'Water Works', category: 'infrastructure', blurb: 'Clean water, which people only notice when they have it.', cost: 9000, build: 1100, jobs: 4, wage: 44, water: 150, upkeep: 50, aura: -2 }),
   def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
   def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, wage: 38, shifts: ['early'], trucks: 1, aura: -6 }),
 ];
@@ -160,6 +173,11 @@ const SPECIAL: Record<string, Specialty> = {
   factory: { name: 'Night machines', text: 'Keeps working slowly when nobody is on shift.' },
   food: { name: 'Critically acclaimed', text: 'Attracts critics. A rave review fills the town for a day.' },
   fun: { name: 'Destination', text: 'Draws as many visitors to town as three ordinary places.' },
+  solar: { name: 'Clever panels', text: 'Never drops below half power while the sun is up.' },
+  wind: { name: 'Taller towers', text: 'Always finds a good breeze.' },
+  water: { name: 'Irrigation', text: 'Crops outdoors grow 20% faster while it is dry.' },
+  statue: { name: 'Local legend', text: 'Visitors come to see it, as they would a shop.' },
+  monument: { name: 'World famous', text: 'Brings half as many visitors again.' },
   golf: { name: 'Covered range', text: 'Heated bays keep it open all winter, and through storms.' },
   zoo: { name: 'Winter house', text: 'A glasshouse for the animals keeps it open all winter, and through storms.' },
   outdoor: { name: 'A roof at last', text: 'Stays open all winter, and through storms.' },
@@ -295,6 +313,8 @@ export const PLANS: PlanDef[] = [
   { id: 'records', branch: 'fun', after: 'arcade', name: 'Side B', text: 'Small, and good company for a Concert Hall.', unlock: ['records'], level: 5 },
   { id: 'casino', branch: 'fun', after: 'arcade', name: 'High Stakes', text: 'Very profitable, poor neighbour.', unlock: ['casino'], level: 7 },
   { id: 'park', branch: 'fun', name: 'Green Space', text: 'Free, and good for the neighbours.', unlock: ['park'], free: true },
+  { id: 'statue', branch: 'fun', after: 'park', name: 'Cast in Bronze', text: 'Makes everything around it look better.', unlock: ['statue'], level: 6 },
+  { id: 'monument', branch: 'fun', after: 'statue', name: 'Wonder of the World', text: 'Costs a fortune, and brings the world to see it.', unlock: ['monument'], level: 22 },
   { id: 'skate', branch: 'fun', after: 'park', name: 'Drop In', text: 'Free fun, but not in winter.', unlock: ['skatepark'], level: 3 },
   { id: 'pool', branch: 'fun', after: 'park', name: 'Making a Splash', text: 'Makes little money, but a swim cheers people up for days.', unlock: ['pool'], level: 5 },
   { id: 'lake', branch: 'fun', after: 'park', name: 'Still Waters', text: 'Swim, skate or fish.', unlock: ['lake'], level: 3, free: true },
@@ -306,6 +326,9 @@ export const PLANS: PlanDef[] = [
   { id: 'crew', branch: 'services', name: 'Hard Hats', text: 'More sites at once, built faster.', unlock: ['builders'], level: 4, free: true },
   { id: 'fire', branch: 'services', name: 'Hook and Ladder', text: 'On call day and night.', unlock: ['fire'], level: 4, free: true },
   { id: 'dump', branch: 'services', name: 'Out of Sight', text: 'Keeps the streets clean.', unlock: ['dump'], level: 5, free: true },
+  { id: 'water', branch: 'services', after: 'dump', name: 'On Tap', text: 'Clean water makes residents happier.', unlock: ['water'], level: 13 },
+  { id: 'solar', branch: 'services', name: 'Bright Idea', text: 'Money from sunshine, with nobody to pay.', unlock: ['solar'], level: 9 },
+  { id: 'wind', branch: 'services', after: 'solar', name: 'Second Wind', text: 'Money from bad weather.', unlock: ['wind'], level: 12 },
 
   { id: 'motel', branch: 'tourism', name: 'Room for the Night', text: 'Visitors stay over and spend again the next day.', unlock: ['motel'], level: 4 },
   { id: 'hotel', branch: 'tourism', after: 'motel', name: 'Ring for Service', text: 'Fifty rooms for people with money.', unlock: ['hotel'], level: 12 },
