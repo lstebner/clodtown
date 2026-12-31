@@ -134,7 +134,9 @@ Someone who finds nowhere open to eat has toast at home, so nobody starves.
 If a workplace has nobody at all, someone moves over from the best-staffed one. Anyone the player assigned by hand
 is left where they are. People work faster when they like the job and when they are happy.
 
-**Happiness** drifts towards a target built from parts: food, fun, job, neighbourhood, friends, perks, festivals.
+**Happiness** drifts towards a target built from parts: food, fun, job, neighbourhood, friends, perks, festivals, and a
+recent swim. The **public pool** is there for that more than for money (`lift` in `data.ts`): a visit costs about $5 to $10
+and keeps a resident happier for two days. Once that wears off they are keen to go again, even if it is a walk.
 The person's panel lists them. Residents never leave because they are unhappy. They leave only if evicted, or if
 their home is demolished and there is no bed or tent for them.
 
@@ -250,6 +252,9 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   fairground. The two overlap, which makes for the busiest day of the season.
 - **Street life:** tour buses, buskers, balloons, and ducks. Traffic brakes for ducks, except fire engines.
 - **Lakes** change with the season: swimming, fishing, skating.
+- **Open-air places close in winter:** the pool, the skate park and putt-putt (`outdoor` in `data.ts`). They close for
+  storms too. Their specialty is a roof, which keeps them open all year. While they are shut nobody comes to town for them,
+  they advertise no jobs, and their staff may take other work, unless the player gave them the job.
 
 ## A new town
 Four founders walk in and pitch tents. The player builds the first home and farm, with a guide above the map.
@@ -410,8 +415,9 @@ In this order, agreed with Luke:
 1. **Land.** Done. See [Land and roads](#land-and-roads).
 2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
 3. **Tourism.** Done. See [People](#people).
-4. **New places,** a few at a time: golf, putt-putt, go-karts, public pool, skate park, record store, bakery, zoo,
-   monuments and statues, solar and wind farms that depend on the weather, water treatment. Outdoor ones close in winter.
+4. **New places,** a few at a time. Outdoor ones close in winter. Done: public pool, skate park, putt-putt, bakery. Still to
+   come: golf, go-karts, record store, zoo, monuments and statues, solar and wind farms that depend on the weather, water
+   treatment.
 
 **Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
 their own map layer that the player builds out.

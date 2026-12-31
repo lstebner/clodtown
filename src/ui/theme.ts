@@ -172,6 +172,26 @@ export const ART: Record<string, string> = {
   (__)  __/_
    ||  >_o_o>
  __||________`,
+  bakery: art`
+   (  (  )
+  .-''''-.
+ / BAKERY \
+ |[@@]_[@@]|`,
+  skatepark: art`
+ |        |
+ |\  o/  /|
+ | \_=_ / |
+ |___''\__|`,
+  putt: art`
+   \ /   |>
+    X    |
+   /_\ . |
+ ~~|_|~~(_)~`,
+  pool: art`
+ .---------.
+ |~ o~ ~ ~ |
+ |-~-~-o~-~|
+ '--H---H--'`,
   arcade: art`
   *ARCADE*
  |[##][##]|

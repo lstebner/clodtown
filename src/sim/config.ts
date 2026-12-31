@@ -70,6 +70,10 @@ export const CAMP_PRICE = 0.75;
 export const CAMP_CHANCE = 0.25;
 export const REFUND = 0.4;
 export const COMBO_BONUS = 1.2;
+/** How long a visit to somewhere with a `lift`, such as the pool, keeps a resident happier. */
+export const LIFT_DAYS = 2;
+/** How keen residents are to go back once that wears off. For scale, a place they like scores 5, and each block away costs 0.5. */
+export const LIFT_PULL = 7;
 export const SHIFTS: Record<Shift, { start: number; end: number; sleep: number; wake: number }> = {
   early: { start: 8 * 60, end: 16 * 60, sleep: 22 * 60, wake: 6 * 60 },
   late: { start: 14 * 60, end: 22 * 60, sleep: 0, wake: 8 * 60 },

@@ -7,7 +7,7 @@ import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
 import { plansLeft } from './plans';
-import { announceFair, hasStation, payForCampaigns, updateTravel } from './travel';
+import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
   advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
@@ -216,6 +216,7 @@ function daily(s: GameState, emit: Emit) {
     emit({ type: 'toast', text: `County relief grant: +$${grant}`, mood: 'good' });
   }
   announceFair(s, emit);
+  announceSeason(s);
   const day = dayOf(s.time), turn = (day - MIDSUMMER) % (DAYS_PER_MONTH * 12), sun = sunOf(s.time);
   if (turn === 0) log(s, `The longest day of the year. The sun sets at ${clockText(sun.set)}.`, 'good');
   if (Math.abs(turn) === DAYS_PER_MONTH * 6) log(s, `The shortest day of the year. It will be dark by ${clockText(sun.set)}.`, 'meh');

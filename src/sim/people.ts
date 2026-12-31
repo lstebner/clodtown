@@ -1,14 +1,14 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
-import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
+import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
 import {
-  advance, appealAt, bedsOf, clamp, dayOf, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip,
+  advance, appealAt, bedsOf, clamp, dayOf, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
   maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf } from './util';
 
 /** Nobody misses these until the town can build them. */
-const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair']);
+const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked']);
 const JOB_CATS: Category[] = ['agriculture', 'manufacturing', 'food', 'entertainment', 'infrastructure'];
 
 export function makePerson(s: GameState, kind: Person['kind'], name?: string): Person {
@@ -91,9 +91,11 @@ export function assignShift(s: GameState, p: Person, x: Structure) {
 /** Unemployed residents apply for whatever suits them best. */
 export function jobHunt(s: GameState) {
   const ix = index(s), staff = tally(ix.people, 'job');
-  let open = ix.structures.filter((x) => isBuilt(x) && (staff.get(x.id) ?? 0) < Math.min(x.slots, maxJobs(x)));
+  let open = ix.structures.filter((x) => isBuilt(x) && !offSeason(s, x) && (staff.get(x.id) ?? 0) < Math.min(x.slots, maxJobs(x)));
   for (const p of ix.people) {
-    if (p.kind !== 'resident' || p.job) continue;
+    // Those with the winter off may take other work meanwhile.
+    const job = p.job ? s.structures[p.job] : undefined;
+    if (p.kind !== 'resident' || (job && (p.pinned || !offSeason(s, job)))) continue;
     let best: Structure | undefined, top = -Infinity;
     for (const x of open) {
       const n = staff.get(x.id) ?? 0;
@@ -106,13 +108,13 @@ export function jobHunt(s: GameState) {
       staff.set(best.id, (staff.get(best.id) ?? 0) + 1);
       open = open.filter((x) => (staff.get(x.id) ?? 0) < Math.min(x.slots, maxJobs(x)));
     }
-    else if (rand(s) < 0.1) think(s, p, "I can't find a job here.", 'bad', 'jobs', 'There are not enough jobs.');
+    else if (!job && rand(s) < 0.1) think(s, p, "I can't find a job here.", 'bad', 'jobs', 'There are not enough jobs.');
   }
 }
 /** If somewhere has nobody at all, one person moves over from the best-staffed place. */
 export function coverGaps(s: GameState) {
   const ix = index(s), count = tally(ix.people, 'job');
-  const gap = ix.structures.find((x) => isBuilt(x) && Math.min(x.slots, maxJobs(x)) > 0 && !count.get(x.id));
+  const gap = ix.structures.find((x) => isBuilt(x) && !offSeason(s, x) && Math.min(x.slots, maxJobs(x)) > 0 && !count.get(x.id));
   if (!gap) return;
   const x = ix.structures.reduce((a, b) => ((count.get(b.id) ?? 0) > (count.get(a.id) ?? 0) ? b : a));
   if ((count.get(x.id) ?? 0) < 2) return;
@@ -125,7 +127,7 @@ export function coverGaps(s: GameState) {
 export function homesAndJobs(s: GameState) {
   const ix = index(s), sum = (f: (x: Structure) => number) => ix.structures.reduce((n, x) => n + (isBuilt(x) ? f(x) : 0), 0);
   const beds = sum((x) => (isCamp(x) ? 0 : Math.max(0, bedsOf(x) - (ix.homes.get(x.id)?.length ?? 0))));
-  const jobs = sum((x) => Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)));
+  const jobs = sum((x) => (offSeason(s, x) ? 0 : Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0))));
   const tents = sum((x) => (isCamp(x) ? ix.homes.get(x.id)?.length ?? 0 : 0));
   const idle = ix.people.filter((p) => p.kind === 'resident' && !p.job).length;
   const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -142,7 +144,7 @@ export function homesAndJobs(s: GameState) {
 /** Free beds and open positions attract people looking for work. */
 export function jobSeekers(s: GameState, emit: Emit) {
   const ix = index(s);
-  const open = ix.structures.reduce((n, x) => n + (isBuilt(x) ? Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)) : 0), 0);
+  const open = ix.structures.reduce((n, x) => n + (isBuilt(x) && !offSeason(s, x) ? Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)) : 0), 0);
   if (!open || rand(s) > 0.06 + s.rating / 500) return;
   // Work is worth a few nights in a tent, if there is land to spare.
   const home = vacancy(s) ?? (open > 1 && rand(s) < CAMP_CHANCE ? campWithRoom(s, 3) : undefined);
@@ -208,14 +210,16 @@ export function comboOf(s: GameState, x: Structure): string | null {
 }
 export function venueOpen(s: GameState, x: Structure): boolean {
   const v = defOf(x).venue;
-  if (!v || !isUsable(x)) return false;
+  if (!v || !isUsable(x) || offSeason(s, x)) return false;
+  if (defOf(x).outdoor && !isTop(x) && s.weather === 'storm') return false;
   const m = minuteOf(s.time);
   if (defOf(x).fair) return fairOn(s.time) && m >= 540 && m < 1320 && s.weather !== 'storm';
-  if (v.free) { const sun = sunOf(s.time); return m >= sun.rise && m < sun.set + 120 && s.weather !== 'storm'; }
+  if (v.free) { const sun = sunOf(s.time); return m >= sun.rise && m < sun.set + 120 && (s.weather !== 'storm' || (!!defOf(x).outdoor && isTop(x))); }
   if (v.uses && stockTotal(x) < 1) return false;
   return (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
 }
 
+const lifted = (s: GameState, p: Person) => !!p.lift && p.lift.until > s.time;
 function choose(s: GameState, p: Person, ok: (x: Structure) => boolean): Structure | undefined {
   let best: Structure | undefined, top = -Infinity;
   for (const x of index(s).venues) {
@@ -224,7 +228,7 @@ function choose(s: GameState, p: Person, ok: (x: Structure) => boolean): Structu
     const price = priceAt(s, x);
     if (price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) continue;
     const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - dist(p.pos, doorOf(x)) * 0.5
-      + appealAt(s, x.c, x.r) * 0.2 - (x.price - 1) * 8 - (x.trash > 60 ? 2 : 0) + (x.level - 1) * LEVEL_PULL * 0.5 + rand(s) * 5;
+      + appealAt(s, x.c, x.r) * 0.2 - (x.price - 1) * 8 - (x.trash > 60 ? 2 : 0) + (x.level - 1) * LEVEL_PULL * 0.5 + (defOf(x).lift && p.kind === 'resident' && !lifted(s, p) ? LIFT_PULL : 0) + rand(s) * 5;
     if (score > top) { top = score; best = x; }
   }
   return best;
@@ -234,14 +238,15 @@ function decide(s: GameState, p: Person, emit: Emit) {
   if (p.kind === 'visitor') return decideVisitor(s, p);
   const home = p.home ?? 0, m = minuteOf(s.time), sh = SHIFTS[p.shift];
   const job = p.job ? s.structures[p.job] : undefined;
-  if (job && isUsable(job)) {
+  const open = !!job && isUsable(job) && !offSeason(s, job);
+  if (job && open) {
     const lead = dist(p.pos, doorOf(job)) / walkSpeed(s) + 10 + (p.id % 5) * 6;
     if (m >= sh.start - lead && m < sh.end - 45) return go(s, p, job.id, 'work');
   }
   payUp(s, p, emit);
   const bed = m >= sh.sleep && m < (sh.sleep < sh.wake ? sh.wake : DAY);
   if (bed || (sh.sleep > sh.wake && m < sh.wake)) return go(s, p, home, 'sleep');
-  const shiftSoon = job && isUsable(job) && m < sh.start && sh.start - m < 150;
+  const shiftSoon = job && open && m < sh.start && sh.start - m < 150;
   if (shiftSoon) return go(s, p, home, 'home');
 
   if (p.hunger > 50) {
@@ -316,6 +321,7 @@ function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
   x.today.visits++;
   x.trash = Math.min(100, x.trash + (v.free ? 0.6 : 1.1));
   p.until = s.time + Math.round(v.stay * (0.8 + rand(s) * 0.4));
+  if (defOf(x).lift && p.kind === 'resident') p.lift = { def: x.def, until: s.time + LIFT_DAYS * DAY };
   return true;
 }
 /** What someone does at a lake depends on the season, the weather and the person. */
@@ -439,6 +445,8 @@ export function happinessTarget(s: GameState, p: Person): { label: string; value
   if (home && isCamp(home)) add('Living in a tent', -12);
   else if (home) { const a = appealAt(s, home.c, home.r); add(a >= 0 ? 'Nice neighbourhood' : 'Unpleasant neighbours', a * 0.9); if (isTop(home)) add('Roof garden', 7); }
   add('Friends', Math.min(3, p.friends.length) * 3);
+  const lift = lifted(s, p) ? STRUCTURES[p.lift!.def]?.lift : undefined;
+  if (lift) add(lift.label, lift.value);
   add('Town perks', mod(s, 'happy'));
   if (s.festivalUntil > s.time) add('Festival!', 8);
   return rows;
@@ -462,7 +470,7 @@ export function updatePeople(s: GameState, emit: Emit) {
 
 /** Visitors expected by road each day, at the current rating. */
 export function expectedVisitors(s: GameState): number {
-  const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && defOf(x).category === 'entertainment' ? 3 : 1), 0);
+  const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || offSeason(s, x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && !defOf(x).outdoor && defOf(x).category === 'entertainment' ? 3 : 1), 0);
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
   n *= pull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
   n *= { clear: 1.1, cloudy: 1, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];

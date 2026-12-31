@@ -74,6 +74,10 @@ export interface StructureDef {
   campaigns?: boolean;
   /** Hosts a different fair each season, and is an open field the rest of the time. */
   fair?: boolean;
+  /** In the open air. It closes in storms and for the winter, until its top level puts a roof over it. */
+  outdoor?: boolean;
+  /** Residents who visit are this much happier for a couple of days. For places that are there for the town's good more than its income. */
+  lift?: { label: string; value: number };
   /** A town can only have one. */
   only?: boolean;
   /** Appears by itself. Never offered to build. */
@@ -105,6 +109,7 @@ const list: StructureDef[] = [
 
   def({ id: 'stand', name: "Farmer's Stand", category: 'food', blurb: 'Fresh produce, cheap and cheerful.', cost: 450, build: 150, jobs: 2, wage: 28, venue: { tag: 'produce', price: 11, seats: 6, stay: 20, eat: 50, fun: 4, uses: FOODS }, storage: 36, aura: 1 }),
   def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, wage: 32, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
+  def({ id: 'bakery', name: 'Bakery', category: 'food', blurb: 'Wheat in, warm bread out. The whole street smells of it.', cost: 1400, build: 480, jobs: 3, wage: 32, venue: { tag: 'baked', price: 14, seats: 10, stay: 20, eat: 55, fun: 14, uses: ['wheat'] }, storage: 48, upkeep: 8, aura: 2 }),
   def({ id: 'sweets', name: 'Dessert Shop', category: 'food', blurb: 'Turns fruit into something worse for you.', cost: 1000, build: 420, jobs: 2, venue: { tag: 'sweets', price: 16, seats: 8, stay: 30, eat: 35, fun: 26, uses: FRUIT }, storage: 36, aura: 1 }),
   def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS }, storage: 80, upkeep: 14 }),
   def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
@@ -115,6 +120,9 @@ const list: StructureDef[] = [
 
   def({ id: 'park', name: 'Park', category: 'entertainment', blurb: 'Free, green, and good for the neighbours.', cost: 350, build: 150, venue: { tag: 'nature', price: 0, seats: 16, stay: 50, eat: 0, fun: 26, free: true }, aura: 5, upkeep: 4 }),
   def({ id: 'lake', name: 'Lake', category: 'entertainment', blurb: 'Swim in summer, skate in winter, fish in between. Trucks sell the catch.', cost: 1400, build: 480, venue: { tag: 'nature', price: 0, seats: 30, stay: 70, eat: 0, fun: 45, free: true }, haul: 'fish', storage: 60, aura: 6, upkeep: 6 }),
+  def({ id: 'skatepark', name: 'Skate Park', category: 'entertainment', blurb: 'Free ramps for anyone with a board. Closed in winter.', cost: 800, build: 240, venue: { tag: 'skate', price: 0, seats: 18, stay: 60, eat: 0, fun: 42, free: true }, outdoor: true, upkeep: 6, aura: -1 }),
+  def({ id: 'putt', name: 'Putt-Putt', category: 'entertainment', blurb: 'Nine tiny holes and one windmill. Closed in winter.', cost: 1700, build: 540, jobs: 2, wage: 28, venue: { tag: 'golf', price: 16, seats: 18, stay: 70, eat: 0, fun: 56 }, outdoor: true, upkeep: 10, aura: 2 }),
+  def({ id: 'pool', name: 'Public Pool', category: 'entertainment', blurb: 'Cheap swims that keep the whole town cheerful. Closed in winter.', cost: 2800, build: 780, jobs: 3, wage: 32, venue: { tag: 'swim', price: 6, seats: 34, stay: 90, eat: 0, fun: 66 }, outdoor: true, lift: { label: 'Went swimming', value: 8 }, upkeep: 24, aura: 2 }),
   def({ id: 'arcade', name: 'Arcade', category: 'entertainment', blurb: 'Bleeps, bloops, pocket change.', cost: 1100, build: 420, jobs: 2, wage: 28, shifts: ['late', 'early'], venue: { tag: 'games', price: 15, seats: 12, stay: 60, eat: 0, fun: 55 }, upkeep: 10 }),
   def({ id: 'cinema', name: 'Movie Theater', category: 'entertainment', blurb: 'Two hours in the dark with popcorn.', cost: 2200, build: 720, jobs: 3, wage: 30, shifts: ['late', 'early'], venue: { tag: 'movies', price: 22, seats: 24, stay: 110, eat: 8, fun: 72 }, upkeep: 18, aura: 1 }),
   def({ id: 'sports', name: 'Sports Complex', category: 'entertainment', blurb: 'Big crowds, big noise.', cost: 3600, build: 1000, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'sports', price: 28, seats: 44, stay: 120, eat: 10, fun: 80 }, upkeep: 30, aura: -1 }),
@@ -148,6 +156,7 @@ const SPECIAL: Record<string, Specialty> = {
   factory: { name: 'Night machines', text: 'Keeps working slowly when nobody is on shift.' },
   food: { name: 'Critically acclaimed', text: 'Attracts critics. A rave review fills the town for a day.' },
   fun: { name: 'Destination', text: 'Draws as many visitors to town as three ordinary places.' },
+  outdoor: { name: 'A roof at last', text: 'Stays open all winter, and through storms.' },
   depot: { name: 'Express fleet', text: 'Trucks from here drive 40% faster.' },
   builders: { name: 'Master builders', text: 'Each crew member counts double.' },
   fire: { name: 'Fire safety', text: 'Nothing within three blocks ever catches fire.' },
@@ -161,6 +170,7 @@ const SPECIAL: Record<string, Specialty> = {
 /** What a structure gains at the top level. */
 export function specialtyOf(d: StructureDef): Specialty {
   if (SPECIAL[d.id] && d.id !== 'house') return SPECIAL[d.id];
+  if (d.outdoor) return SPECIAL.outdoor;
   if (d.beds) return SPECIAL.house;
   if (d.crops) return CROPS[d.crops[0]]!.indoor ? SPECIAL.lamps : SPECIAL.weather;
   if (d.recipe) return SPECIAL.factory;
@@ -172,6 +182,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   produce: 'fresh produce', meals: 'a proper meal', sweets: 'dessert', groceries: 'groceries', fashion: 'new clothes',
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
   coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
+  swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -197,6 +208,9 @@ export const COMBOS: Combo[] = [
   { id: 'breakfast', a: 'motel', b: 'diner', name: 'Bed and Breakfast' },
   { id: 'nightcap', a: 'hotel', b: 'winebar', name: 'Nightcap' },
   { id: 'floss', a: 'fairground', b: 'sweets', name: 'Candy Floss' },
+  { id: 'cone', a: 'pool', b: 'sweets', name: 'Ice Cream Weather' },
+  { id: 'kickflip', a: 'skatepark', b: 'arcade', name: 'After School' },
+  { id: 'bun', a: 'bakery', b: 'cafe', name: 'Coffee and a Bun' },
 ];
 
 export interface Fair { name: string; text: string; price: number; eat: number; fun: number; /** How many times more visitors come to town. */ draw: number }
@@ -242,6 +256,7 @@ export const PLANS: PlanDef[] = [
   { id: 'melon', branch: 'crops', after: 'pumpkin', name: 'Melon Madness', text: 'Heavy harvests, and shops love them.', crop: ['melon'], level: 9 },
   { id: 'saffron', branch: 'crops', after: 'melon', name: 'Red Gold', text: 'Slow, and worth a fortune abroad.', crop: ['saffron'], level: 15 },
   { id: 'wheat', branch: 'crops', after: 'farm', name: 'Amber Waves', text: 'Low price, enormous harvests.', crop: ['wheat'], level: 3 },
+  { id: 'bakery', branch: 'crops', after: 'wheat', name: 'Daily Bread', text: 'Turns your wheat into something people queue for.', unlock: ['bakery'], level: 3 },
   { id: 'roots', branch: 'crops', after: 'wheat', name: 'Root Cellar', text: 'Potatoes grow even in snow, and carrots are quick.', crop: ['potato', 'carrot'], level: 4 },
   { id: 'rice', branch: 'crops', after: 'roots', name: 'Rainy Season', text: 'It grows fastest in the rain.', crop: ['rice'], level: 6 },
 
@@ -264,8 +279,11 @@ export const PLANS: PlanDef[] = [
   { id: 'concert', branch: 'fun', after: 'cinema', name: 'Standing Ovation', text: 'Eighty seats a night.', unlock: ['concert'], level: 16 },
   { id: 'sports', branch: 'fun', after: 'arcade', name: 'Home Team', text: 'Huge crowds.', unlock: ['sports'], level: 6 },
   { id: 'theme', branch: 'fun', after: 'sports', name: 'Hold On Tight', text: 'The biggest draw there is.', unlock: ['themepark'], level: 18 },
+  { id: 'putt', branch: 'fun', after: 'arcade', name: 'Mind the Windmill', text: 'Small, cheerful and closed in winter.', unlock: ['putt'], level: 4 },
   { id: 'casino', branch: 'fun', after: 'arcade', name: 'High Stakes', text: 'Very profitable, poor neighbour.', unlock: ['casino'], level: 7 },
   { id: 'park', branch: 'fun', name: 'Green Space', text: 'Free, and good for the neighbours.', unlock: ['park'], free: true },
+  { id: 'skate', branch: 'fun', after: 'park', name: 'Drop In', text: 'Free fun, but not in winter.', unlock: ['skatepark'], level: 3 },
+  { id: 'pool', branch: 'fun', after: 'park', name: 'Making a Splash', text: 'Makes little money, but a swim cheers people up for days.', unlock: ['pool'], level: 5 },
   { id: 'lake', branch: 'fun', after: 'park', name: 'Still Waters', text: 'Swim, skate or fish.', unlock: ['lake'], level: 3, free: true },
   { id: 'aquarium', branch: 'fun', after: 'lake', name: 'Deep Blue', text: 'A paying crowd and a pretty neighbour.', unlock: ['aquarium'], level: 13 },
 

@@ -45,6 +45,9 @@ export function botTurn(g: Game, upgrades = true) {
     if (best) taken.add(best);
     if ((x.campaign ?? null) !== best) g.dispatch({ type: 'setCampaign', id: x.id, campaign: best });
   }
+  // A bakery needs wheat, so one farm for each grows it, as long as another still grows something else.
+  const farms = ix.structures.filter((x) => x.def === 'farm' && isBuilt(x)), ovens = ix.structures.filter((x) => x.def === 'bakery' && isBuilt(x)).length;
+  if (s.crops.includes('wheat') && farms.filter((x) => x.farm!.crop === 'wheat').length < Math.min(ovens, farms.length - 1)) g.dispatch({ type: 'setCrop', id: farms.filter((x) => x.farm!.crop !== 'wheat').at(-1)!.id, crop: 'wheat' });
   // No use starting more than the crews can get to.
   const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;
   if (sites >= crews(s).limit) return;
@@ -56,6 +59,7 @@ export function botTurn(g: Game, upgrades = true) {
   const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'builders', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
   // Things that bring people in, once there is a town for them to visit.
   order.splice(12, 0, 'motel', 'agency', 'fairground', 'station'); order.splice(24, 0, 'hotel', 'airport');
+  order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool');
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
   else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)

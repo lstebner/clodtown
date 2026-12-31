@@ -14,7 +14,7 @@ export { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextL
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,
-  maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
+  daysToSpring, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { isCamp } from './camp';
 export { guideNow, guideSteps, type GuideStep } from './guide';

@@ -255,6 +255,9 @@ export const isBuilt = (x: Structure) => x.buildLeft <= 0;
 export const isShut = (x: Structure) => !!x.begun && !!x.workLeft && !defOf(x).beds;
 export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !isShut(x);
 const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
+/** Open-air places close for the winter, until they are given a roof. */
+export const offSeason = (s: GameState, x: Structure) => !!defOf(x).outdoor && !isTop(x) && seasonOf(s.time) === 'winter';
+export function daysToSpring(t: number) { let n = 0; while (seasonOf(t + n * DAY) !== 'spring') n++; return n; }
 export const topLevel = (x: Structure) => defOf(x).levels ?? MAX_LEVEL;
 /** Whether it has gained its specialty. Big housing can still grow after that. */
 export const isTop = (x: Structure) => x.level >= MAX_LEVEL;

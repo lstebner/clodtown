@@ -6,7 +6,8 @@ import { crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
-import { bedsOf, clockText, defOf, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
+import { MAX_LEVEL } from './config';
+import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -45,6 +46,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   }
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
+  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. A level ${MAX_LEVEL} one has a roof and stays open.`); }
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
   if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
   if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', x.begun ? `upgrade ${workDone(x)}%` : `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
@@ -71,6 +73,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (d.fair && !venueOpen(s, x)) return st('idle', 'closed', s.weather === 'storm' ? 'Closed for the storm' : `The ${nextFair(s.time).fair.name} opens again at 9:00`);
     if (d.fair) return st('good', `${n}/${seatsOf(s, x)} in`, `The ${nextFair(s.time).fair.name} is on, with ${n} of ${seatsOf(s, x)} places taken`);
     if (d.venue.uses && stockTotal(x) < 1) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
+    if (d.outdoor && s.weather === 'storm' && !venueOpen(s, x)) return st('idle', 'closed', 'Closed for the storm');
     if (!venueOpen(s, x)) return st('idle', 'closed', d.venue.free ? 'Closed for the night, or for the storm' : 'Closed until someone is on shift');
     return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
   }

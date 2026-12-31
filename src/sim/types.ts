@@ -5,7 +5,8 @@ export type Good =
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
-  | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair';
+  | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair'
+  | 'swim' | 'skate' | 'golf' | 'baked';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -64,6 +65,8 @@ export interface Person {
   nights?: number; room?: number; stayed?: boolean;
   /** The station or airport they came through, and will leave by. */
   via?: number;
+  /** The kind of place that last lifted their mood, and when that wears off. */
+  lift?: { def: string; until: number };
   id: number; name: string; kind: 'visitor' | 'resident'; star?: string;
   wallet: number; likes: Tag[]; dislikes: Tag[]; jobLike: Category; jobDislike: Category;
   home: number | null; job: number | null; shift: Shift;
