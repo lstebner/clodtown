@@ -39,8 +39,11 @@ function drawTree(leaf: string, bare: boolean): Layer[] {
 }
 const pine = (c: string): Layer[] => [['#8d6440', rects(63, 150, 14, 36)], [c, all(poly(70, 8, 108, 76, 32, 76), poly(70, 44, 118, 120, 22, 120), poly(70, 84, 128, 162, 12, 162))], [tint(c, 0.07), poly(70, 8, 70, 76, 32, 76)]];
 const HAIR = ['#4a2f27', '#e0b05a', '#2a2430', '#b5532f'], SKIN = ['#f2c39b', '#f6d1ae', '#8a5a3c', '#c98d62'];
-function drawPerson(shirt: string, look: number, visitor: boolean): Layer[] {
-  const out: Layer[] = [['#4a4c60', rects(20, 64, 9, 25, 34, 64, 9, 25)], [shirt, poly(22, 38, 41, 38, 49, 71, 14, 71)], [HAIR[look], blobs([[31.5, 23, 17]])], [SKIN[look], blobs([[31.5, 27, 13]])], ['#33283a', blobs([[27, 27, 1.8], [36, 27, 1.8]])]];
+function drawPerson(shirt: string, look: number, visitor: boolean, back = false): Layer[] {
+  const out: Layer[] = [['#4a4c60', rects(20, 64, 9, 25, 34, 64, 9, 25)], [shirt, poly(22, 38, 41, 38, 49, 71, 14, 71)]];
+  // From behind there is only hair, and visitors carry a rucksack.
+  if (back) out.push(...(visitor ? [[tint(shirt, -0.12), rects(23, 43, 17, 20)] as Layer] : []), [SKIN[look], rects(27, 34, 9, 7)], [HAIR[look], blobs([[31.5, 23, 17], [31.5, 27, 14]])]);
+  else out.push([HAIR[look], blobs([[31.5, 23, 17]])], [SKIN[look], blobs([[31.5, 27, 13]])], ['#33283a', blobs([[27, 27, 1.8], [36, 27, 1.8]])]);
   if (visitor) out.push(['#f7ecd0', all(oval(31.5, 15, 21, 4.5), rects(21, 4, 21, 11))], [tint(shirt, -0.08), rects(21, 11, 21, 4)]);
   return out;
 }
@@ -122,11 +125,11 @@ export function makeSheet(shirts: string[]): Sheet {
     g.fillStyle = '#fffdf5'; g.fillText(text, at.x + w / 2, at.y + 35);
     cells[`sign-${k}`] = cell(at, w, 64);
   }
-  // People go last, on an even grid, so a person is just a step along it: shirts across, looks and hats down.
+  // People go last, on an even grid, so a person is just a step along it: shirts and hats across, looks down, then the same again from behind.
   x = 4; y += row + 6; row = 0;
   const px = 64, py = 94, top = y;
-  shirts.forEach((shirt, i) => { for (let look = 0; look < 4; look++) for (const hat of [0, 1]) draw({ x: 4 + (i + hat * shirts.length) * px, y: top + look * py }, px, py, drawPerson(shirt, look, !!hat), 3); });
-  if (top + 4 * py > SHEET) throw new Error('The cut-out sheet is full');
+  shirts.forEach((shirt, i) => { for (let look = 0; look < 8; look++) for (const hat of [0, 1]) draw({ x: 4 + (i + hat * shirts.length) * px, y: top + look * py }, px, py, drawPerson(shirt, look % 4, !!hat, look > 3), 3); });
+  if (top + 8 * py > SHEET) throw new Error('The cut-out sheet is full');
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
   return { texture, cells, people: { first: cell({ x: 4, y: top }, px, py), across: shirts.length } };

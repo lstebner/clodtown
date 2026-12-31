@@ -320,10 +320,11 @@ export class PaperScene {
     // Far away, people are drawn a little larger so they can still be seen.
     const size = Math.max(1, 10 / ((1.75 * this.view.unit) / PITCH)); let n = 0, bikes = 0;
     this.walkers = [];
-    const show = (p: Person, x: number, y: number, z: number, moving: boolean, k = 1) => {
+    /** `way` is where they are heading, if anywhere. Those going away from the camera are seen from behind. */
+    const show = (p: Person, x: number, y: number, z: number, moving: boolean, way?: number, k = 1) => {
       if (n >= max || Math.abs(x - this.view.x) > reach || Math.abs(z - this.view.z) > reach) return;
-      const star = p.star || p.critic ? 1.22 : 1;
-      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -(Math.floor(p.id / across) % 4) * h]);
+      const star = p.star || p.critic ? 1.22 : 1, back = way !== undefined && Math.cos(way - this.view.turn) < -0.35 ? 4 : 0;
+      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h]);
       this.walkers.push({ id: p.id, x, y: y + 0.9 * size, z });
     };
     const inside = new Map<number, number>();
@@ -331,7 +332,7 @@ export class PaperScene {
       if (p.at === null && p.doing !== 'drive') {
         const q = this.mover(`p${p.id}`), bike = !!p.trip && p.trip.len > BIKE_FROM;
         this.travel(q, p.pos, p.trip, bike ? 0.95 : 1.34 + (p.id % 3) * 0.17, ease);
-        show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike);
+        show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike, p.trip ? q.turn : undefined);
         if (bike && bikes < max) this.stand(this.bikes, bikes++, q.x, 0.02, q.z, size, 0);
       } else if (p.at !== null && OPEN_AIR.includes(s.structures[p.at]?.def) && p.doing !== 'sleep') {
         // In the open air, so they can be seen having a nice time.
@@ -341,17 +342,17 @@ export class PaperScene {
         if (x.def === 'lake') {
           const what = lakeActivity(s, p), t = now * 0.0004;
           if (what === 'fish') show(p, cx + Math.cos(a) * 3, 0.14, cz + Math.sin(a) * 2.7, false);
-          else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate'); }
+          else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate', what === 'skate' ? Math.atan2(-Math.sin(b), Math.cos(b)) : undefined); }
         } else if (p.doing === 'work' && x.def !== 'camp') show(p, cx + 2.7 - (i % 3) * 0.7, 0.2, cz + (x.def === 'pool' ? -0.95 : 2.7), false);
         else if (x.def === 'pool') show(p, cx - 1.9 + (i % 5) * 0.95 + Math.sin(now * 0.0005 + i * 2) * 0.35, -0.68, cz - 0.2 + (Math.floor(i / 5) % 3) * 0.9, false);
         else if (x.def === 'karts' && i < KART_PAINT.length) {
           // Drivers and their karts go round together. Everyone else waits at the front.
           const b = now * 0.0014 + (i * Math.PI * 2) / KART_PAINT.length, kx = cx + Math.cos(b) * KART.x, kz = cz + KART.z + Math.sin(b) * KART.d, q = this.mover(`k${x.id}:${i}`);
           q.mesh ??= this.mesh(this.fold(`vkart${i}`, (m) => foldVehicle(m, 'kart', KART_PAINT[i])).card, this.m.lit, this.scene)!;
-          q.mesh.position.set(kx, 0.24, kz); q.mesh.rotation.y = Math.atan2(-Math.sin(b) * KART.x, Math.cos(b) * KART.d); show(p, kx, 0.2, kz, false, 0.85);
+          q.mesh.position.set(kx, 0.24, kz); q.mesh.rotation.y = Math.atan2(-Math.sin(b) * KART.x, Math.cos(b) * KART.d); show(p, kx, 0.2, kz, false, q.mesh.rotation.y, 0.85);
         } else if (x.def === 'karts') show(p, cx - 2.6 + (i % 8) * 0.75, 0.18, cz + 2.8, false);
         else if (x.def === 'zoo') show(p, cx - 1.9 + (i % 7) * 0.65, 0.18, cz + (i < 7 ? 1.75 : -0.2), false);
-        else if (x.def === 'skatepark') { const b = a + now * 0.0009 * (i % 2 ? 1 : -1), r = 1.1 + (i % 3) * 0.4; show(p, cx + Math.cos(b) * r * 1.3, 0.24 + Math.max(0, Math.abs(Math.cos(b)) * r - 1.1) * 1.1, cz + 0.6 + Math.sin(b) * r * 0.9, true); }
+        else if (x.def === 'skatepark') { const b = a + now * 0.0009 * (i % 2 ? 1 : -1), r = 1.1 + (i % 3) * 0.4; show(p, cx + Math.cos(b) * r * 1.3, 0.24 + Math.max(0, Math.abs(Math.cos(b)) * r - 1.1) * 1.1, cz + 0.6 + Math.sin(b) * r * 0.9, true, Math.atan2(-Math.sin(b), Math.cos(b)) + (i % 2 ? 0 : Math.PI)); }
         else show(p, cx + Math.cos(a) * (1.7 + (i % 3) * 0.45), 0.16, cz + 0.5 + Math.sin(a) * (1.5 + (i % 2) * 0.5), false);
       }
     }

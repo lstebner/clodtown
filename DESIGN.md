@@ -434,9 +434,5 @@ changes, skins, or both. How far this goes is still open.
 
 **On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
 
-**Small fixes to make:**
-- On the papercraft map, people walking away from the camera still face it, so they seem to walk backwards. Show their
-  backs instead. `drawPerson` in `paper-kit.ts` only draws a front so far.
-
 **Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound, a taxi company that drives
 tourists around.
