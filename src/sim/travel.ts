@@ -191,7 +191,7 @@ export function announceSeason(s: GameState) {
   const winter = seasonOf(s.time) === 'winter';
   if (winter === (seasonOf(s.time - DAY) === 'winter')) return;
   const n = index(s).structures.filter((x) => defOf(x).outdoor && isBuilt(x) && !isTop(x)).length, many = n === 1 ? 'An outdoor place has' : `${n} outdoor places have`;
-  if (n) log(s, winter ? `${many} closed for the winter. A roof at level ${MAX_LEVEL} would keep ${n === 1 ? 'it' : 'them'} open.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
+  if (n) log(s, winter ? `${many} closed for the winter. From level ${MAX_LEVEL} ${n === 1 ? 'it stays' : 'they stay'} open all year.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
 }
 /** Where visitors come from, for the Town tab. Per day, if today stays as it is. */
 export function visitorNews(s: GameState) {

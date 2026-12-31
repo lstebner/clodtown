@@ -6,7 +6,7 @@ export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
   | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair'
-  | 'swim' | 'skate' | 'golf' | 'baked';
+  | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';

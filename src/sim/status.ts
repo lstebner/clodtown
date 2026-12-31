@@ -46,7 +46,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   }
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
-  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. A level ${MAX_LEVEL} one has a roof and stays open.`); }
+  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. From level ${MAX_LEVEL} it stays open all year.`); }
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
   if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
   if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', x.begun ? `upgrade ${workDone(x)}%` : `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }

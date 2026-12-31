@@ -88,7 +88,7 @@ function Build() {
           return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''} ${wanted === d.id ? 'wanted' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost || !!only} onClick={() => choose(d.id)}>
             <Picture def={d.id}><pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre></Picture>
             <span><b>{d.name}{wanted === d.id && <i class="next">Next</i>}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
-              <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`].filter(Boolean).join(', ')}</small>
+              <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`, d.outdoor && `shut in winter until level ${MAX_LEVEL}`].filter(Boolean).join(', ')}</small>
               <small class="facts">{only ?? `${lumberText(q)}, ${timeText(s.quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build)} to build`}</small></span>
           </button>;
         })}

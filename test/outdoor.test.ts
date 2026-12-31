@@ -26,8 +26,8 @@ function staff(g: Game, x: Structure, n = 2) {
 const WINTER = 36, SUMMER = 14;
 
 describe('open-air places', () => {
-  it('are the pool, the skate park and putt-putt', () => {
-    expect([...OUTDOOR].sort()).toEqual(['pool', 'putt', 'skatepark']);
+  it('are the ones it would be too cold for', () => {
+    expect([...OUTDOOR].sort()).toEqual(['golf', 'karts', 'pool', 'putt', 'skatepark', 'zoo']);
     expect([seasonOf(SUMMER * DAY), seasonOf(WINTER * DAY)]).toEqual(['summer', 'winter']);
     expect([daysToSpring(WINTER * DAY), daysToSpring(47 * DAY)]).toEqual([12, 1]);
   });

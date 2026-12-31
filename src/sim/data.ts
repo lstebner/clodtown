@@ -120,14 +120,18 @@ const list: StructureDef[] = [
 
   def({ id: 'park', name: 'Park', category: 'entertainment', blurb: 'Free, green, and good for the neighbours.', cost: 350, build: 150, venue: { tag: 'nature', price: 0, seats: 16, stay: 50, eat: 0, fun: 26, free: true }, aura: 5, upkeep: 4 }),
   def({ id: 'lake', name: 'Lake', category: 'entertainment', blurb: 'Swim in summer, skate in winter, fish in between. Trucks sell the catch.', cost: 1400, build: 480, venue: { tag: 'nature', price: 0, seats: 30, stay: 70, eat: 0, fun: 45, free: true }, haul: 'fish', storage: 60, aura: 6, upkeep: 6 }),
-  def({ id: 'skatepark', name: 'Skate Park', category: 'entertainment', blurb: 'Free ramps for anyone with a board. Closed in winter.', cost: 800, build: 240, venue: { tag: 'skate', price: 0, seats: 18, stay: 60, eat: 0, fun: 42, free: true }, outdoor: true, upkeep: 6, aura: -1 }),
-  def({ id: 'putt', name: 'Putt-Putt', category: 'entertainment', blurb: 'Nine tiny holes and one windmill. Closed in winter.', cost: 1700, build: 540, jobs: 2, wage: 28, venue: { tag: 'golf', price: 16, seats: 18, stay: 70, eat: 0, fun: 56 }, outdoor: true, upkeep: 10, aura: 2 }),
-  def({ id: 'pool', name: 'Public Pool', category: 'entertainment', blurb: 'Cheap swims that keep the whole town cheerful. Closed in winter.', cost: 2800, build: 780, jobs: 3, wage: 32, venue: { tag: 'swim', price: 6, seats: 34, stay: 90, eat: 0, fun: 66 }, outdoor: true, lift: { label: 'Went swimming', value: 8 }, upkeep: 24, aura: 2 }),
+  def({ id: 'skatepark', name: 'Skate Park', category: 'entertainment', blurb: 'Free ramps for anyone with a board.', cost: 800, build: 240, venue: { tag: 'skate', price: 0, seats: 18, stay: 60, eat: 0, fun: 42, free: true }, outdoor: true, upkeep: 6, aura: -1 }),
+  def({ id: 'putt', name: 'Putt-Putt', category: 'entertainment', blurb: 'Nine tiny holes and one windmill.', cost: 1700, build: 540, jobs: 2, wage: 28, venue: { tag: 'golf', price: 16, seats: 18, stay: 70, eat: 0, fun: 56 }, outdoor: true, upkeep: 10, aura: 2 }),
+  def({ id: 'pool', name: 'Public Pool', category: 'entertainment', blurb: 'Cheap swims that keep the whole town cheerful.', cost: 2800, build: 780, jobs: 3, wage: 32, venue: { tag: 'swim', price: 6, seats: 34, stay: 90, eat: 0, fun: 66 }, outdoor: true, lift: { label: 'Went swimming', value: 8 }, upkeep: 24, aura: 2 }),
   def({ id: 'arcade', name: 'Arcade', category: 'entertainment', blurb: 'Bleeps, bloops, pocket change.', cost: 1100, build: 420, jobs: 2, wage: 28, shifts: ['late', 'early'], venue: { tag: 'games', price: 15, seats: 12, stay: 60, eat: 0, fun: 55 }, upkeep: 10 }),
+  def({ id: 'records', name: 'Record Store', category: 'entertainment', blurb: 'Dusty crates, strong opinions.', cost: 1900, build: 560, jobs: 2, wage: 32, venue: { tag: 'records', price: 20, seats: 10, stay: 45, eat: 0, fun: 44 }, upkeep: 12, aura: 1 }),
+  def({ id: 'karts', name: 'Go-Karts', category: 'entertainment', blurb: 'Loud laps and bumped elbows.', cost: 4200, build: 960, jobs: 3, wage: 34, venue: { tag: 'karts', price: 15, seats: 20, stay: 45, eat: 0, fun: 68 }, outdoor: true, upkeep: 34, aura: -3 }),
   def({ id: 'cinema', name: 'Movie Theater', category: 'entertainment', blurb: 'Two hours in the dark with popcorn.', cost: 2200, build: 720, jobs: 3, wage: 30, shifts: ['late', 'early'], venue: { tag: 'movies', price: 22, seats: 24, stay: 110, eat: 8, fun: 72 }, upkeep: 18, aura: 1 }),
   def({ id: 'sports', name: 'Sports Complex', category: 'entertainment', blurb: 'Big crowds, big noise.', cost: 3600, build: 1000, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'sports', price: 28, seats: 44, stay: 120, eat: 10, fun: 80 }, upkeep: 30, aura: -1 }),
   def({ id: 'casino', name: 'Casino', category: 'entertainment', blurb: 'The house usually wins. You are the house.', cost: 4000, build: 1000, jobs: 5, wage: 42, shifts: ['late', 'early'], venue: { tag: 'gambling', price: 40, seats: 26, stay: 90, eat: 0, fun: 62 }, upkeep: 34, aura: -4 }),
   def({ id: 'aquarium', name: 'Aquarium', category: 'entertainment', blurb: 'A fishtank inside your fishtank.', cost: 13000, build: 1400, jobs: 5, wage: 42, venue: { tag: 'nature', price: 34, seats: 50, stay: 80, eat: 0, fun: 66 }, upkeep: 50, aura: 4 }),
+  def({ id: 'golf', name: 'Golf Club', category: 'entertainment', blurb: 'One hole, played very slowly by people with money.', cost: 15000, build: 1500, jobs: 5, wage: 40, venue: { tag: 'golf', price: 46, seats: 24, stay: 150, eat: 0, fun: 74 }, outdoor: true, upkeep: 90, aura: 5 }),
+  def({ id: 'zoo', name: 'Zoo', category: 'entertainment', blurb: 'An elephant, a giraffe and a gift shop.', cost: 24000, build: 2200, jobs: 8, wage: 38, venue: { tag: 'animals', price: 30, seats: 90, stay: 150, eat: 10, fun: 90 }, outdoor: true, upkeep: 130, aura: 2 }),
   def({ id: 'concert', name: 'Concert Hall', category: 'entertainment', blurb: 'Sold-out nights and long ovations.', cost: 18000, build: 1800, jobs: 7, wage: 50, shifts: ['late', 'early'], venue: { tag: 'music', price: 48, seats: 80, stay: 140, eat: 0, fun: 85 }, upkeep: 70, aura: 2 }),
   def({ id: 'themepark', name: 'Theme Park', category: 'entertainment', blurb: 'Coasters, queues and candy floss.', cost: 32000, build: 2800, jobs: 10, wage: 36, venue: { tag: 'rides', price: 62, seats: 130, stay: 180, eat: 20, fun: 100 }, upkeep: 130, aura: -2 }),
   def({ id: 'fairground', name: 'Fairground', category: 'entertainment', blurb: 'An open field that hosts a fair for one month every season. It runs itself.', cost: 4800, build: 600, venue: { tag: 'fair', price: 18, seats: 60, stay: 100, eat: 25, fun: 70 }, fair: true, upkeep: 20, aura: 2 }),
@@ -156,6 +160,8 @@ const SPECIAL: Record<string, Specialty> = {
   factory: { name: 'Night machines', text: 'Keeps working slowly when nobody is on shift.' },
   food: { name: 'Critically acclaimed', text: 'Attracts critics. A rave review fills the town for a day.' },
   fun: { name: 'Destination', text: 'Draws as many visitors to town as three ordinary places.' },
+  golf: { name: 'Covered range', text: 'Heated bays keep it open all winter, and through storms.' },
+  zoo: { name: 'Winter house', text: 'A glasshouse for the animals keeps it open all winter, and through storms.' },
   outdoor: { name: 'A roof at last', text: 'Stays open all winter, and through storms.' },
   depot: { name: 'Express fleet', text: 'Trucks from here drive 40% faster.' },
   builders: { name: 'Master builders', text: 'Each crew member counts double.' },
@@ -182,7 +188,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   produce: 'fresh produce', meals: 'a proper meal', sweets: 'dessert', groceries: 'groceries', fashion: 'new clothes',
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
   coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
-  swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread',
+  swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread', records: 'some new records', karts: 'a few laps', animals: 'the animals',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -211,6 +217,10 @@ export const COMBOS: Combo[] = [
   { id: 'cone', a: 'pool', b: 'sweets', name: 'Ice Cream Weather' },
   { id: 'kickflip', a: 'skatepark', b: 'arcade', name: 'After School' },
   { id: 'bun', a: 'bakery', b: 'cafe', name: 'Coffee and a Bun' },
+  { id: 'merch', a: 'records', b: 'concert', name: 'Merch Table' },
+  { id: 'pit', a: 'karts', b: 'diner', name: 'Pit Stop' },
+  { id: 'nineteenth', a: 'golf', b: 'winebar', name: 'Nineteenth Hole' },
+  { id: 'dayout', a: 'zoo', b: 'park', name: 'Family Day Out' },
 ];
 
 export interface Fair { name: string; text: string; price: number; eat: number; fun: number; /** How many times more visitors come to town. */ draw: number }
@@ -280,11 +290,15 @@ export const PLANS: PlanDef[] = [
   { id: 'sports', branch: 'fun', after: 'arcade', name: 'Home Team', text: 'Huge crowds.', unlock: ['sports'], level: 6 },
   { id: 'theme', branch: 'fun', after: 'sports', name: 'Hold On Tight', text: 'The biggest draw there is.', unlock: ['themepark'], level: 18 },
   { id: 'putt', branch: 'fun', after: 'arcade', name: 'Mind the Windmill', text: 'Small, cheerful and closed in winter.', unlock: ['putt'], level: 4 },
+  { id: 'karts', branch: 'fun', after: 'putt', name: 'Full Throttle', text: 'Fast, loud and closed in winter.', unlock: ['karts'], level: 8 },
+  { id: 'golf', branch: 'fun', after: 'putt', name: 'Fore!', text: 'A few rich guests at a time, and lovely to live beside.', unlock: ['golf'], level: 14 },
+  { id: 'records', branch: 'fun', after: 'arcade', name: 'Side B', text: 'Small, and good company for a Concert Hall.', unlock: ['records'], level: 5 },
   { id: 'casino', branch: 'fun', after: 'arcade', name: 'High Stakes', text: 'Very profitable, poor neighbour.', unlock: ['casino'], level: 7 },
   { id: 'park', branch: 'fun', name: 'Green Space', text: 'Free, and good for the neighbours.', unlock: ['park'], free: true },
   { id: 'skate', branch: 'fun', after: 'park', name: 'Drop In', text: 'Free fun, but not in winter.', unlock: ['skatepark'], level: 3 },
   { id: 'pool', branch: 'fun', after: 'park', name: 'Making a Splash', text: 'Makes little money, but a swim cheers people up for days.', unlock: ['pool'], level: 5 },
   { id: 'lake', branch: 'fun', after: 'park', name: 'Still Waters', text: 'Swim, skate or fish.', unlock: ['lake'], level: 3, free: true },
+  { id: 'zoo', branch: 'fun', after: 'lake', name: 'Feeding Time', text: 'A big day out. Closed in winter until the animals have a glasshouse.', unlock: ['zoo'], level: 17 },
   { id: 'aquarium', branch: 'fun', after: 'lake', name: 'Deep Blue', text: 'A paying crowd and a pretty neighbour.', unlock: ['aquarium'], level: 13 },
 
   { id: 'warehouse', branch: 'services', name: 'On the Road', text: 'Trucks and shelves.', unlock: ['warehouse'], free: true },

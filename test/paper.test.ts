@@ -37,6 +37,6 @@ describe('papercraft', () => {
   });
   it('folds building sites and vehicles', () => {
     for (const stage of ['waiting', 'ready', 'working'] as const) check(stage, fold((m) => foldSite(m, stage, 6)));
-    for (const kind of ['truck', 'garbage', 'fire', 'bus', 'train', 'plane'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
+    for (const kind of ['truck', 'garbage', 'fire', 'bus', 'train', 'plane', 'kart'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
   });
 });

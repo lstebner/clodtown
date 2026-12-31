@@ -252,8 +252,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   fairground. The two overlap, which makes for the busiest day of the season.
 - **Street life:** tour buses, buskers, balloons, and ducks. Traffic brakes for ducks, except fire engines.
 - **Lakes** change with the season: swimming, fishing, skating.
-- **Open-air places close in winter:** the pool, the skate park and putt-putt (`outdoor` in `data.ts`). They close for
-  storms too. Their specialty is a roof, which keeps them open all year. While they are shut nobody comes to town for them,
+- **Open-air places close in winter:** the pool, skate park, putt-putt, go-karts, golf club and zoo (`outdoor` in `data.ts`). They close for
+  storms too. Their specialty is a roof, or something like it, which keeps them open all year. While they are shut nobody comes to town for them,
   they advertise no jobs, and their staff may take other work, unless the player gave them the job.
 
 ## A new town
@@ -415,9 +415,9 @@ In this order, agreed with Luke:
 1. **Land.** Done. See [Land and roads](#land-and-roads).
 2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
 3. **Tourism.** Done. See [People](#people).
-4. **New places,** a few at a time. Outdoor ones close in winter. Done: public pool, skate park, putt-putt, bakery. Still to
-   come: golf, go-karts, record store, zoo, monuments and statues, solar and wind farms that depend on the weather, water
-   treatment.
+4. **New places,** a few at a time. Outdoor ones close in winter. Done: public pool, skate park, putt-putt, bakery,
+   record store, go-karts, golf, zoo. Still to come: monuments and statues, solar and wind farms that depend on the
+   weather, water treatment.
 
 **Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
 their own map layer that the player builds out.

@@ -8,7 +8,7 @@ import { isPaused, ui } from './store';
 import { GOOD_COLOR, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
-import { foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -30,7 +30,8 @@ const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 204
 interface Entry { x: Structure; key: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
 interface Mover { x: number; z: number; turn: number; seen: number; mesh?: T.Mesh; key?: string }
 /** Places where people stay in sight. */
-const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt'];
+const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
+const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
 export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
@@ -343,6 +344,13 @@ export class PaperScene {
           else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate'); }
         } else if (p.doing === 'work' && x.def !== 'camp') show(p, cx + 2.7 - (i % 3) * 0.7, 0.2, cz + (x.def === 'pool' ? -0.95 : 2.7), false);
         else if (x.def === 'pool') show(p, cx - 1.9 + (i % 5) * 0.95 + Math.sin(now * 0.0005 + i * 2) * 0.35, -0.68, cz - 0.2 + (Math.floor(i / 5) % 3) * 0.9, false);
+        else if (x.def === 'karts' && i < KART_PAINT.length) {
+          // Drivers and their karts go round together. Everyone else waits at the front.
+          const b = now * 0.0014 + (i * Math.PI * 2) / KART_PAINT.length, kx = cx + Math.cos(b) * KART.x, kz = cz + KART.z + Math.sin(b) * KART.d, q = this.mover(`k${x.id}:${i}`);
+          q.mesh ??= this.mesh(this.fold(`vkart${i}`, (m) => foldVehicle(m, 'kart', KART_PAINT[i])).card, this.m.lit, this.scene)!;
+          q.mesh.position.set(kx, 0.24, kz); q.mesh.rotation.y = Math.atan2(-Math.sin(b) * KART.x, Math.cos(b) * KART.d); show(p, kx, 0.2, kz, false, 0.85);
+        } else if (x.def === 'karts') show(p, cx - 2.6 + (i % 8) * 0.75, 0.18, cz + 2.8, false);
+        else if (x.def === 'zoo') show(p, cx - 1.9 + (i % 7) * 0.65, 0.18, cz + (i < 7 ? 1.75 : -0.2), false);
         else if (x.def === 'skatepark') { const b = a + now * 0.0009 * (i % 2 ? 1 : -1), r = 1.1 + (i % 3) * 0.4; show(p, cx + Math.cos(b) * r * 1.3, 0.24 + Math.max(0, Math.abs(Math.cos(b)) * r - 1.1) * 1.1, cz + 0.6 + Math.sin(b) * r * 0.9, true); }
         else show(p, cx + Math.cos(a) * (1.7 + (i % 3) * 0.45), 0.16, cz + 0.5 + Math.sin(a) * (1.5 + (i % 2) * 0.5), false);
       }

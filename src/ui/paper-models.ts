@@ -5,6 +5,8 @@ import { GOOD_COLOR } from './theme';
 import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
 
 const Y = 0.12, HALF = Math.PI / 2;
+/** The middle of the go-kart track: how far it reaches each way from its centre, which is at z. */
+export const KART = { x: 2.05, d: 1.35, z: 0.75 };
 type Recipe = (m: Model, level: number, variant: number) => void;
 const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
 
@@ -186,6 +188,44 @@ const RECIPES: Record<string, Recipe> = {
     for (let i = 0; i < 1 + lv; i++) m.box(-2.4 + i * 1.5, Y + 0.12, 2.65, 0.95, 0.1, 0.42, pick(i, C.pink, C.yellow, C.blue, C.orange)).box(-2.8 + i * 1.5, Y + 0.18, 2.65, 0.1, 0.36, 0.42, C.white);
     if (lv > 1) { parasol(m, -2.75, -0.95, C.red); parasol(m, 2.75, -0.95, C.yellow); }
     if (lv > 2) canopy(m, C.blue, C.white, 3.3);
+  },
+  records(m, lv) {
+    const s = shop(m, 'records', C.navy, C.yellow, { w: 4.6, h: 2.3, awning: C.red });
+    if (lv > 1) tower(m, 0, -1, 3.8, 2.8, lv - 1, 1.5, tint(C.navy, 0.07), C.yellow, 3, s.roof);
+    // A record as tall as a person, on a stand.
+    const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0), r = 1.25; m.box(0, y, -0.7, 1.4, 0.3, 0.6, C.wood);
+    for (const [k, c, d] of [[1, C.dark, 0.14], [0.72, '#5d6078', 0.17], [0.66, C.dark, 0.19], [0.4, C.red, 0.22], [0.08, C.white, 0.26]] as const) m.cyl(0, y + 0.2 + r - d / 2, -0.7, r * k, r * k, d, c, { rx: HALF, seg: 20 });
+    m.cut('note', 1.8, y + 0.7, -0.5, 1.1, { sway: 0.1 }).cut('note', -1.8, y + 1.1, -0.5, 0.9, { sway: 0.12 });
+    for (let i = 0; i < 1 + lv; i++) { const x = -2.4 + i * 0.85; m.box(x, Y, 2.3, 0.7, 0.55, 0.6, C.kraft); for (let k = 0; k < 4; k++) m.box(x - 0.22 + k * 0.15, Y + 0.3, 2.3, 0.06, 0.45, 0.48, pick(i + k, C.teal, C.pink, C.yellow, C.white), { plain: true }); }
+  },
+  karts(m, lv) {
+    const ring = (a: number, b: number, c: string, y: number) => m.lay(() => m.shape(Array.from({ length: 28 }, (_, i): [number, number] => { const t = (i / 28) * Math.PI * 2; return [Math.cos(t) * a, Math.sin(t) * b - KART.z]; }), 0, 0, 0, 0.06, c), y);
+    m.box(0, Y, 0, 6, 0.04, 5.9, '#93c06a'); ring(KART.x + 0.8, KART.d + 0.75, C.white, Y + 0.06); ring(KART.x + 0.68, KART.d + 0.63, C.road, Y + 0.1); ring(KART.x - 0.62, KART.d - 0.58, C.white, Y + 0.13); ring(KART.x - 0.74, KART.d - 0.7, '#93c06a', Y + 0.16);
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) m.box(-0.2 + i * 0.2, Y + 0.13, KART.z + KART.d - 0.5 + k * 0.2, 0.2, 0.02, 0.2, (i + k) % 2 ? C.dark : C.white, { plain: true });
+    for (let i = 0; i < 5; i++) m.cyl(-0.8 + i * 0.4, Y + 0.16, KART.z, 0.24, 0.24, 0.34, i % 2 ? C.white : C.dark, { seg: 9 });
+    m.walls(-1.4, Y, -2.35, 2.9, 1.4, 1, C.red).parapet(-1.4, Y + 1.4, -2.35, 2.9, 1, C.white).door(-2.2, Y, -1.85, C.dark, 0.6, 1.1).win(-1, Y + 0.85, -1.85, 1.3, 0.6, 0, { lit: true }).sign('karts', -1.4, Y + 1.75, -1.8, 0.9, { most: 3 });
+    for (let i = 0; i < 1 + lv; i++) for (let k = 0; k < 2; k++) m.cyl(0.9 + i * 0.52, Y + k * 0.24, -2.45, 0.24, 0.24, 0.24, pick(i + k, C.red, C.white, C.dark), { seg: 9 });
+    if (lv > 1) { for (const x of [-2.75, 2.75]) m.box(x, Y, 2.65, 0.12, 2.1, 0.12, C.white); bunting(m, Y + 2.05, 2.65, 5.4); }
+    if (lv > 2) canopy(m, C.red, C.white, 3.2);
+  },
+  golf(m, lv) {
+    const patch = (x: number, z: number, a: number, b: number, c: string, y: number, glow = 0, k = 3) => m.lay(() => m.shape(Array.from({ length: 22 }, (_, i): [number, number] => { const t = (i / 22) * Math.PI * 2, r = 1 + Math.sin(t * k + 1) * 0.08; return [x + Math.cos(t) * a * r, -z - Math.sin(t) * b * r]; }), 0, 0, 0, 0.05, c, { glow }), y);
+    m.box(0, Y, 0, 6.1, 0.04, 6, '#7fb765'); patch(0.2, 0.9, 2.5, 1.35, '#9ad27f', Y + 0.06); patch(1.5, 0.7, 0.95, 0.8, '#b6e39a', Y + 0.1); patch(-0.4, 2.3, 0.7, 0.34, C.sand, Y + 0.12); patch(2.4, 2.2, 0.5, 0.36, C.sand, Y + 0.12); patch(-1.9, 0.5, 0.75, 0.55, '#ffffff', Y + 0.12, MARK.water, 2);
+    m.cyl(1.5, Y + 0.14, 0.7, 0.12, 0.12, 0.03, C.dark, { seg: 8 }).box(1.5, Y + 0.14, 0.7, 0.05, 1.7, 0.05, C.white).shape([[0, 0], [0.8, -0.26], [0, -0.52]], 1.5, Y + 1.8, 0.7, 0.04, C.red);
+    m.walls(-1.4, Y, -2, 2.9, 1.3 + lv * 0.15, 1.5, C.white).gable(-1.4, Y + 1.3 + lv * 0.15, -2, 3.2, 0.8, 1.8, C.white, C.green, true).door(-1.4, Y, -1.25, C.green, 0.7, 1.1); for (const x of [-2.35, -0.45]) m.win(x, Y + 0.85, -1.25, 0.7, 0.65, 0, { lit: true }); m.sign('golf', -1.4, Y + 1.5 + lv * 0.15, -0.95, 0.75, { most: 2.9 });
+    m.tree(-2.7, 1.9, 2.4, 'pine').tree(2.75, -0.5, 2.6, 'pine'); if (lv < 3) m.tree(1.2, -2.5, 3, 'tree2').tree(2.4, -2.3, 2.7);
+    if (lv > 1) { m.box(-1.2, Y + 0.18, 1.45, 0.9, 0.3, 0.5, C.white).box(-1.2, Y + 1.05, 1.45, 0.95, 0.07, 0.55, C.green); for (const x of [-1.6, -0.8]) m.box(x, Y + 0.4, 1.45, 0.05, 0.68, 0.4, C.dark); for (const x of [-1.5, -0.9]) for (const z of [1.2, 1.7]) m.cyl(x, Y + 0.08, z, 0.13, 0.13, 0.1, C.dark, { rx: HALF, seg: 8 }); m.cut('flowers', 0.6, Y, -1.1, 0.55); }
+    if (lv > 2) { for (let i = 0; i < 4; i++) m.box(0.4 + i * 0.83, Y, -2.1, 0.09, 1.7, 1.5, C.wood); m.box(1.65, Y, -2.85, 2.6, 1.7, 0.1, C.cream, { glow: MARK.lantern }).box(1.65, Y + 1.7, -2, 2.9, 0.12, 1.9, C.green, { rx: 0.12 }).bulbs(1.65, Y + 1.6, -1.15, 2.6, 6); for (let i = 0; i < 3; i++) m.box(0.82 + i * 0.83, Y, -1.9, 0.6, 0.06, 0.9, '#7cc07a', { plain: true }); }
+  },
+  zoo(m, lv) {
+    // Paths between the pens, with a gate at the front.
+    m.box(0, Y, 0, 6.1, 0.03, 6, C.sand); const pen = (x: number, z: number, w: number, d: number, c: string) => { m.box(x, Y, z, w, 0.08, d, c, { plain: true }); for (let i = 0; i <= Math.round(w / 0.45); i++) m.box(x - w / 2 + (i * w) / Math.round(w / 0.45), Y, z + d / 2, 0.07, 0.55, 0.07, C.wood); for (const q of [0.22, 0.45]) m.box(x, Y + q, z + d / 2, w, 0.06, 0.05, C.wood); for (const q of [-1, 1]) m.box(x + (q * w) / 2, Y + 0.45, z, 0.05, 0.06, d, C.wood); };
+    pen(-1.6, -1.7, 2.7, 2.3, '#93c06a'); m.cut('elephant', -1.7, Y + 0.08, -1.7, 1.75).tree(-2.6, -2.5, 2.5);
+    if (lv < 3) { pen(1.6, -1.7, 2.6, 2.3, '#c7cf86'); m.cut('giraffe', 1.4, Y + 0.08, -1.7, 2.9).tree(2.5, -2.5, 2.8, 'tree2'); }
+    else { m.box(1.6, Y, -1.7, 2.9, 0.4, 2.5, C.white).box(1.6, Y + 0.4, -1.7, 2.7, 2.1, 2.3, C.glass, { glow: 0.5 }).gable(1.6, Y + 2.5, -1.7, 2.9, 0.8, 2.6, C.glass, C.white, true); for (const x of [0.25, 1.15, 2.05, 2.95]) m.box(x, Y + 0.4, -0.53, 0.08, 2.1, 0.06, C.white); m.cut('giraffe', 1.5, Y + 0.15, -0.44, 2.35).cut('bush', 2.5, Y + 0.1, -0.42, 0.7); }
+    if (lv > 1) { pen(-2, 0.75, 1.8, 1.2, '#dff0f6'); m.sheetAt(-2.3, Y + 0.1, 0.75, 0.9, 0.8, '#ffffff', MARK.water); for (const [x, z, h] of [[-1.7, 0.6, 0.75], [-1.35, 0.85, 0.65], [-2.5, 0.45, 0.6]]) m.cut('penguin', x, Y + 0.08, z, h); pen(2, 0.75, 1.8, 1.2, '#e3c98a'); m.cut('lion', 2, Y + 0.08, 0.7, 1.05); }
+    else { m.cut('bush', -2.3, Y, 0.8, 0.8).cut('bush', 2.3, Y, 0.8, 0.8).cut('flowers', -1.5, Y, 1, 0.5); }
+    for (const x of [-1.25, 1.25]) m.box(x, Y, 2.65, 0.45, 2.1, 0.45, C.brick).box(x, Y + 2.1, 2.65, 0.6, 0.14, 0.6, C.cream); m.box(0, Y + 1.85, 2.65, 2.2, 0.2, 0.25, C.wood).sign('zoo', 0, Y + 1.95, 2.8, 1); fence(m, -2.9, -1.6, 2.75, C.wood); fence(m, 1.6, 2.9, 2.75, C.wood);
   },
   sweets(m, lv) {
     const s = shop(m, 'sweets', C.pink, C.white, { w: 4.4, awning: C.plum });
@@ -399,7 +439,12 @@ export function foldSite(m: Model, stage: 'waiting' | 'ready' | 'working', heigh
 }
 
 // ---- things that drive. Forward is +z.
-export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane', cargo?: string) {
+export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'kart', cargo?: string) {
+  if (kind === 'kart') {
+    m.box(0, 0.12, 0, 0.62, 0.22, 1.1, cargo ?? C.red).box(0, 0.12, 0.62, 0.8, 0.12, 0.2, C.white).box(0, 0.3, -0.42, 0.56, 0.42, 0.14, C.dark).box(0, 0.36, 0.34, 0.3, 0.16, 0.08, C.dark);
+    for (const z of [-0.38, 0.38]) for (const x of [-0.4, 0.4]) m.cyl(x, 0.02, z, 0.17, 0.17, 0.16, C.dark, { rz: HALF, seg: 8 });
+    return m;
+  }
   if (kind === 'train') {
     m.box(0, 0.25, 0.75, 0.85, 0.75, 0.9, C.red).box(0, 0.25, 0.42, 0.85, 1.15, 0.4, C.red).box(0, 1.38, 0.42, 0.98, 0.1, 0.55, C.dark).cyl(0, 0.95, 0.95, 0.17, 0.1, 0.42, C.dark, { seg: 8 }).box(0, 0.45, 1.21, 0.4, 0.3, 0.05, '#fff2c4', { glow: 1.2 }).box(0, 0.3, -0.65, 0.88, 1, 1.35, C.yellow).box(0, 1.3, -0.65, 0.98, 0.1, 1.45, C.white);
     for (const z of [-1, -0.35]) for (const x of [1, -1]) m.win(x * 0.44, 0.9, z, 0.42, 0.42, x * HALF, { lit: true, bars: false }); for (const z of [-1, -0.3, 0.5, 0.95]) for (const x of [-0.4, 0.4]) m.cyl(x, -0.02, z, 0.2, 0.2, 0.1, C.dark, { rz: HALF, seg: 9 });
