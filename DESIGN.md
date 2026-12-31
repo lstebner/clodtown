@@ -12,7 +12,9 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | Goods, crops, buildings, specialties, combos, cards, goals, districts, names | `src/sim/data.ts` |
 | The shape of saved state, and every command and event | `src/sim/types.ts` |
 | What the UI is allowed to use | `src/sim/index.ts` |
-| ASCII art, colours, icons | `src/ui/theme.ts` |
+| How each building is folded from card | `src/ui/paper-models.ts` |
+| Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
+| ASCII art, interface colours, icons | `src/ui/theme.ts` |
 
 Update this file when a rule or a decision changes, not when a number does.
 
@@ -31,7 +33,9 @@ Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Ti
 4. **Every problem is legible.** If something is stuck, it says why and what would fix it. A new rule that
    can hold something up needs a status message to go with it.
 
-Look: CSS boxes with a little ASCII art, styled after highway signs. No pixel art.
+Look: **a papercraft model of a town,** in 3D, standing on a cutting mat. Buildings are folded card with pale edges.
+People, trees and signs are flat cut-outs with a white border. The buttons and panels around it are styled after
+highway signs. The original look, CSS boxes with a little ASCII art, is still there as the classic map.
 
 ## Words
 - **Block:** one square of land, holding one structure. **District:** a rectangle of blocks. **Old Town** is the first.
@@ -223,12 +227,17 @@ farm already there.
 ## Interface
 - **Layout:** status bar on top, map in the middle, panel at the side, news along the edge. The panel has five tabs
   (Build, Town, People, Trade, Bank), or shows whatever is selected.
-- **Tiles** show the art, name, level and a short status. The panel has the full sentence. Both come from
-  `status.ts`, so the wording lives in one place.
+- **The map** shows what is going on by itself where it can: crops grow in rows, a site rises inside its scaffold,
+  windows light up when someone is in, litter piles up. Card tags cover the rest. Problems and building sites always
+  have one. Everything else shows its tag under the pointer, when selected, or when reached with the keyboard.
+- **While placing,** buildings fold down so none hides an empty block, and each empty block says how it looks there.
+- **Map style** is in the town menu: Papercraft or Classic. A device that can't do 3D gets Classic by itself.
+- **Status** is short on the map and a full sentence in the panel. Both come from `status.ts`, so the wording lives in
+  one place.
 - **Before spending,** the player sees the price, where the lumber comes from, how long it takes, and what it adds.
 - **When a command is refused,** the reason is shown in plain words.
 - **On a phone** the map fills the screen, tabs sit at the bottom, and the panel is a sheet that slides up: closed,
-  half or full. On its side, a phone keeps the side panel. Drag to look around, pinch to zoom.
+  half or full. On its side, a phone keeps the side panel. Drag to look around, pinch to zoom, twist to turn.
 - **On touch screens** the first tap marks a block and a button confirms, so nobody builds by accident. Buttons
   should be big enough for a thumb.
 - **Charts** never rely on colour alone.
@@ -236,7 +245,7 @@ farm already there.
 ## Architecture
 ```
 src/sim/   rules and state. Plain TypeScript: no DOM, no timers, no outside randomness.
-src/ui/    Preact and CSS. Reads state, sends commands.
+src/ui/    Preact, CSS and Three.js. Reads state, sends commands.
 scripts/   a bot that plays, for balancing and long tests.
 ```
 **The boundary is the most important rule in the code.** The UI imports only from the sim's `index.ts`. The sim never
@@ -271,14 +280,28 @@ one tick must count them live.
 | UI file | Holds |
 |---|---|
 | `store.ts` | UI-only state, the clock, saving, sending commands |
-| `Map.tsx` | The map, zoom and drag, and the movement layer |
+| `Map.tsx` | What surrounds the map (guide, speeds, districts), and the whole classic map |
+| `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
+| `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, pictures for the panels |
+| `paper-models.ts` | A recipe for each building, field, site and vehicle |
+| `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
+| `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Panel.tsx` | Tabs, and the panels for whatever is selected |
 | `History.tsx` | Records and charts |
 | `main.tsx` | Page layout, top bar, dialogs |
 
-**Drawing.** The page redraws a few times a second. People and vehicles are plain elements moved every frame, outside
-Preact, and eased between ticks. Only what is on screen is drawn. A test runs a full six-district city and checks it can
-keep up with top speed.
+**Drawing.** The panels and tags redraw a few times a second. People and vehicles move every frame, outside Preact, and
+are eased between ticks. A test runs a full six-district city and checks that the rules can keep up with top speed.
+
+**Drawing in papercraft**
+- Everything is made in code. There are no model or image files. Each building is one mesh of card and one of cut-outs,
+  folded once for each type, level and variant, then shared.
+- The ground is folded again only when land or buildings change.
+- Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
+- The map loads separately, so the classic map never downloads the 3D library.
+- It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
+  quality by itself, a step at a time.
+- People and trees are flat, so the camera can only turn and tilt so far.
 
 **Saves** live in the browser, written after each command and every few seconds. They carry a version.
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
@@ -289,7 +312,7 @@ keep up with top speed.
   migration does.
 
 ## Working on it
-- **Adding a building:** a row in `data.ts` and a picture in `theme.ts`, plus a card or level that unlocks it. Most of
+- **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a card or level that unlocks it. Most of
   the rest follows from its category and fields. Add it to the bot's list too, or balance runs will never build it.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
@@ -300,7 +323,7 @@ keep up with top speed.
   a long time, so a test about anything else should finish its sites directly instead of waiting for them.
 - **The phone layout** is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
 - **Preact 11 differs from React:** numeric styles don't get `px` added.
-- Check visible changes in a browser, at desktop and phone size.
+- Check visible changes in a browser, at desktop and phone size, and in Firefox as well as Chrome.
 
 ## Decisions
 Settled with Luke. Ask before going against one.
@@ -317,12 +340,17 @@ Settled with Luke. Ask before going against one.
 | Do places close for upgrades? | Businesses do. Homes don't. |
 | How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Not built yet. |
+| What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
+| Where will it be released? | iOS, Android, the web and desktop. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 
 **Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
 several towns, and whether to rename the game Clodtown, like its repository.
 
 ## Known limits
+- **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
+  desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
+- **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
 - **Trips assume a full grid of roads.** Step 1 of the roadmap needs real pathfinding.
 - **Cards run out.** Each can be taken once. After that, offers are small cash grants. Step 2 fixes this.
 - **Visitor numbers hit a limit** in large towns. Step 3 raises it.

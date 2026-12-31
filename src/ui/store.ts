@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Game, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, type Mood, type Opening } from '../sim';
+import { Game, canBuyLand, cell, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, type Mood, type Opening } from '../sim';
 
 export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 const KEY = 'modtown-save';
 const BACKUP = 'modtown-backup';
+/** Which map to draw: folded card in 3D, or the original ASCII tiles. Kept apart from the save, because it belongs to the device. */
+export type Look = 'paper' | 'ascii';
+const LOOK = 'modtown-look';
+const storedLook = (() => { try { return localStorage.getItem(LOOK); } catch { return null; } })();
 
 const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })();
 const loaded = saved ? Game.load(saved) : null;
@@ -22,6 +26,7 @@ export const ui = {
   spot: null as { c: number; r: number } | null,
   dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'menu' | 'history' | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
+  look: (storedLook === 'ascii' ? 'ascii' : 'paper') as Look,
   /** Level to announce over the map, briefly. */
   banner: 0,
   /** Fraction of the way to the next tick, for smooth movement. */
@@ -52,6 +57,20 @@ export function useUi() {
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
   return ui;
+}
+
+export function setLook(look: Look) {
+  try { localStorage.setItem(LOOK, look); } catch { /* it will be asked for again next time */ }
+  set({ look });
+}
+/** A click on an empty block: builds there, offers the land, or opens the build list. */
+export function pickLot(c: number, r: number) {
+  const s = ui.game.state;
+  if (!s.owned[cell(c, r)]) { if (canBuyLand(s, c, r)) set({ selection: { kind: 'lot', c, r }, placing: null }); return; }
+  if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, tab: 'build' });
+  // A finger is easy to misplace, so the first tap only marks the block.
+  if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
+  if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
 }
 
 let toastId = 0;

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, topLevel, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
+  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, topLevel, streetName, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, colorOf, lakeArt, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
-import { isPhone, isTouch, onSim, send, set, tap, ui, useUi } from './store';
+import { FLAMES, colorOf, isLit, lakeArt, nightness, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { isPhone, isTouch, onSim, pickLot, send, set, tap, ui, useUi } from './store';
+import { PaperMap, paper } from './Paper';
 
 const ROAD = 0.2;
 /** Pixels per block, shared with the movement layer. */
@@ -23,17 +24,9 @@ export function lakePicture(x: Structure) {
   return lakeArt(Math.floor(s.time / 12), people, frozen);
 }
 
-/** 0 at midday, 1 in the dead of night. */
-export function nightness(t: number) {
-  const m = minuteOf(t), ramp = (a: number, b: number) => clamp((m - a) / (b - a), 0, 1);
-  const sun = sunOf(t);
-  return Math.round((m < 720 ? 1 - ramp(sun.rise - 60, sun.rise + 60) : ramp(sun.set - 90, sun.set + 60)) * 20) / 20;
-}
-
 function Tile({ x }: { x: Structure }) {
-  const s = ui.game.state, st = statusOf(s, x), d = defOf(x), night = nightness(s.time) > 0.45;
-  const beds = d.beds && index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep');
-  const lit = night && !x.repairLeft && x.buildLeft <= 0 && (beds || (!d.beds && st.tone === 'good' && !x.farm && !d.venue?.free));
+  const s = ui.game.state, st = statusOf(s, x), d = defOf(x);
+  const lit = isLit(s, x, st.tone);
   const sel = ui.selection;
   const on = sel?.kind === 'structure' && sel.id === x.id;
   const watched = sel?.kind === 'person' && s.people[sel.id]?.at === x.id;
@@ -61,21 +54,15 @@ function Lot({ c, r }: { c: number; r: number }) {
     const buy = canBuyLand(s, c, r), pic = <pre aria-hidden="true">{WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
     if (!buy) return <div class="lot wild" style={at}>{pic}</div>;
     return (
-      <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => set({ selection: { kind: 'lot', c, r }, placing: null })} aria-label={`Land for sale, column ${c + 1}, row ${r + 1}`}>
+      <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Land for sale, column ${c + 1}, row ${r + 1}`}>
         {pic}<span>${landCost(s)}</span>
       </button>
     );
   }
   const looks = Math.round(appealAt(s, c, r));
   const waiting = ui.spot?.c === c && ui.spot.r === r;
-  const click = () => {
-    if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, tab: 'build' });
-    // A finger is easy to misplace, so the first tap only marks the block.
-    if (isTouch() && !waiting) return set({ spot: { c, r } });
-    if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
-  };
   return (
-    <button class={`lot ${ui.placing ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={click} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
+    <button class={`lot ${ui.placing ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
       {ui.placing ? <><b>{STRUCTURES[ui.placing].name}</b><span>looks {looks > 0 ? '+' : ''}{looks}</span></> : <b>+</b>}
     </button>
   );
@@ -165,6 +152,7 @@ function drawVehicle(v: Vehicle) {
   place(q, v.pos, v.trip, 0.025, v.pace);
 }
 export function drawFrame() {
+  if (ui.look === 'paper') return paper.draw();
   if (!layer) return;
   const s = ui.game.state;
   frameNo++;
@@ -201,6 +189,7 @@ function scrollTo(p: Point, smooth: boolean) {
 }
 /** Brings a place into view. Leaves the map alone if it is already visible. */
 export function lookAt(p: Point, always = false) {
+  if (ui.look === 'paper') return paper.lookAt(p, always);
   if (!screen) return;
   const map = screen.firstElementChild as HTMLElement, t = px(p), x = map.offsetLeft + t.x - screen.scrollLeft, y = map.offsetTop + t.y - screen.scrollTop, edge = 50, foot = isPhone() ? 105 : edge; // the floating controls cover the foot of a phone's map
   if (!always && x > edge && y > edge && x < screen.clientWidth - edge && y < screen.clientHeight - foot) return;
@@ -268,7 +257,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     box.current!.addEventListener('touchstart', touch, { passive: false });
     box.current!.addEventListener('touchmove', touch, { passive: false });
     box.current!.addEventListener('touchend', lift);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); layer = screen = null; for (const q of sprites.values()) q.el.remove(); sprites.clear(); };
   }, []);
   useLayoutEffect(() => { scrollTo(centre, false); look(false); }, [u, b.c0, b.c1, b.r0, b.r1]);
 
@@ -346,9 +335,10 @@ const ZOOM = [0.3, 2];
 export function Stage() {
   const { game } = useUi(), s = game.state, [zoom, set1] = useState(1);
   const setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), ZOOM[0], ZOOM[1]));
-  const b = openBounds(s), here = districtAt(Math.floor(centre.x), Math.floor(centre.y))?.id;
+  const b = openBounds(s), folded = ui.look === 'paper', mid = folded ? paper.centre() : centre, here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id;
   const wide = b.c1 - b.c0 > COLS || b.r1 - b.r0 > ROWS;
-  const fitAll = () => { centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.floor(fitUnit) / baseUnit); };
+  const zoomBy = (k: number) => (folded ? paper.zoom(k) : setZoom((z) => z * k));
+  const fitAll = () => { if (folded) return paper.fitAll(); centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.floor(fitUnit) / baseUnit); };
   // The sheet takes room from the map, so bring whatever was picked back into view.
   const sel = ui.selection, key = sel ? JSON.stringify(sel) : '';
   useEffect(() => {
@@ -358,14 +348,14 @@ export function Stage() {
     if (at) setTimeout(() => lookAt(at), 60);
   }, [key, ui.sheet]);
   const zoomer = <div class="zoom" role="group" aria-label="Zoom">
-    <button aria-label="Zoom out" onClick={() => setZoom((z) => z / 1.3)}>-</button>
+    <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}>-</button>
     <button aria-label="Whole town" onClick={fitAll}><span class="wide">Whole town</span><span class="slim">All</span></button>
-    <button aria-label="Zoom in" onClick={() => setZoom((z) => z * 1.3)}>+</button>
+    <button aria-label="Zoom in" onClick={() => zoomBy(1.3)}>+</button>
   </div>;
   return <div class="stage">
     <Guide />
     <div class="mapwrap">
-      <TownMap zoom={zoom} setZoom={setZoom} />
+      {folded ? <PaperMap /> : <TownMap zoom={zoom} setZoom={setZoom} />}
       <div class="toasts" role="status">{ui.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div>
       <div class="thumbs">{ui.placing ? <Placing /> : <><Speeds />{zoomer}</>}</div>
     </div>

@@ -12,4 +12,7 @@ npm run balance    # a bot plays 3 towns and prints their numbers (-- 60 for 60 
 
 - New structures, crops, combos, cards and goals: `src/sim/data.ts`
 - Speeds, wages, map size, calendar: `src/sim/config.ts`
-- ASCII art and colours: `src/ui/theme.ts`, layout: `src/ui/style.css`
+- Papercraft buildings: `src/ui/paper-models.ts`, cut-outs and paper colours: `src/ui/paper-kit.ts`
+- ASCII art and interface colours: `src/ui/theme.ts`, layout: `src/ui/style.css`
+
+To try it on a phone on the same network, run `npm run dev -- --host` and open the address it prints.

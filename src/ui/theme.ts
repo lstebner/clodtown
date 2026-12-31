@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import type { Category, Good, SceneKind, Structure, Weather } from '../sim';
+import { clamp, defOf, index, minuteOf, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -241,5 +241,19 @@ export const WEATHER: Record<Weather, { icon: string; label: string }> = {
   storm: { icon: '/z/', label: 'Storm' }, snow: { icon: '***', label: 'Snow' },
 };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
-const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
+export const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
 export const shirt = (id: number) => SHIRTS[id % SHIRTS.length];
+
+/** 0 at midday, 1 in the dead of night. */
+export function nightAmount(t: number) {
+  const m = minuteOf(t), ramp = (a: number, b: number) => clamp((m - a) / (b - a), 0, 1), sun = sunOf(t);
+  return m < 720 ? 1 - ramp(sun.rise - 60, sun.rise + 60) : ramp(sun.set - 90, sun.set + 60);
+}
+/** The same in steps, so CSS doesn't change on every redraw. */
+export const nightness = (t: number) => Math.round(nightAmount(t) * 20) / 20;
+/** Whether anyone has the lights on, once it is dark. */
+export function isLit(s: GameState, x: Structure, tone: Tone) {
+  const d = defOf(x);
+  if (nightAmount(s.time) <= 0.42 || x.repairLeft || x.buildLeft > 0) return false;
+  return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
+}

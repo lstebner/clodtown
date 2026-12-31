@@ -1,0 +1,306 @@
+/** How to fold each thing in town. Restyle freely: no game rules live here.
+    A block's middle is 0,0 and its street is at +z. Keep models within 3.1 of the middle, so the pavement stays clear. */
+import { STRUCTURES, type Farm, type Good, type VehicleKind } from '../sim';
+import { GOOD_COLOR } from './theme';
+import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
+
+const Y = 0.12, HALF = Math.PI / 2;
+type Recipe = (m: Model, level: number, variant: number) => void;
+const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
+
+// ---- parts that several buildings share
+/** Storeys of windows with a flat roof. Returns the height of the roof. */
+function tower(m: Model, x: number, z: number, w: number, d: number, floors: number, fh: number, wall: string, trim: string, cols: number, y = Y, sides?: number) {
+  m.walls(x, y, z, w, floors * fh, d, wall);
+  for (let i = 0; i < floors; i++) if (i || y > 1) m.facade(x, z, w, d, y + (i + 0.55) * fh, cols, Math.min(0.95, (w / cols) * 0.62), fh * 0.6, { sides });
+  return m.parapet(x, y + floors * fh, z, w, d, trim), y + floors * fh + 0.38;
+}
+const ac = (m: Model, x: number, y: number, z: number) => m.box(x, y, z, 0.9, 0.5, 0.7, C.metal);
+const tank = (m: Model, x: number, y: number, z: number) => { for (const [a, b] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) m.box(x + a, y, z + b, 0.1, 0.5, 0.1, C.dark); m.cyl(x, y + 0.5, z, 0.55, 0.55, 0.95, C.wood).cyl(x, y + 1.45, z, 0.03, 0.7, 0.5, C.red); };
+const roofGarden = (m: Model, x: number, y: number, z: number, w: number, d: number) => { m.box(x, y, z, w - 0.5, 0.12, d - 0.5, '#93c06a', { plain: true }); for (const q of [-1, 0, 1]) m.cut('bush', x + (q * w) / 3.4, y + 0.1, z + 0.3, 0.9); m.tree(x + w / 4, z - d / 5, 1.7, 'tree', y + 0.1); };
+const chimney = (m: Model, x: number, y: number, z: number, h = 1, c: string = C.brick) => m.box(x, y, z, 0.5, h, 0.5, c).box(x, y + h, z, 0.64, 0.14, 0.64, C.cream);
+const parasol = (m: Model, x: number, z: number, c: string, y = Y) => m.cyl(x, y, z, 0.05, 0.05, 1.5, C.white, { seg: 6 }).cyl(x, y + 1.4, z, 0.04, 0.85, 0.42, c, { seg: 8 }).cyl(x, y + 0.6, z, 0.4, 0.4, 0.07, C.white, { seg: 10 });
+const fence = (m: Model, x0: number, x1: number, z: number, c: string = C.white) => { for (let x = x0; x <= x1 + 0.01; x += 0.6) m.box(x, Y, z, 0.12, 0.7, 0.1, c); m.box((x0 + x1) / 2, Y + 0.38, z, x1 - x0, 0.1, 0.06, c); };
+const hedge = (m: Model, xs: number[], z = 2.75, h = 0.75) => { for (const x of xs) m.cut('bush', x, Y, z, h, { sway: 0.02 }); };
+const crates = (m: Model, x: number, z: number, n: number) => { for (const [a, b, c] of [[0, 0, 0], [0.75, 0.05, 0], [0.35, 0, 0.62], [1.5, 0, 0], [1.1, 0.05, 0.62]].slice(0, n)) m.box(x + a, Y + c, z + b, 0.68, 0.62, 0.66, C.kraft); };
+const smokestack = (m: Model, x: number, z: number, h: number, c: string = C.brick) => m.cyl(x, Y, z, 0.32, 0.46, h, c).cyl(x, Y + h - 0.5, z, 0.37, 0.38, 0.28, C.white).cut('smoke', x + 0.35, Y + h + 0.1, z, 1.3, { sway: 0.16 });
+const bunting = (m: Model, y: number, z: number, w: number) => { const n = Math.round(w / 0.5); for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * w, dip = Math.sin(((i + 0.5) / n) * Math.PI) * 0.35; m.shape([[-0.18, 0], [0.18, 0], [0, -0.4]], x, y - dip, z, 0.04, pick(i, C.red, C.yellow, C.teal, C.plum)); } };
+/** A name board above a shop front, with the front it belongs to. */
+function shop(m: Model, name: SignName, wall: string, trim: string, o: { w?: number; d?: number; h?: number; awning?: string; z?: number } = {}) {
+  const w = o.w ?? 4.8, d = o.d ?? 3.7, h = o.h ?? 2.3, z = o.z ?? -0.7, front = z + d / 2;
+  m.walls(0, Y, z, w, h, d, wall).box(0, Y, z, w + 0.1, 0.5, d + 0.1, trim).parapet(0, Y + h, z, w, d, trim);
+  for (const q of [-1, 1]) m.win(q * w * 0.31, Y + 1.25, front, w * 0.29, 1.05, 0, { lit: true });
+  m.win(w / 2, Y + 1.3, z, d * 0.45, 0.95, HALF, { lit: true }).win(-w / 2, Y + 1.3, z, d * 0.45, 0.95, -HALF, { lit: true });
+  m.door(0, Y, front, trim);
+  if (o.awning) m.awning(0, Y + 1.95, front, w, o.awning);
+  m.sign(name, 0, Y + h + 0.02, front + 0.28, 0.95, { most: w });
+  return { front, roof: Y + h + 0.38, w, d, z };
+}
+/** A shed with a saw-tooth or pointed roof, a loading door and a name. */
+function works(m: Model, name: SignName, wall: string, roof: string, level: number, o: { stacks?: number; door?: string } = {}) {
+  const teeth = Math.min(4, level + 1), w = 5.4;
+  m.walls(0, Y, -0.9, w, 2.4, 3.8, wall);
+  for (let i = 0; i < teeth; i++) { const x = ((i + 0.5) / teeth - 0.5) * w, a = w / teeth; m.shape([[-a / 2, 0], [a / 2, 0], [a / 2, 1.05]], x, Y + 2.4, -0.9, 3.9, roof).win(x + a / 2 - 0.02, Y + 2.88, -0.9, 3, 0.6, HALF, { lit: true, bars: false }); }
+  m.box(-1.3, Y, 1.02, 1.7, 1.8, 0.14, o.door ?? C.yellow).box(-1.3, Y, 1.08, 1.4, 1.6, 0.12, C.white);
+  for (const x of [0.7, 1.9]) m.win(x, Y + 1.2, 1, 0.85, 0.85);
+  m.facade(0, -0.9, w, 3.8, Y + 1.2, 0, 0.8, 0.8, { sides: 2 });
+  m.sign(name, 0, Y + 1.95, 1.14, 0.8, { most: 3.4 });
+  for (let i = 0; i < (o.stacks ?? 1) + (level > 2 ? 1 : 0); i++) smokestack(m, 2.2 - i * 1.1, -2.4, 4.6 + i * 0.5);
+}
+
+const RECIPES: Record<string, Recipe> = {
+  // ---- homes
+  camp(m, _, v) {
+    [[-2, -1.6], [0.3, -2], [2.2, -1.1], [-2.2, 1], [2, 1.5]].forEach(([x, z], i) => { m.shape([[-0.95, 0], [0, 1.5], [0.95, 0]], x, Y, z, 1.7, pick(i + v, C.orange, C.teal, C.yellow, C.plum, C.blue), { glow: MARK.lantern }).shape([[-0.3, 0], [0, 0.85], [0.3, 0]], x, Y, z + 0.87, 0.04, C.dark); });
+    for (let i = 0; i < 6; i++) m.ball(Math.cos(i) * 0.5, Y, 0.4 + Math.sin(i) * 0.5, 0.17, C.slate);
+    m.cut('flame', 0, Y, 0.4, 0.9, { glow: 1, sway: 0.05 });
+  },
+  house(m, lv, v) {
+    const wall = pick(v, C.cream, C.peach, C.sage), roof = pick(v, C.red, C.blue, C.teal), w = lv > 1 ? 3.6 : 3.2;
+    m.walls(-0.5, Y, -0.9, w, lv > 1 ? 3.2 : 1.9, 2.9, wall).gable(-0.5, Y + (lv > 1 ? 3.2 : 1.9), -0.9, w + 0.7, 1.5, 3.4, wall, roof);
+    if (lv > 1) { m.win(-1.3, Y + 2.4, 0.55, 0.8, 0.8).win(0.3, Y + 2.4, 0.55, 0.8, 0.8).walls(1.9, Y, -0.7, 1.7, 1.7, 2.3, tint(wall, -0.05)).gable(1.9, Y + 1.7, -0.7, 2.1, 0.8, 2.7, wall, roof); m.win(1.9, Y + 0.95, 0.45, 0.8, 0.8); }
+    m.door(-0.5, Y, 0.55, roof).win(-1.5, Y + 1.05, 0.55, 0.75, 0.85).win(0.5, Y + 1.05, 0.55, 0.75, 0.85).win(-0.5, Y + (lv > 1 ? 3.75 : 2.45), 0.5, 0.5, 0.5, 0, { lit: true });
+    chimney(m, 0.4, Y + (lv > 1 ? 3.7 : 2.4), -1.6, 1.3); fence(m, -2.9, -1.1, 2.75); fence(m, 0.1, 2.9, 2.75);
+    m.cut('flowers', -2, Y, 2.1, 0.6).cut('flowers', 1.2, Y, 2.1, 0.6).tree(2.3, 1.7, 2.6, pick(v, 'tree', 'tree2'));
+    if (lv > 2) { m.box(1.9, Y, 1.3, 1.8, 0.14, 1.6, C.wood); m.cut('bush', -2.6, Y, 0.6, 0.9).cut('star', -0.5, Y + 4.75, -0.2, 0.8); }
+  },
+  apartment(m, lv, v) {
+    const wall = pick(v, C.brick, C.peach, C.sage), w = lv > 3 ? 5.6 : 4.8, floors = lv + 2;
+    const top = tower(m, 0, -0.9, w, 3.9, floors, 1.65, wall, C.cream, lv > 3 ? 4 : 3);
+    m.box(0, Y, -0.9, w + 0.14, 0.45, 4.04, C.cream).door(0, Y, 1.05, C.teal, 1, 1.45);
+    for (const x of [-1.6, 1.6]) m.win(x, Y + 1.05, 1.05, 1, 0.95);
+    m.box(0, Y + 1.5, 1.45, 1.7, 0.14, 0.9, C.yellow); if (lv < 3) { tank(m, 1.3, top, -1.6); ac(m, -1.3, top, -0.8); } else { roofGarden(m, 0, top, -0.9, w, 3.9); if (lv > 3) tank(m, -1.9, top, -2.1); }
+    if (lv > 1) for (let i = 1; i < floors; i++) m.box(0, Y + i * 1.65 + 0.1, 1.3, 1.3, 0.1, 0.5, C.cream);
+    m.tree(-2.6, 2.3, 2.2, 'tree2').tree(2.6, 2.3, 2.2);
+  },
+  highrise(m, lv, v) {
+    const wall = pick(v, C.blue, C.plum, C.slate), floors = 5 + lv;
+    m.walls(0, Y, -0.6, 5.6, 1.7, 4.6, C.cream).parapet(0, Y + 1.7, -0.6, 5.6, 4.6, C.white).door(0, Y, 1.7, C.dark, 1.5, 1.35);
+    for (const x of [-1.9, 1.9]) m.win(x, Y + 0.9, 1.7, 1.3, 0.9, 0, { lit: true });
+    m.box(0, Y + 1.4, 2.2, 2.4, 0.14, 1.1, C.red);
+    const top = tower(m, 0, -0.9, 4.3, 3.5, floors, 1.4, wall, C.white, 4, Y + 2.08);
+    if (lv > 2) roofGarden(m, 0, top, -0.9, 4.3, 3.5); else { ac(m, -1, top, -1.4); m.box(1, top, -1, 1.3, 0.9, 1.3, C.white); }
+    if (lv > 3) m.box(-1.7, top, -2.2, 0.12, 1.8, 0.12, C.red).box(1.7, top, -2.2, 0.12, 1.8, 0.12, C.red);
+    hedge(m, [-2.4, 2.4], 2.6);
+  },
+  villa(m, lv) {
+    const homes: [number, number, string][] = [[-2, -1.9, C.peach], [0, -2.2, C.cream], [2, -1.9, C.sage]];
+    for (const [x, z, c] of homes) { const h = 1.9 + lv * 0.55; m.walls(x, Y, z, 1.9, h, 1.9, c).gable(x, Y + h, z, 2.2, 1.1, 2.3, c, C.teal).door(x, Y, z + 0.95, C.red, 0.6, 1.2); for (let i = 0; i < lv; i++) m.win(x - 0.5, Y + 1.7 + i * 0.75, z + 0.95, 0.5, 0.5).win(x + 0.5, Y + 1.7 + i * 0.75, z + 0.95, 0.5, 0.5); }
+    m.cyl(0, Y, 1, 1.15, 1.25, 0.28, C.white, { seg: 16 }).cyl(0, Y + 0.24, 1, 1, 1, 0.08, C.white, { seg: 16, glow: MARK.water }).cyl(0, Y + 0.2, 1, 0.12, 0.2, 0.9, C.white).cyl(0, Y + 1.05, 1, 0.5, 0.2, 0.18, C.white);
+    m.tree(-2.4, 1.4, 2.5, 'tree2').tree(2.4, 1.4, 2.5, 'tree2').cut('flowers', -1.5, Y, 2.6, 0.7).cut('flowers', 1.5, Y, 2.6, 0.7); hedge(m, [-2.7, 2.7]);
+    if (lv > 2) m.cut('star', 0, Y + 5, -1.2, 0.9);
+  },
+  skyscraper(m, lv, v) {
+    const wall = pick(v, C.navy, C.teal, C.slate);
+    let y = tower(m, 0, -0.7, 5.6, 4.6, 3, 1.3, wall, C.white, 5);
+    y = tower(m, 0, -0.8, 4.4, 3.7, 4 + lv, 1.3, wall, C.white, 4, y);
+    y = tower(m, 0, -0.9, 3, 2.6, 2 + lv, 1.3, wall, C.yellow, 3, y);
+    m.cyl(0, y, -0.9, 0.05, 0.9, 1.6, C.yellow, { seg: 4 }).cyl(0, y + 1.5, -0.9, 0.03, 0.06, 1.7, C.red, { seg: 5 }).ball(0, y + 3.2, -0.9, 0.16, '#ff9d7a', 1);
+    m.door(0, Y, 1.6, C.yellow, 1.7, 1.2).box(0, Y + 1.15, 2.05, 2.6, 0.14, 1, C.white); m.tree(-2.6, 2.4, 1.9).tree(2.6, 2.4, 1.9);
+    if (lv > 2) roofGarden(m, 0, Y + 4.28, 1.2, 4, 0.9);
+  },
+
+  // ---- farms. Fields are folded separately, because they change as they grow.
+  farm(m, lv) {
+    m.walls(-1.5, Y, -2.1, 2.6, 1.7, 1.8, C.barn).gable(-1.5, Y + 1.7, -2.1, 3.1, 1.3, 2.2, C.barn, C.blue).box(-1.5, Y, -1.17, 1, 1.25, 0.1, C.white).win(-1.5, Y + 2.25, -1.18, 0.5, 0.5, 0, { lit: true });
+    if (lv > 1) m.cyl(0.7, Y, -2.2, 0.7, 0.7, 2.6, C.metal).dome(0.7, Y + 2.6, -2.2, 0.72, C.red, 0.8);
+    if (lv > 2) { m.cyl(2.3, Y, -2.2, 0.28, 0.6, 3, C.white, { seg: 6 }).cyl(2.3, Y + 3, -2.2, 0.03, 0.4, 0.5, C.red, { seg: 6 }); for (let i = 0; i < 4; i++) m.box(2.3 + Math.cos(i * HALF + 0.5) * 0.65, Y + 2.95 + Math.sin(i * HALF + 0.5) * 0.65, -1.72, 1.2, 0.26, 0.05, C.cream, { rz: i * HALF + 0.5 }); } else crates(m, 1.7, -2.1, lv + 1);
+  },
+  treefarm(m, lv) { m.walls(-1.9, Y, -2.2, 1.9, 1.5, 1.5, C.wood).gable(-1.9, Y + 1.5, -2.2, 2.3, 0.9, 1.9, C.wood, C.green).door(-1.9, Y, -1.45, C.white, 0.7, 1.1); for (let i = 0; i < 3 + lv; i++) m.cyl(0.3 + (i % 3) * 0.5 + (i > 2 ? 0.25 : 0), Y + (i > 2 ? 0.4 : 0), -2.2, 0.24, 0.24, 1.5, C.wood, { rx: HALF, seg: 8 }); if (lv > 2) m.tree(2.5, -2.2, 3.2, 'pine'); },
+  mushroom(m, lv) {
+    for (let i = 0; i < Math.min(3, lv + 1); i++) { const x = -2 + i * 2; m.cyl(x, Y - 0.75, -1.9, 0.85, 0.85, 2.1, pick(i, C.sage, C.kraft, C.sage), { rx: HALF, glow: MARK.lantern }).cyl(x, Y - 0.05, -0.82, 0.38, 0.38, 0.06, C.dark, { rx: HALF }); }
+    m.cut('mushroom', 2.4, Y, -1.8, 1.5 + lv * 0.4);
+  },
+  pasture(m, lv) { m.walls(-1.7, Y, -2.2, 2.3, 1.4, 1.5, C.white).gable(-1.7, Y + 1.4, -2.2, 2.7, 1, 1.9, C.white, C.red).box(-1.7, Y, -1.42, 1, 1, 0.1, C.red); fence(m, -2.9, 2.9, 2.85, C.wood); for (let i = 0; i < lv + 1; i++) m.cyl(0.6 + i * 0.75, Y, -2.2, 0.4, 0.4, 0.7, C.yellow, { rz: HALF, seg: 10 }); if (lv > 2) m.tree(2.4, -1.6, 2.4); },
+  greenhouse(m, lv) {
+    const h = 2 + lv * 0.25, w = 5.8, rib = C.white;
+    m.box(0, Y, -0.1, w, 0.35, 5.4, C.brick);
+    for (let i = 0; i <= 4; i++) { const x = (i / 4 - 0.5) * w; for (const z of [-2.75, 2.55]) m.box(x, Y, z, 0.12, h, 0.12, rib); for (const q of [-1, 1]) m.box(x, Y + h + 0.6, -0.1 + q * 1.33, 0.1, 0.1, 2.95, rib, { rx: q * 0.44 }); }
+    for (const [y, z] of [[h, -2.75], [h, 2.55], [h + 1.25, -0.1], [h * 0.55, -2.75]]) m.box(0, Y + y, z, w, 0.12, 0.12, rib);
+    m.box(0, Y + 0.3, -2.8, w, h - 0.3, 0.06, C.glass, { glow: 0.5 });
+    if (lv > 1) for (const x of [-1.5, 1.5]) m.cyl(x, Y + h + 0.7, -0.1, 0.12, 0.5, 0.35, '#fff2c4', { glow: lv > 2 ? 1 : 0.4, seg: 8 });
+    if (lv > 2) m.cut('star', 0, Y + h + 1.3, -0.1, 0.8);
+  },
+  vineyard(m, lv) { m.walls(-1.5, Y, -2.2, 2.6, 1.6, 1.6, C.cream).gable(-1.5, Y + 1.6, -2.2, 3, 0.8, 2, C.cream, C.brick, true).door(-1.5, Y, -1.4, C.plum, 0.7, 1.15).win(-2.4, Y + 0.95, -1.4, 0.5, 0.6).win(-0.6, Y + 0.95, -1.4, 0.5, 0.6); for (let i = 0; i < lv + 1; i++) m.cyl(0.7 + i * 0.65, Y, -2.2, 0.27, 0.27, 0.75, C.wood, { seg: 10 }); for (let i = 1; i < lv; i++) m.cut('tree', -2.9 + i * 0.1, Y, -2.6, 2 + i); },
+
+  // ---- factories
+  mill(m, lv) { works(m, 'mill', C.wood, C.green, lv, { stacks: 0 }); for (let i = 0; i < 4 + lv; i++) m.cyl(0.6 + (i % 4) * 0.52 + (i > 3 ? 0.26 : 0), Y + (i > 3 ? 0.42 : 0), 2.2, 0.25, 0.25, 1.3, C.kraft, { rx: HALF, seg: 8 }); },
+  leather(m, lv) { works(m, 'leather', C.peach, '#9c6a48', lv); for (const x of [1, 2.2]) m.box(x, Y, 2.3, 0.08, 1.3, 0.08, C.dark).box(x + 0.3, Y + 0.35, 2.3, 0.75, 0.85, 0.05, '#9c6a48'); },
+  compost(m, lv) { works(m, 'compost', C.sage, '#7d8a5a', lv, { stacks: 0 }); for (let i = 0; i < 2 + lv; i++) m.cyl(0.5 + (i % 3) * 1, Y, 2 + (i > 2 ? 0.7 : 0), 0.05, 0.65, 0.75, '#7a5a40', { seg: 7 }); },
+  textile(m, lv) { works(m, 'textile', C.brick, C.slate, lv); bunting(m, 1.9, 2.4, 5); for (const x of [-2.6, 2.6]) m.box(x, Y, 2.4, 0.1, 1.9, 0.1, C.white); },
+  winery(m, lv) { m.walls(-0.4, Y, -0.9, 4.8, 2.6, 3.8, C.cream).gable(-0.4, Y + 2.6, -0.9, 5.3, 1.5, 4.2, C.cream, C.plum, true).door(-0.4, Y, 1, C.plum, 1.3, 1.6).sign('winery', -0.4, Y + 1.75, 1.12, 0.8, { most: 3 }); for (const x of [-2.1, 1.3]) m.win(x, Y + 1.2, 1, 0.8, 1); for (let i = 0; i < lv + 1; i++) m.cyl(2.5, Y, -2.3 + i * 1.15, 0.5, 0.5, 2.4, C.metal).dome(2.5, Y + 2.4, -2.3 + i * 1.15, 0.5, C.metal, 0.6); for (let i = 0; i < 3; i++) m.cyl(-2.4 + i * 0.75, Y, 2.3, 0.3, 0.3, 0.8, C.wood, { seg: 10 }); },
+
+  // ---- food and shops
+  stand(m, lv) {
+    const w = 3 + lv * 0.7; for (const x of [-w / 2, w / 2]) for (const z of [-1.2, 0.5]) m.box(x, Y, z, 0.14, 2, 0.14, C.white);
+    m.awning(0, Y + 2, -1.3, w + 0.5, C.green, C.white, 2.4).box(0, Y, 0.5, w, 0.85, 0.7, C.wood).box(0, Y, -1.25, w, 1.9, 0.1, C.cream, { glow: MARK.lantern });
+    ['strawberry', 'corn', 'pumpkin', 'carrot', 'melon'].slice(0, 3 + (lv > 1 ? 2 : 0)).forEach((g, i, a) => m.ball(((i + 0.5) / a.length - 0.5) * (w - 0.3), Y + 0.92, 0.5, 0.24, GOOD_COLOR[g as Good]).ball(((i + 0.5) / a.length - 0.5) * (w - 0.3) + 0.24, Y + 0.9, 0.68, 0.18, GOOD_COLOR[g as Good]));
+    m.sign('stand', 0, Y + 2.25, -0.2, 0.95); crates(m, -2.7, 1.9, 1 + lv); m.cut('flowers', 2.2, Y, 2.2, 0.7); if (lv > 2) m.cut('pumpkin', 2.5, Y, -1, 2);
+  },
+  diner(m, lv) {
+    const s = shop(m, 'diner', C.cream, C.teal, { w: 5.2, awning: C.red });
+    if (lv > 1) { tower(m, 0, -1.1, 4.4, 2.8, 1, 1.7, C.cream, C.red, 3, s.roof); m.awning(0, s.roof + 1.4, 0.3, 4.4, C.teal); }
+    const top = s.roof + (lv > 1 ? 2.08 : 0); chimney(m, 1.7, top, -1.6, 0.9);
+    m.cyl(-1.4, top, -1.1, 0.09, 0.09, 0.7, C.dark, { seg: 6 }).cyl(-1.4, top + 0.6, -1.1, 0.95, 0.6, 0.35, C.white).cyl(-1.4, top + 0.95, -1.1, 0.7, 0.85, 0.3, C.orange).ball(-1.4, top + 1.3, -1.1, 0.16, C.red);
+    parasol(m, -2, 2.3, C.teal); parasol(m, 2, 2.3, C.yellow); if (lv > 2) parasol(m, 0.1, 2.5, C.red);
+  },
+  sweets(m, lv) {
+    const s = shop(m, 'sweets', C.pink, C.white, { w: 4.4, awning: C.plum });
+    if (lv > 1) tower(m, 0, -1, 3.6, 2.8, 1, 1.6, '#f3c4cd', C.white, 3, s.roof);
+    const y = s.roof + (lv > 1 ? 1.98 : 0); m.cyl(0, y, -1.1, 0.75, 0.12, 1.7, C.kraft, { seg: 8 }).ball(0, y + 1.9, -1.1, 0.85, C.pink).ball(0, y + 2.75, -1.1, 0.62, C.cream).ball(0, y + 3.4, -1.1, 0.2, C.red);
+    parasol(m, -1.9, 2.3, C.pink); if (lv > 2) parasol(m, 1.9, 2.3, C.yellow); m.cut('flowers', 1, Y, 2.6, 0.6);
+  },
+  grocery(m, lv) { const s = shop(m, 'grocery', C.white, C.green, { w: 5.8, d: 4.3, h: 2.1 + lv * 0.45, awning: C.green }); ac(m, 1.6, s.roof, -1.5); ac(m, -1.6, s.roof, -1.8); if (lv > 1) m.box(0, s.roof, -1.6, 2, 0.8, 1.6, C.cream); crates(m, -2.6, 2.3, 2 + lv); for (let i = 0; i < 2 + lv; i++) m.box(1 + i * 0.4, Y + 0.25, 2.4, 0.3, 0.4, 0.6, C.metal); },
+  boutique(m, lv) { const s = shop(m, 'boutique', C.plum, C.white, { w: 4.2, h: 2.4, awning: C.pink }); for (let i = 1; i < lv; i++) tower(m, 0, -0.8, 3.8, 3.2, 1, 1.5, tint(C.plum, 0.06 * i), C.white, 3, s.roof + (i - 1) * 1.88); hedge(m, [-2.5, 2.5], 2.4, 0.9); },
+  cafe(m, lv) { const s = shop(m, 'cafe', '#b98a66', C.cream, { w: 4.8, awning: '#80553a' }); if (lv > 1) tower(m, 0, -1, 4, 2.8, lv - 1, 1.5, '#c79c7a', C.cream, 3, s.roof); const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.cyl(0, y, -1, 0.95, 0.65, 1.2, C.white).cyl(0, y + 1.1, -1, 0.82, 0.82, 0.12, '#80553a').box(1.05, y + 0.45, -1, 0.5, 0.14, 0.14, C.white).cut('smoke', 0, y + 1.25, -1, 1.1, { sway: 0.14 }); for (const x of [-2, 0, 2]) parasol(m, x, 2.35, pick(x + 2, C.cream, C.orange, C.teal)); },
+  chocolatier(m, lv) { const s = shop(m, 'chocolatier', '#8a5a40', C.yellow, { w: 4.6, h: 2.5, awning: C.pink }); if (lv > 1) tower(m, 0, -1, 3.8, 2.8, lv - 1, 1.5, '#9a6a4e', C.yellow, 3, s.roof); const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.box(0, y, -1, 2, 0.75, 1.4, C.red).box(0, y, -1, 0.3, 0.8, 1.45, C.yellow, { plain: true }).box(0, y, -1, 2.05, 0.8, 0.3, C.yellow, { plain: true }).cut('heart', 0, y + 0.7, -1, 1.3); m.cut('flowers', -2.2, Y, 2.3, 0.7).cut('flowers', 2.2, Y, 2.3, 0.7); },
+  department(m, lv) { const top = tower(m, 0, -0.8, 5.7, 4.4, 3 + lv, 1.5, C.cream, C.navy, 5); m.door(0, Y, 1.4, C.navy, 1.8, 1.3); for (const x of [-1.9, 1.9]) m.win(x, Y + 0.75, 1.4, 1.5, 1, 0, { lit: true }); m.awning(0, Y + 1.35, 1.4, 5.7, C.navy).sign('department', 0, top - 0.25, 1.75, 1.15, { most: 5.4 }); for (const x of [-2.3, 0, 2.3]) m.box(x, top, -1.5, 0.08, 1.7, 0.08, C.dark).shape([[0, 0], [1, -0.3], [0, -0.6]], x, top + 1.7, -1.5, 0.05, pick(x + 3, C.red, C.yellow, C.teal)); },
+  winebar(m, lv) { const top = tower(m, 0, -0.9, 4.8, 3.9, 2 + lv, 1.55, '#8a5560', C.cream, 4); m.door(0, Y, 1.05, C.yellow, 1, 1.35).sign('winebar', 0, top + 1.3, 0.9, 1, { most: 4.4 }); for (const x of [-1.5, 1.5]) { m.box(x, top - 0.3, 0.85, 0.1, 1.7, 0.1, C.dark); parasol(m, x, -1.5, pick(x + 2, C.red, C.cream), top); } m.bulbs(0, top + 0.5, 1.1, 4.8, 9).cut('bush', 0, top, -2.2, 0.9); hedge(m, [-2.4, 2.4], 2.3, 0.8); },
+
+  // ---- fun
+  park(m, lv, v) {
+    m.box(0, Y, 1.4, 1.2, 0.05, 3.4, C.sand, { plain: true }).box(0, Y, -0.3, 5.6, 0.05, 1.1, C.sand, { plain: true });
+    if (lv < 2) m.cyl(0, Y, -0.3, 1, 1.1, 0.35, C.white, { seg: 14 }).cut('flowers', 0, Y + 0.3, -0.3, 0.9);
+    else m.cyl(0, Y, -0.3, 1.3, 1.4, 0.35, C.white, { seg: 16 }).cyl(0, Y + 0.3, -0.3, 1.15, 1.15, 0.08, C.white, { seg: 16, glow: MARK.water }).cyl(0, Y + 0.3, -0.3, 0.12, 0.2, 1.1, C.white).cyl(0, Y + 1.3, -0.3, 0.6, 0.2, 0.2, C.white);
+    const kinds = ['tree', 'tree2', 'pine'] as const;
+    [[-2.3, -2.1], [2.2, -2.2], [0.2, -2.6], [-2.5, 1.9], [2.5, 1.8], [-1.2, -1.9], [1.3, -1.8]].slice(0, 4 + lv).forEach(([x, z], i) => m.tree(x, z, 2.9 + m.roll() * 0.9, pick(i + v, ...kinds)));
+    for (const x of [-1.6, 1.6]) m.box(x, Y + 0.35, 0.7, 1.2, 0.1, 0.45, C.wood).box(x, Y + 0.45, 0.48, 1.2, 0.42, 0.08, C.wood).box(x, Y, 0.7, 1, 0.35, 0.3, C.dark);
+    if (lv > 2) { for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; m.box(1.7 + Math.cos(a) * 0.75, Y, 2.1 + Math.sin(a) * 0.55, 0.1, 1.2, 0.1, C.white); } m.cyl(1.7, Y + 1.2, 2.1, 0.05, 1.05, 0.7, C.red, { seg: 6 }); }
+    m.cut('flowers', -1.4, Y, 2.7, 0.6);
+  },
+  lake(m, lv) {
+    const oval = (r: number, c: string, glow = 0) => m.shape(Array.from({ length: 22 }, (_, i): [number, number] => { const a = (i / 22) * Math.PI * 2, q = r * (1 + Math.sin(a * 3 + 1) * 0.06); return [Math.cos(a) * q * 1.12, Math.sin(a) * q]; }), 0, 0, 0, 0.1, c, { glow });
+    m.lay(() => oval(2.75, C.sand), Y + 0.02).lay(() => oval(2.4, '#ffffff', MARK.water), Y + 0.06).lay(() => oval(1.7, '#eafaff', MARK.water), Y + 0.09);
+    m.box(2.1, Y + 0.16, 1.2, 1.9, 0.1, 0.7, C.wood); m.tree(-2.6, -2.5, 3).tree(2.6, -2.6, 2.7, 'pine');
+    if (lv > 1) m.walls(-0.2, Y, -2.75, 1.7, 1.2, 0.7, C.white).gable(-0.2, Y + 1.2, -2.75, 2, 0.6, 1, C.white, C.red, true);
+    if (lv > 2) { parasol(m, -2.6, 1.9, C.red); parasol(m, 2.6, -0.9, C.yellow); m.box(-1.2, Y + 0.12, 0.6, 1, 0.22, 0.45, C.red); }
+  },
+  arcade(m, lv) { const s = shop(m, 'arcade', '#7478c9', C.yellow, { w: 5, h: 2.3 + lv * 0.5 }); m.bulbs(0, s.roof - 0.55, s.front + 0.12, 4.8, 9); const y = s.roof; for (let i = 0; i < 1 + lv; i++) { const x = ((i + 0.5) / (1 + lv) - 0.5) * 4.2; m.box(x, y, -1.4, 0.9, 1.4, 0.7, pick(i, C.red, C.teal, C.orange, C.pink)).win(x, y + 0.9, -1.05, 0.65, 0.5, 0, { lit: true, bars: false }); } m.cut('star', 2.4, y + 0.1, s.front, 1.1, { glow: 0.8 }); },
+  cinema(m, lv) {
+    const h = 3 + lv * 0.4; m.walls(0, Y, -0.9, 5.4, h, 4.1, C.plum).parapet(0, Y + h, -0.9, 5.4, 4.1, C.cream).box(0, Y + h - 0.6, 1, 2.7, 2.6, 0.6, C.yellow).box(0, Y + h - 0.35, 1.2, 2.2, 2.1, 0.3, C.red).cut('star', 0, Y + h - 0.2, 1.42, 1.7, { glow: 0.9 });
+    m.box(0, Y + 1.85, 1.75, 4.8, 0.6, 1.4, C.white).bulbs(0, Y + 2.1, 2.5, 4.6, 10).sign('cinema', 0, Y + 2.42, 2.3, 0.8);
+    for (const x of [-1.9, 1.9]) m.win(x, Y + 0.95, 1.15, 1.1, 1.3, 0, { lit: true, frame: C.yellow }); m.win(0, Y + 0.85, 1.15, 1.7, 1.5, 0, { lit: true, frame: C.yellow }).facade(0, -0.9, 5.4, 4.1, Y + 2.1, 0, 0.7, 0.7, { sides: 3 });
+    if (lv > 2) for (const x of [-2.4, 2.4]) m.cyl(x, Y + h + 0.38, 0.6, 0.35, 0.2, 0.5, C.dark).cyl(x, Y + h + 0.85, 0.6, 0.3, 0.3, 0.1, '#fff2c4', { glow: 1 });
+  },
+  sports(m, lv) {
+    const R = 2.9; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; if (Math.sin(a) > 0.8) continue; for (let t = 0; t < 1 + lv; t++) m.box(Math.cos(a) * (R - 0.35 + t * 0.12), Y + t * 0.75, -0.3 + Math.sin(a) * (R - 0.55 + t * 0.12), 0.7, 0.75, 1.25, pick(i + t, C.blue, C.white, C.red), { ry: -a }); }
+    m.cyl(0, Y, -0.3, 2.05, 2.05, 0.08, '#93c06a', { seg: 20 }).box(0, Y + 0.08, -0.3, 3, 0.03, 0.08, C.white).cyl(0, Y + 0.08, -0.3, 0.6, 0.6, 0.02, C.white, { seg: 16 });
+    for (const [x, z] of [[-2.7, -2.7], [2.7, -2.7]]) m.box(x, Y, z, 0.16, 4.2 + lv * 0.4, 0.16, C.dark).box(x, Y + 4.1 + lv * 0.4, z + 0.1, 1.2, 0.7, 0.2, '#fff2c4', { glow: 1.1 });
+    m.sign('sports', 0, Y + 0.7, 2.75, 1);
+  },
+  casino(m, lv) { const s = shop(m, 'casino', C.red, C.yellow, { w: 5.4, d: 4, h: 2.6 + lv * 0.5 }); m.dome(0, s.roof, -0.9, 1.6, C.yellow, 1.1, MARK.lantern).cyl(0, s.roof + 1.7, -0.9, 0.03, 0.12, 0.9, C.red, { seg: 6 }); m.bulbs(0, s.roof - 0.5, s.front + 0.14, 5.2, 11); for (const x of [-2.2, 2.2]) { for (let i = 0; i < lv; i++) m.box(x, s.roof + i * 0.55, s.front - 0.5, 0.75, 0.5, 0.75, pick(i, C.white, C.navy, C.red)); m.cut('heart', x, s.roof + lv * 0.55, s.front - 0.5, 0.85, { glow: 0.8 }); } },
+  aquarium(m, lv) {
+    m.walls(0, Y, -0.7, 5.8, 2, 4.4, C.blue).parapet(0, Y + 2, -0.7, 5.8, 4.4, C.white).door(0, Y, 1.5, C.white, 1.4, 1.4).sign('aquarium', 0, Y + 1.55, 1.68, 0.95, { most: 5 }); for (const x of [-2, 2]) m.win(x, Y + 0.95, 1.5, 1.2, 1.1, 0, { lit: true });
+    const h = 1.4 + lv * 0.5; m.box(0, Y + 2.38, -1, 4.6, h, 2.9, C.glass, { glow: 0.55 }).box(0, Y + 2.38 + h, -1, 4.8, 0.2, 3.1, C.white); for (let i = 0; i < 2 + lv; i++) m.cut('fish', -1.6 + (i * 3.2) / (1 + lv), Y + 2.7 + (i % 2) * h * 0.4, 0.5, 0.75, { glow: 0.5, sway: 0.1 });
+  },
+  concert(m, lv) {
+    m.walls(0, Y, -0.8, 5.8, 2.1, 4.6, C.cream).parapet(0, Y + 2.1, -0.8, 5.8, 4.6, C.navy); for (let i = 0; i < 2 + lv; i++) { const r = 2.7 - i * 0.42, cy = Y + 2.775 - r, from = Math.asin((Y + 1.9 - cy) / r); m.shape(Array.from({ length: 11 }, (_, k): [number, number] => { const a = from + ((Math.PI - 2 * from) * k) / 10; return [Math.cos(a) * r, Math.sin(a) * r]; }), 0, cy, -2.6 + i * 0.95, 0.75, pick(i, C.navy, C.white), { glow: MARK.lantern }); }
+    for (let i = 0; i < 5; i++) m.cyl((i - 2) * 1.2, Y, 2, 0.16, 0.18, 1.9, C.white, { seg: 8 }); m.box(0, Y + 1.9, 2, 5.6, 0.3, 0.8, C.white).sign('concert', 0, Y + 2.15, 2.3, 0.85); for (const x of [-1.8, 0, 1.8]) m.win(x, Y + 0.95, 1.5, 1.3, 1.4, 0, { lit: true }); m.cut('note', -2.6, Y + 2.5, 1.2, 1).cut('note', 2.6, Y + 2.5, 1.2, 1);
+  },
+  themepark(m, lv) {
+    const R = 2, cy = Y + 2.9; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; m.box(-1.3 + Math.cos(a) * R, cy + Math.sin(a) * R - 0.06, -1.9, 1.1, 0.12, 0.16, C.white, { rz: a + HALF, plain: true }); if (i % 2) m.box(-1.3 + Math.cos(a) * R, cy + Math.sin(a) * R - 0.65, -1.9, 0.55, 0.5, 0.55, pick(i >> 1, C.red, C.yellow, C.teal, C.plum), { glow: 0.4 }); if (i < 6) m.box(-1.3, cy - 0.04, -1.9, R * 2, 0.08, 0.08, C.metal, { rz: a, plain: true }); }
+    for (const q of [-1, 1]) m.box(-1.3 + q * 0.7, Y, -1.6, 0.16, 3, 0.16, C.dark, { rz: q * 0.24, plain: true }); m.ball(-1.3, cy, -1.7, 0.25, C.yellow, 1);
+    const track = Array.from({ length: 15 }, (_, i) => [0.2 + i * 0.2, 1 + Math.abs(Math.sin(i * 0.62)) * (1.5 + lv * 0.5)]); track.forEach(([x, h], i) => { m.box(x, Y, -2.5 + (i % 2) * 0.02, 0.07, h, 0.07, C.white, { plain: true }); if (i) { const [a, b] = track[i - 1]; m.box((x + a) / 2, Y + (h + b) / 2, -2.5, Math.hypot(x - a, h - b) + 0.05, 0.12, 0.5, C.red, { rz: Math.atan2(h - b, x - a), plain: true }); } });
+    m.cyl(1.5, Y, 0.6, 1.2, 1.2, 1.2, C.white, { seg: 10, glow: MARK.lantern }).cyl(1.5, Y + 1.2, 0.6, 0.04, 1.5, 1.2, C.red, { seg: 10 }).shape([[0, 0], [0.7, -0.22], [0, -0.44]], 1.5, Y + 2.9, 0.6, 0.04, C.yellow);
+    for (const x of [-1.9, 1.9]) m.box(x, Y, 2.6, 0.5, 2, 0.5, pick(x + 2, C.yellow, C.teal)); m.sign('themepark', 0, Y + 1.75, 2.7, 1.05); bunting(m, 1.85, 2.5, 3.2); if (lv > 1) parasol(m, -2, 1, C.plum); if (lv > 2) m.cut('balloon', -2.4, Y + 1.6, 0.9, 2.6, { sway: 0.1 });
+  },
+
+  // ---- infrastructure
+  warehouse(m, lv) {
+    const h = 2.1 + lv * 0.35; m.walls(0, Y, -1, 5.6, h, 3.6, C.metal).gable(0, Y + h, -1, 6, 1.1, 4, C.metal, C.teal); const doors = Math.min(3, lv + 1);
+    for (let i = 0; i < doors; i++) { const x = ((i + 0.5) / doors - 0.5) * 5.2; m.box(x, Y, 0.86, 1.5, 1.7, 0.14, C.yellow).box(x, Y, 0.93, 1.2, 1.5, 0.12, C.white); }
+    m.sign('warehouse', 0, Y + h - 0.35, 1.02, 0.8, { most: 4.6 }).facade(0, -1, 5.6, 3.6, Y + 1.6, 0, 0.7, 0.5, { sides: 3 }); crates(m, -2.8, 2, 2 + lv); m.box(2.3, Y, 2.2, 0.9, 0.3, 0.9, C.kraft);
+  },
+  depot(m, lv) {
+    for (const [i, x] of [-1.95, 0, 1.95].entries()) m.walls(x, Y, -1, 1.95, 3 + lv * 0.4, 4, pick(i, C.metal, C.slate, C.metal)).gable(x, Y + 3 + lv * 0.4, -1, 2.1, 0.8, 4.3, C.metal, C.navy);
+    for (let i = 0; i < 4; i++) { const x = ((i + 0.5) / 4 - 0.5) * 5.6; m.box(x, Y, 1.06, 1.1, 1.6, 0.14, C.orange).box(x, Y, 1.13, 0.85, 1.4, 0.12, C.white); }
+    m.sign('depot', 0, Y + 1.85, 1.3, 1.1); crates(m, -2.8, 2.3, 5); crates(m, 1, 2.3, 2 + lv); m.box(2.8, Y, -2.7, 0.12, 5.4, 0.12, C.red).ball(2.8, Y + 5.4, -2.7, 0.16, '#ff9d7a', 1);
+  },
+  builders(m, lv) {
+    m.walls(-1.1, Y, -1.4, 3.2, 1.9, 2.4, C.yellow).parapet(-1.1, Y + 1.9, -1.4, 3.2, 2.4, C.dark).door(-1.7, Y, -0.2, C.dark, 0.8, 1.35).win(-0.5, Y + 1.1, -0.2, 1, 0.8, 0, { lit: true }).sign('builders', -1.1, Y + 1.95, 0, 0.9);
+    const h = 4 + lv * 0.7; for (let y = 0; y < h; y += 0.8) m.box(1.9, Y + y, -1.8, 0.55, 0.12, 0.55, C.orange).box(1.65, Y + y, -1.55, 0.1, 0.8, 0.1, C.orange).box(2.15, Y + y, -1.55, 0.1, 0.8, 0.1, C.orange).box(1.65, Y + y, -2.05, 0.1, 0.8, 0.1, C.orange).box(2.15, Y + y, -2.05, 0.1, 0.8, 0.1, C.orange);
+    m.box(1, Y + h, -1.8, 5, 0.28, 0.28, C.orange).box(2.9, Y + h - 0.6, -1.8, 0.7, 0.6, 0.6, C.slate).box(-0.9, Y + h - 1.4, -1.8, 0.04, 1.4, 0.04, C.dark).box(-0.9, Y + h - 1.8, -1.8, 0.7, 0.4, 0.5, C.brick);
+    for (let i = 0; i < 2 + lv; i++) m.box(1.4, Y + i * 0.16, 1.6, 2.6, 0.13, 0.9, C.kraft); for (const x of [-2.4, -1.6]) m.cyl(x, Y, 1.9, 0.06, 0.28, 0.65, C.orange, { seg: 7 });
+  },
+  fire(m, lv) {
+    m.walls(-0.7, Y, -1, 4.2, 2.4, 3.8, C.red).parapet(-0.7, Y + 2.4, -1, 4.2, 3.8, C.white); for (const x of [-1.7, 0.3]) m.box(x, Y, 0.92, 1.6, 1.75, 0.14, C.white).win(x, Y + 1.1, 1, 1.1, 0.5, 0, { lit: true });
+    m.sign('fire', -0.7, Y + 2.1, 1.05, 1).walls(2.1, Y, -1.7, 1.4, 4.2 + lv * 0.6, 1.5, tint(C.red, -0.04)).gable(2.1, Y + 4.2 + lv * 0.6, -1.7, 1.8, 0.9, 1.9, C.red, C.white).win(2.1, Y + 3.5 + lv * 0.6, -0.95, 0.7, 0.8, 0, { lit: true }); if (lv > 1) ac(m, -1.6, Y + 2.78, -1.6); if (lv > 2) m.box(-0.7, Y + 2.78, -1.4, 2.2, 1.2, 1.8, C.red);
+  },
+  dump(m, lv) {
+    for (const [i, [x, z, r]] of ([[-1.6, -1.6, 1.4], [0.6, -2, 1.1], [1.9, -1, 0.9]] as const).entries()) m.cyl(x, Y, z, 0.15, r, r * (lv > 2 ? 0.7 : 1.05), pick(i, '#8b8468', '#9a8f72', '#7d7a5f'), { seg: 7 });
+    m.cut('trash', -1.3, Y + 0.3, -0.3, 1).cut('trash', 0.8, Y, -0.7, 0.9).walls(-1.9, Y, 1.2, 1.7, 1.4, 1.3, C.sage).box(-1.9, Y + 1.4, 1.2, 2, 0.14, 1.6, C.green).door(-1.9, Y, 1.86, C.dark, 0.6, 1.05).sign('dump', 0.4, Y + 1.1, 2.6, 0.8).box(0.4, Y, 2.55, 0.12, 1.2, 0.12, C.dark);
+    for (let i = 0; i < lv; i++) m.box(1.6 + (i % 2) * 0.95, Y, 1 + (i > 1 ? 1 : 0), 0.8, 0.9, 0.8, pick(i, C.green, C.blue, C.yellow)); if (lv > 2) m.cut('tree', 2.6, Y, -2.4, 2.4, { season: true });
+  },
+};
+export const hasRecipe = (def: string) => def in RECIPES;
+export function foldStructure(m: Model, def: string, level: number, variant: number) {
+  const r = RECIPES[def];
+  if (r) r(m, level, variant);
+  // A building added to data.ts still gets a home of its own until someone folds it properly.
+  else { m.walls(0, Y, -0.9, 4.4, 1.6 + level * 0.8, 3.6, C.kraft).parapet(0, Y + 1.6 + level * 0.8, -0.9, 4.4, 3.6, C.white).facade(0, -0.9, 4.4, 3.6, Y + 1.3, 3, 0.9, 0.9); if (STRUCTURES[def]?.crops) m.box(0, Y, 1.4, 5.6, 0.1, 3, C.soil); }
+  return m;
+}
+
+// ---- fields
+interface Plot { cols: number; rows: number; x: number; z0: number; z1: number; tall: number; bed?: string }
+const PLOTS: Record<string, Plot> = {
+  farm: { cols: 7, rows: 4, x: 2.75, z0: -0.5, z1: 2.6, tall: 1.15, bed: C.soil }, treefarm: { cols: 5, rows: 4, x: 2.5, z0: -0.7, z1: 2.5, tall: 1.9 }, mushroom: { cols: 6, rows: 3, x: 2.6, z0: -0.1, z1: 2.5, tall: 0.95, bed: '#7a5a48' },
+  pasture: { cols: 4, rows: 3, x: 2.4, z0: -0.6, z1: 2.2, tall: 1.15 }, greenhouse: { cols: 6, rows: 4, x: 2.4, z0: -1.9, z1: 2, tall: 1.5, bed: '#8a6548' }, vineyard: { cols: 5, rows: 4, x: 2.6, z0: -0.8, z1: 2.5, tall: 1.4, bed: '#b99a72' },
+};
+/** How grown each row is: 0 bare, then sprouting, growing and ripe. Rows ripen from the back, and are picked in the same order. */
+export function rowsOf(def: string, f: Farm): number[] {
+  const n = PLOTS[def]?.rows ?? 4, done = (i: number) => f.progress / (100 / n) > i;
+  return Array.from({ length: n }, (_, i) => {
+    if (f.phase === 'till') return done(i) ? 0 : -1;
+    if (f.phase === 'plant') return done(i) ? 1 : 0;
+    if (f.phase === 'harvest') return done(i) ? 0 : 3;
+    return Math.min(3, 1 + Math.floor((f.progress + i * 6) / 34));
+  });
+}
+export function foldField(m: Model, def: string, crop: Good, rows: number[]) {
+  const p = PLOTS[def] ?? PLOTS.farm, gap = (p.z1 - p.z0) / (p.rows - 1), wool = crop === 'wool', rice = crop === 'rice';
+  if (p.bed) m.box(0, Y - 0.02, (p.z0 + p.z1) / 2, p.x * 2 + 0.6, 0.08, p.z1 - p.z0 + 0.9, rice ? '#c8d8cf' : p.bed);
+  rows.forEach((stage, i) => {
+    const z = p.z0 + i * gap;
+    if (p.bed && stage >= 0) m.box(0, Y + 0.05, z, p.x * 2 + 0.2, 0.1, gap * 0.5, tint(p.bed, stage ? -0.05 : -0.02), { plain: true });
+    if (stage < 1 && !wool) return;
+    for (let c = 0; c < p.cols; c++) {
+      const jog = (m.roll() - 0.5) * 0.18, x = ((c + 0.5) / p.cols - 0.5) * p.x * 2 + jog, k = [0.72, 0.8, 0.9, 1][Math.max(0, stage)] * (0.92 + m.roll() * 0.16);
+      if (stage === 1 && !wool) m.cut('sprout', x, Y + 0.08, z + jog, p.tall * 0.75, { sway: 0.02 });
+      else m.cut(crop, x + (wool ? jog * 4 : 0), Y + 0.06, z + (wool ? jog * 3 : jog), p.tall * (stage === 2 && !wool ? 0.68 : k), { sway: wool ? 0 : 0.035 });
+    }
+  });
+  return m;
+}
+
+// ---- building sites
+/** waiting: pegs and string. ready: its lumber has come. working: scaffold up to `height`. */
+export function foldSite(m: Model, stage: 'waiting' | 'ready' | 'working', height: number) {
+  const [w, d] = [6, 5.2];
+  if (stage !== 'working') {
+    for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) m.box(x, Y, z, 0.14, 0.75, 0.14, C.wood).box(x, Y + 0.6, z, 0.16, 0.16, 0.16, C.red);
+    for (const z of [-d / 2, d / 2]) m.box(0, Y + 0.5, z, w, 0.05, 0.05, C.white, { plain: true }); for (const x of [-w / 2, w / 2]) m.box(x, Y + 0.5, 0, 0.05, 0.05, d, C.white, { plain: true });
+    if (stage === 'ready') for (let i = 0; i < 9; i++) m.box(-0.6 + (i % 3) * 0.75, Y + Math.floor(i / 3) * 0.24, 0.2, 0.62, 0.2, 2.8, i % 2 ? C.kraft : C.wood);
+    return m;
+  }
+  const h = Math.max(1.6, height + 0.5), poles = [-w / 2, 0, w / 2];
+  for (const x of poles) for (const z of [-2.95, 1.75]) m.box(x, Y, z, 0.12, h, 0.12, C.wood);
+  for (let y = 1.5; y < h; y += 1.7) { for (const z of [-2.95, 1.75]) m.box(0, Y + y, z, w + 0.3, 0.1, 0.45, C.kraft); for (const x of [-w / 2, w / 2]) m.box(x, Y + y, -0.6, 0.4, 0.1, 4.8, C.kraft); }
+  for (const x of [-2.2, 0.2, 2.4]) m.cyl(x, Y, 2.65, 0.05, 0.26, 0.6, C.orange, { seg: 7 });
+  return m;
+}
+
+// ---- things that drive. Forward is +z.
+export function foldVehicle(m: Model, kind: VehicleKind, cargo?: string) {
+  const wheels = (...z: number[]) => { for (const q of z) for (const x of [-0.5, 0.5]) m.cyl(x, 0.02, q, 0.25, 0.25, 0.16, C.dark, { rz: HALF, seg: 9 }); };
+  const cab = (c: string, z: number) => m.box(0, 0.25, z, 1.02, 1, 0.8, c).box(0, 0.72, z + 0.38, 0.84, 0.38, 0.06, C.glass).box(0, 0.35, z + 0.41, 0.8, 0.12, 0.04, '#fff2c4', { glow: 1.2 });
+  if (kind === 'bus') { m.box(0, 0.28, 0, 1.15, 1.35, 3.6, C.yellow).box(0, 0.4, 0, 1.19, 0.16, 3.64, C.red, { plain: true }); for (const z of [-1.2, -0.4, 0.4, 1.2]) for (const x of [1, -1]) m.win(x * 0.575, 1.18, z, 0.6, 0.5, x * HALF, { lit: true, bars: false }); m.win(0, 1.15, 1.8, 0.9, 0.55, 0, { lit: true, bars: false }); wheels(-1.2, 1.2); return m; }
+  if (kind === 'fire') { cab(C.red, 1.05); m.box(0, 0.28, -0.35, 1.1, 0.95, 2, C.red).box(0, 1.23, -0.4, 0.4, 0.12, 2.6, C.white).box(0, 1.24, 1.05, 0.5, 0.18, 0.2, '#6fb7ff', { glow: 1.4 }); wheels(-0.9, 1); return m; }
+  if (kind === 'garbage') { cab(C.green, 0.95); m.box(0, 0.28, -0.4, 1.15, 1.35, 1.9, tint(C.green, -0.06)).box(0, 0.5, -1.4, 0.9, 0.8, 0.16, C.dark); wheels(-0.9, 0.95); return m; }
+  const long = kind === 'supplier' ? 0.5 : 0;
+  cab(kind === 'supplier' ? C.brick : C.blue, 0.9 + long); m.box(0, 0.28, -0.4, 1.1, 0.16, 1.9 + long * 1.6, C.white);
+  if (kind === 'supplier') { if (cargo) for (let i = 0; i < 6; i++) m.box(-0.3 + (i % 3) * 0.3, 0.44 + Math.floor(i / 3) * 0.28, -0.4, 0.27, 0.25, 2.3, i % 2 ? C.kraft : C.wood); }
+  else { for (const x of [-0.52, 0.52]) m.box(x, 0.44, -0.4, 0.07, 0.42, 1.9, C.white); if (cargo) for (const [x, z] of [[-0.24, -0.95], [0.24, -0.95], [-0.24, -0.35], [0.24, -0.35], [0, 0.2]]) m.box(x, 0.44, z, 0.46, 0.62, 0.52, cargo); }
+  wheels(-0.9, 0.85 + long);
+  return m;
+}

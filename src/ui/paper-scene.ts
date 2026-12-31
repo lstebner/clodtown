@@ -1,0 +1,469 @@
+/** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
+import * as T from 'three';
+import {
+  BIKE_FROM, COLS, DISTRICTS, GATE, ROWS, STRUCTURES, WORLD, along, avenueName, cell, comboOf, crews, index, isBuilt, isOpen, lakeActivity, minuteOf, openBounds, seasonOf, statusOf, streetName, sunOf,
+  type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
+} from '../sim';
+import { isPaused, ui } from './store';
+import { GOOD_COLOR, SHIRTS, isLit, nightAmount } from './theme';
+import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
+import { PITCH, SIZE, TILT } from './paper-size';
+import { foldField, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+
+const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
+const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#86b56b', summer: '#8cb064', autumn: '#bd9a5b', winter: '#c3d1c9' };
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+const LIGHTS = {
+  day: { back: '#2f7f78', sun: '#fff1d0', power: 3.1, sky: '#b9d2ff', ground: '#9a92ae', fill: 1.75 },
+  dusk: { back: '#2b5f6b', sun: '#ffab6b', power: 2.6, sky: '#b3a3e0', ground: '#85709c', fill: 1.4 },
+  night: { back: '#10304a', sun: '#8fa8ff', power: 0.75, sky: '#6474c8', ground: '#30336b', fill: 1.05 },
+};
+/** How much sun gets through, by weather. */
+const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, rain: 0.42, storm: 0.26, snow: 0.6 };
+/** Picture quality, best first. It steps down by itself if the device can't keep up. */
+const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
+
+interface Entry { x: Structure; key: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
+interface Mover { x: number; z: number; turn: number; seen: number; mesh?: T.Mesh; key?: string }
+export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
+
+export class PaperScene {
+  readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
+  /** Where the camera is gliding to, if anywhere. */
+  goal: { x?: number; z?: number; unit?: number } | null = null;
+  width = 1; height = 1;
+  /** Everyone out on the street in the last frame, for finding who was clicked. */
+  walkers: { id: number; x: number; y: number; z: number }[] = [];
+  private renderer: T.WebGLRenderer; private scene = new T.Scene(); private camera = new T.PerspectiveCamera(FOV, 1, 1, 1000);
+  private sun = new T.DirectionalLight(); private sky = new T.HemisphereLight(); private m: Materials;
+  private town = new T.Group(); private districts = new Map<string, { key: string; group: T.Group }>(); private entries = new Map<number, Entry>();
+  private movers = new Map<string, Mover>(); private folded = new Map<string, Folded>(); private pictures = new Map<string, string>();
+  private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
+  private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
+  private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private busyUntil = 0; private low = 1; private snow = 0;
+  private quality = 0; private slow = 0; private lampMap: T.DataTexture; hover: Hit = null;
+  /** Set to stop the picture quality from changing by itself. */
+  fixed = false;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
+    this.m = makeMaterials(SHIRTS);
+    this.lampMap = new T.DataTexture(new Uint8Array((WORLD.cols + 2) * (WORLD.rows + 2) * 4), WORLD.cols + 2, WORLD.rows + 2);
+    uniforms.uLamps.value = this.lampMap; uniforms.uLampArea.value.set(WORLD.c0 - 1, WORLD.r0 - 1, WORLD.cols + 2, WORLD.rows + 2);
+    this.sun.castShadow = true; this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 4;
+    this.scene.add(this.sun, this.sun.target, this.sky, this.town, this.extras);
+    this.people = this.crowd('people'); this.bikes = this.crowd('bikes');
+    const frame = (c: string, o: number) => {
+      const f = new Model(this.m.sheet), n = 7.9; f.box(0, 0.16, n / 2, n + 0.4, 0.1, 0.4, c).box(0, 0.16, -n / 2, n + 0.4, 0.1, 0.4, c).box(n / 2, 0.16, 0, 0.4, 0.1, n, c).box(-n / 2, 0.16, 0, 0.4, 0.1, n, c);
+      const mesh = new T.Mesh(f.done().card!, new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o })); mesh.visible = false; this.scene.add(mesh); return mesh;
+    };
+    this.frames = { on: frame('#ffffff', 1), spot: frame('#ffc629', 1), hover: frame('#ffffff', 0.45) };
+    this.ring = new T.Mesh(new T.RingGeometry(0.75, 1.05, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffc629' })); this.ring.visible = false; this.scene.add(this.ring);
+    this.weather = this.makeWeather(); this.scene.add(this.weather);
+    // Phones may drop the picture while the game is in the background. three.js rebuilds it, and it then needs drawing again.
+    canvas.addEventListener('webglcontextrestored', () => { this.renderer.shadowMap.needsUpdate = true; this.wake(1000); });
+    this.makeTable(); this.setQuality(0);
+  }
+
+  // ---- things made once
+  private crowd(kind: 'people' | 'bikes') {
+    const cells = this.m.sheet, q = kind === 'people' ? cells.people.first : cells.cells.bike, h = kind === 'people' ? 1.75 : 0.95, w = h * q.ratio, g = new T.PlaneGeometry(w, h).translate(0, h / 2, kind === 'people' ? 0 : 0.06), n = 700;
+    const uv = g.attributes.uv, normal = g.attributes.normal;
+    for (let i = 0; i < uv.count; i++) { uv.setXY(i, q.u + uv.getX(i) * q.w, q.v + uv.getY(i) * q.h); normal.setXYZ(i, -0.12, 0.6, 0.79); }
+    g.setAttribute('stride', new T.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(T.DynamicDrawUsage));
+    const mesh = new T.InstancedMesh(g, this.m.people, n);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = 0;
+    this.scene.add(mesh);
+    return mesh;
+  }
+  private makeTable() {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
+    const g = canvas.getContext('2d')!; g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(255,255,255,1)';
+    g.fillStyle = '#2f7f78'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i <= 8; i++) { g.strokeStyle = 'rgba(220,245,225,.26)'; g.lineWidth = i % 4 ? 1.5 : 4; g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
+    const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(80, 80); map.anisotropy = 8;
+    const table = new T.Mesh(new T.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ map })); table.position.y = -1.35; table.receiveShadow = true;
+    this.scene.add(table);
+  }
+  private makeWeather() {
+    const g = new T.InstancedBufferGeometry(), n = 420, r = dice(9), seeds = new Float32Array(n * 3).map(() => r());
+    g.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+    g.setAttribute('seed', new T.InstancedBufferAttribute(seeds, 3)); g.instanceCount = n;
+    const m = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: uniforms.uTime, uNight: uniforms.uNight, at: { value: new T.Vector3() }, size: { value: 60 }, snow: { value: 0 }, turn: { value: 0 } },
+      vertexShader: /* glsl */`attribute vec3 seed; uniform float uTime, size, snow, turn; uniform vec3 at; varying float vShade;
+        void main() { float high = size * .7, fall = mix(3.2, .22, snow) * high * .32 * (.8 + seed.x * .4); vec3 p;
+          p.y = mod(seed.y * high - uTime * fall, high); p.x = at.x + mod(seed.x * size - at.x + uTime * mix(-3., 1., snow), size) - size * .5; p.z = at.z + mod(seed.z * size - at.z, size) - size * .5;
+          p.x += snow * sin(uTime * .8 + seed.z * 40.) * .8; float k = size / 60.; vec2 q = position.xy * mix(vec2(.07, 1.5), vec2(.34, .34), snow) * k;
+          float a = snow * (seed.x * 6. + uTime * (seed.y - .5) * 2.); q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+          p += vec3(cos(turn) * q.x + (1. - snow) * q.y * .1, q.y, -sin(turn) * q.x); vShade = .8 + seed.z * .2; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: /* glsl */`uniform float snow, uNight; varying float vShade; void main() { gl_FragColor = vec4(mix(vec3(.72, .85, .97), vec3(1.), snow) * vShade * (1. - uNight * .45), mix(.75, .95, snow)); }`,
+    });
+    const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3;
+    return mesh;
+  }
+  private fold(key: string, make: (m: Model) => unknown, seed = 1): Folded {
+    let f = this.folded.get(key);
+    if (!f) { const m = new Model(this.m.sheet, dice(seed)); make(m); this.folded.set(key, (f = m.done())); }
+    return f;
+  }
+  private mesh(g: T.BufferGeometry | null, m: T.Material, into: T.Object3D, shadow = true) {
+    if (!g) return null;
+    // Cut-outs are often two crossed cards, which would throw hard shadows on each other.
+    const q = new T.Mesh(g, m); q.castShadow = shadow; q.receiveShadow = m !== this.m.cut && m !== this.m.cutLit; into.add(q);
+    return q;
+  }
+
+  // ---- the ground, folded again only when land or buildings change
+  private groundOf(s: GameState, id: string) {
+    const d = DISTRICTS.find((q) => q.id === id)!, m = new Model(this.m.sheet, dice(d.dc * 31 + d.dr * 7 + 60)), grid = index(s).grid, open = s.districts.includes(id), wild = WILD[seasonOf(s.time)];
+    const c0 = d.dc * COLS, r0 = d.dr * ROWS;
+    const woods = (x: number, z: number, n: number, spread: number) => { for (let i = 0; i < n; i++) { const a = x + (m.roll() - 0.5) * spread, b = z + (m.roll() - 0.5) * spread, k = m.roll(); if (k < 0.12) m.cut('bush', a, 0.1, b, 0.9); else m.tree(a, b, 2.6 + m.roll() * 1.5, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2'); } };
+    if (!open) {
+      m.box((c0 + COLS / 2) * PITCH, -0.4, (r0 + ROWS / 2) * PITCH, COLS * PITCH - 2.2, 0.5, ROWS * PITCH - 2.2, wild);
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) woods((c0 + c + 0.5) * PITCH, (r0 + r + 0.5) * PITCH, 4, 9);
+      return m.done();
+    }
+    for (let r = r0; r < r0 + ROWS; r++) for (let c = c0; c < c0 + COLS; c++) {
+      const x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH, own = s.owned[cell(c, r)];
+      if (own) {
+        m.box(x, -0.2, z, 7.7, 0.32, 7.7, C.walk).sheetAt(x, 0.13, z, 6.4, 6.4, '#ffffff', MARK.grass);
+        if (!grid.has(cell(c, r))) for (const q of [-1, 1]) for (let i = -2; i <= 2; i++) { m.sheetAt(x + i * 1.2, 0.145, z + q * 2.9, 0.6, 0.14, '#ffffff'); m.sheetAt(x + q * 2.9, 0.145, z + i * 1.2, 0.14, 0.6, '#ffffff'); }
+      } else { m.box(x, -0.2, z, 7.7, 0.3, 7.7, wild); woods(x, z, 6, 5.6); }
+      m.cyl(c * PITCH + LAMP.x, 0.1, r * PITCH + LAMP.z, 0.06, 0.1, 2.3, C.dark, { seg: 6 }).box(c * PITCH + LAMP.x, 2.35, r * PITCH + LAMP.z, 0.36, 0.42, 0.36, '#fff2c4', { glow: 1.2, plain: true });
+    }
+    // Lane markings, with gaps where the road names go.
+    for (let r = r0; r <= r0 + ROWS; r++) for (let c = c0; c < c0 + COLS; c++) if (c !== c0 + 2) for (let i = 0; i < 4; i++) m.sheetAt((c + 0.23 + i * 0.18) * PITCH, 0.012, r * PITCH, 0.8, 0.15, '#fbf6ea');
+    for (let c = c0; c <= c0 + COLS; c++) for (let r = r0; r < r0 + ROWS; r++) if (r !== r0 + 1) for (let i = 0; i < 4; i++) m.sheetAt(c * PITCH, 0.012, (r + 0.23 + i * 0.18) * PITCH, 0.15, 0.8, '#fbf6ea');
+    m.box((c0 + COLS / 2) * PITCH, -0.5, (r0 + ROWS / 2) * PITCH, COLS * PITCH + 2.2, 0.5, ROWS * PITCH + 2.2, C.road, { plain: true });
+    return m.done();
+  }
+  private drop(g: T.Object3D, dispose: boolean) { g.removeFromParent(); if (dispose) g.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
+  private syncGround(s: GameState) {
+    const b = openBounds(s), season = seasonOf(s.time);
+    for (const d of DISTRICTS) {
+      const c = d.dc * COLS, r = d.dr * ROWS, open = s.districts.includes(d.id), shown = open || (c >= b.c0 && c < b.c1 && r >= b.r0 && r < b.r1), old = this.districts.get(d.id);
+      let key = `${open}${season}`;
+      if (open) for (let q = r; q < r + ROWS; q++) for (let p = c; p < c + COLS; p++) key += s.owned[cell(p, q)] ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : '-';
+      if (old && (!shown || old.key !== key)) { this.drop(old.group, true); this.districts.delete(d.id); }
+      if (!shown || this.districts.has(d.id)) continue;
+      const group = new T.Group(), f = this.groundOf(s, d.id);
+      this.mesh(f.card, this.m.lit, group); this.mesh(f.cut, this.m.cut, group); this.scene.add(group); this.districts.set(d.id, { key, group });
+    }
+    const key = [b.c0, b.c1, b.r0, b.r1, s.districts.length, s.town, s.streets.join()].join();
+    if (key === this.townKey) return;
+    this.townKey = key;
+    for (const q of [...this.town.children]) this.drop(q, true);
+    const m = new Model(this.m.sheet), x0 = b.c0 * PITCH, x1 = b.c1 * PITCH, z0 = b.r0 * PITCH, z1 = b.r1 * PITCH, gate = GATE.y * PITCH;
+    m.box((x0 + x1) / 2 - 2, -1.35, (z0 + z1) / 2, x1 - x0 + 11, 0.4, z1 - z0 + 7, C.kraft).box((x0 + x1) / 2 - 2, -0.95, (z0 + z1) / 2, x1 - x0 + 10.2, 0.4, z1 - z0 + 6.2, C.white);
+    m.box(x0 - 3.6, -0.55, gate, 5.4, 0.55, 2.2, C.road, { plain: true });
+    for (const q of [-1, 1]) m.box(x0 - 3.2, -0.55, gate + q * 2.1, 0.5, 5.2, 0.5, C.white);
+    m.box(x0 - 3.2, 4.2, gate, 0.4, 0.3, 5.4, C.wood);
+    const f = m.done(); this.mesh(f.card, this.m.lit, this.town);
+    this.town.add(this.roadNames(s), this.gateSign(s.town, x0 - 3.2, gate));
+    this.makeBackdrop(x0, x1, z0);
+    const lamps = this.lampMap.image.data as Uint8Array; lamps.fill(0);
+    for (let r = WORLD.r0; r < WORLD.r0 + WORLD.rows; r++) for (let c = WORLD.c0; c < WORLD.c0 + WORLD.cols; c++) if (isOpen(s, c, r)) lamps[((r - WORLD.r0 + 1) * (WORLD.cols + 2) + c - WORLD.c0 + 1) * 4] = 255;
+    this.lampMap.needsUpdate = true;
+  }
+  private roadNames(s: GameState) {
+    const names: string[] = [], at: [string, number, number, boolean][] = [];
+    for (const d of DISTRICTS) if (s.districts.includes(d.id)) {
+      const c = d.dc * COLS, r = d.dr * ROWS;
+      for (let y = r; y <= r + ROWS; y++) at.push([streetName(s, y), c + 2.5, y, false]);
+      for (let x = c; x <= c + COLS; x++) at.push([avenueName(s, x), x, r + 1.5, true]);
+    }
+    for (const [n] of at) if (!names.includes(n)) names.push(n);
+    const canvas = document.createElement('canvas'), h = 40, rows = Math.ceil(names.length / 2); canvas.width = 1024; canvas.height = Math.max(h, rows * h);
+    const g = canvas.getContext('2d')!; g.font = '800 34px Overpass, sans-serif'; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    names.forEach((n, i) => g.fillText(n.toUpperCase(), (i % 2) * 512 + 256, Math.floor(i / 2) * h + h / 2 + 2));
+    const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+    const pos: number[] = [], uv: number[] = [], nor: number[] = [], w = 15, t = w * (h / 512);
+    for (const [n, x, y, up] of at) {
+      const i = names.indexOf(n), u = (i % 2) * 0.5, v = 1 - ((Math.floor(i / 2) + 1) * h) / canvas.height;
+      for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { pos.push(x * PITCH + (up ? b * t : a * w), 0.02, y * PITCH + (up ? a * w : -b * t)); nor.push(0, 1, 0); uv.push(u + (a + 0.5) * 0.5, v + ((b + 0.5) * h) / canvas.height); }
+    }
+    const f = (a: number[], n: number) => new T.Float32BufferAttribute(a, n), geo = new T.BufferGeometry().setAttribute('position', f(pos, 3)).setAttribute('normal', f(nor, 3)).setAttribute('uv', f(uv, 2));
+    const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ map, transparent: true, opacity: 0.9, depthWrite: false })); mesh.receiveShadow = true;
+    return mesh;
+  }
+  private gateSign(town: string, x: number, z: number) {
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 110;
+    const g = canvas.getContext('2d')!; g.fillStyle = '#fffdf5'; g.fillRect(0, 0, 512, 110); g.fillStyle = '#00694b'; g.fillRect(9, 9, 494, 92); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 60; do g.font = `800 ${size}px Overpass, sans-serif`; while (g.measureText(town).width > 460 && (size -= 4) > 16);
+    g.fillText(town, 256, 60);
+    const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+    const mesh = new T.Mesh(new T.PlaneGeometry(7.2, 1.55), new T.MeshLambertMaterial({ map, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 })); mesh.position.set(x + 0.2, 5.4, z); mesh.rotation.y = 0.2; mesh.castShadow = true;
+    return mesh;
+  }
+  private makeBackdrop(x0: number, x1: number, z0: number) {
+    if (this.backdrop) this.drop(this.backdrop.group, true);
+    const group = new T.Group(), wide = x1 - x0 + 14, m = new Model(this.m.sheet, dice(3)), ratio = this.m.sheet.cells.hill.ratio;
+    for (const [name, h, back] of [['hill', 6, 4.4], ['hill2', 8.6, 5.8], ['hill3', 11.5, 7.2]] as const) { const w = h * ratio, n = Math.ceil(wide / w); for (let i = 0; i < n; i++) m.cut(name, (x0 + x1) / 2 + (i - (n - 1) / 2) * (w - 0.9), -1.2, z0 - back - (i % 2) * 0.12, h); }
+    this.mesh(m.done().cut, this.m.cut, group);
+    const card = (name: string, h: number, glow = 0) => { const q = new Model(this.m.sheet); q.cut(name, 0, -h / 2, 0, h, { glow }); return this.mesh(q.done().cut, glow ? this.m.cutLit : this.m.cut, group)!; };
+    const sun = card('sun', 5), moon = card('moon', 4.4, 0.9), clouds = [5, 6, 4.4, 5.4].map((w) => card('cloud', w / 2));
+    this.scene.add(group); this.backdrop = { group, sun, moon, clouds };
+  }
+
+  // ---- structures
+  /** A few times a second: brings every building in line with the game. */
+  sync() {
+    const s = ui.game.state;
+    if (this.game !== ui.game) { this.game = ui.game; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = ''; }
+    this.syncGround(s);
+    const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size;
+    for (const x of index(s).structures) {
+      const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
+      const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
+      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo].join('|'), old = this.entries.get(x.id);
+      if (old?.key === key) continue;
+      const e: Entry = { x, key, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [] };
+      if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
+      const f = this.fold(`b${x.def}:${x.level}:${x.id % 3}`, (m) => foldStructure(m, x.def, x.level, x.id % 3), x.id % 3 + 11);
+      if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
+      if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
+      if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
+      if (x.fire > 0) e.flames = [0, 1].map((k) => this.mesh(this.fold(`fire${k}`, (m) => { for (const [a, b, h] of [[-1.8, 0.9, 3], [0.2, 1.3, 3.8], [1.9, 0.8, 2.8], [-0.7, -0.4, 4.6], [1.1, -0.6, 4.2]]) m.cut(k ? 'flame2' : 'flame', a, 0.4 + Math.max(0, -b) * 2, b, h, { glow: 0.9 }); m.cut('smoke', 0.6, 5, -1, 3.2, { sway: 0.4 }).cut('smoke', -0.8, 6.6, -1.2, 2.6, { sway: 0.5 }); }).cut, this.m.cutLit, e.group)!);
+      if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
+      if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
+      e.group.position.set((x.c + 0.5) * PITCH, 0, (x.r + 0.5) * PITCH);
+      e.box.set(new T.Vector3(e.group.position.x - 3, 0, e.group.position.z - 3), new T.Vector3(e.group.position.x + 3, e.top, e.group.position.z + 2.2));
+      if (old) this.drop(old.group, false);
+      this.scene.add(e.group); this.entries.set(x.id, e);
+    }
+    for (const [id, e] of this.entries) if (!s.structures[id]) { this.drop(e.group, false); this.entries.delete(id); }
+    this.wake(900);
+  }
+  topOf(id: number) { const e = this.entries.get(id); return e ? Math.max(1.2, e.top * (e.site ? this.progress(e.x) : 1) * this.low) : 1; }
+  private progress(x: Structure) { return 0.12 + 0.88 * (1 - x.buildLeft / x.buildTotal); }
+  private clearMovers() { for (const q of this.movers.values()) q.mesh?.removeFromParent(); this.movers.clear(); }
+
+  // ---- everything that moves
+  /** Keeps drawing for a while, for example after the camera moves in a paused game. */
+  wake(ms = 400) { this.busyUntil = Math.max(this.busyUntil, performance.now() + ms); }
+  private mover(key: string): Mover { let q = this.movers.get(key); if (!q) this.movers.set(key, (q = { x: NaN, z: NaN, turn: 0, seen: 0 })); q.seen = this.frameNo; return q; }
+  /** Where something is between ticks, kept to the right-hand side of the road, and eased so corners are rounded. */
+  private travel(q: Mover, pos: Point, trip: Trip | null, side: number, ease: number, pace = 1) {
+    let p = pos, ox = 0, oz = 0;
+    if (trip && trip.len > 0) {
+      const d = Math.min(trip.len, trip.d + trip.speed * pace * ui.alpha), a = along(trip, Math.max(0, d - 0.02)), b = along(trip, Math.min(trip.len, d + 0.02)), dx = Math.round((b.x - a.x) * 1e4), dy = Math.round((b.y - a.y) * 1e4);
+      p = along(trip, d); ox = -Math.sign(dy) * side; oz = Math.sign(dx) * side;
+      const turn = Math.atan2(dx, dy), by = Math.atan2(Math.sin(turn - q.turn), Math.cos(turn - q.turn));
+      q.turn = Number.isNaN(q.x) ? turn : q.turn + by * ease;
+    } else if (Number.isInteger(p.y)) oz = -side; else ox = side;
+    const x = p.x * PITCH + ox, z = p.y * PITCH + oz, near = Math.hypot(x - q.x, z - q.z) < PITCH;
+    q.x = near ? q.x + (x - q.x) * ease : x; q.z = near ? q.z + (z - q.z) * ease : z;
+  }
+  private static dummy = new T.Object3D();
+  private stand(mesh: T.InstancedMesh, i: number, x: number, y: number, z: number, size: number, sway: number, step?: [number, number]) {
+    const o = PaperScene.dummy; o.position.set(x, y, z); o.rotation.set(-0.3, this.view.turn, sway, 'YXZ'); o.scale.setScalar(size); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    if (step) (mesh.geometry.attributes.stride as T.InstancedBufferAttribute).setXY(i, step[0], step[1]);
+  }
+  private drawPeople(s: GameState, ease: number, now: number) {
+    const { first: { w, h }, across } = this.m.sheet.people, reach = this.reach() * 1.5, max = this.people.instanceMatrix.count;
+    // Far away, people are drawn a little larger so they can still be seen.
+    const size = Math.max(1, 10 / ((1.75 * this.view.unit) / PITCH)); let n = 0, bikes = 0;
+    this.walkers = [];
+    const show = (p: Person, x: number, y: number, z: number, moving: boolean, k = 1) => {
+      if (n >= max || Math.abs(x - this.view.x) > reach || Math.abs(z - this.view.z) > reach) return;
+      const star = p.star || p.critic ? 1.22 : 1;
+      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -(Math.floor(p.id / across) % 4) * h]);
+      this.walkers.push({ id: p.id, x, y: y + 0.9 * size, z });
+    };
+    const inside = new Map<number, number>();
+    for (const p of index(s).people) {
+      if (p.at === null && p.doing !== 'drive') {
+        const q = this.mover(`p${p.id}`), bike = !!p.trip && p.trip.len > BIKE_FROM;
+        this.travel(q, p.pos, p.trip, bike ? 0.95 : 1.34 + (p.id % 3) * 0.17, ease);
+        show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike);
+        if (bike && bikes < max) this.stand(this.bikes, bikes++, q.x, 0.02, q.z, size, 0);
+      } else if (p.at !== null && ['park', 'lake', 'camp'].includes(s.structures[p.at]?.def) && p.doing !== 'sleep') {
+        // In the open air, so they can be seen having a nice time.
+        const x = s.structures[p.at], i = inside.get(x.id) ?? 0; inside.set(x.id, i + 1);
+        if (i > 13) continue;
+        const cx = (x.c + 0.5) * PITCH, cz = (x.r + 0.5) * PITCH, a = i * 2.4 + (p.id % 5) * 0.2;
+        if (x.def === 'lake') {
+          const what = lakeActivity(s, p), t = now * 0.0004;
+          if (what === 'fish') show(p, cx + Math.cos(a) * 3, 0.14, cz + Math.sin(a) * 2.7, false);
+          else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate'); }
+        } else show(p, cx + Math.cos(a) * (1.7 + (i % 3) * 0.45), 0.16, cz + 0.5 + Math.sin(a) * (1.5 + (i % 2) * 0.5), false);
+      }
+    }
+    this.people.count = n; this.bikes.count = bikes; this.people.instanceMatrix.needsUpdate = this.bikes.instanceMatrix.needsUpdate = true; this.people.geometry.attributes.stride.needsUpdate = true;
+  }
+  private drawVehicles(s: GameState, ease: number) {
+    for (const v of Object.values(s.vehicles) as Vehicle[]) {
+      if (v.state === 'idle') continue;
+      const q = this.mover(`v${v.id}`), cargo = v.cargo && v.good ? GOOD_COLOR[v.good] : '', key = v.kind + cargo;
+      this.travel(q, v.pos, v.trip, 0.52, ease, v.pace);
+      if (q.key !== key) { q.mesh?.removeFromParent(); q.key = key; q.mesh = this.mesh(this.fold(`v${key}`, (m) => foldVehicle(m, v.kind, cargo || undefined)).card, this.m.lit, this.scene)!; }
+      q.mesh!.position.set(q.x, 0.02, q.z); q.mesh!.rotation.y = q.turn; q.mesh!.scale.setScalar(Math.max(1, 34 / this.view.unit));
+    }
+  }
+  private drawScenes(s: GameState, ease: number, now: number) {
+    for (const c of s.scenes) {
+      const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, c.kind === 'busker' ? 1.6 : 0, ease);
+      if (!q.mesh) {
+        const f = this.fold(`scene${c.kind}`, (m) => c.kind === 'ducks' ? [1, 0.62, 0.62, 0.62].forEach((h, i) => m.cut('duck', -i * 0.95 - (i ? 0.2 : 0), 0, 0, h)) : c.kind === 'balloon' ? m.cut('balloon', 0, 0, 0, 6.5) : m.cut('guitar', 0.05, 0.5, 0.14, 0.75).cut('note', -0.95, 1.5, 0, 0.75, { sway: 0.14 }).cut('note', 0.95, 1.9, 0, 0.6, { sway: 0.16 }));
+        q.mesh = this.mesh(f.cut, this.m.cut, this.scene)!;
+      }
+      const m = q.mesh;
+      // Ducks are drawn facing right, so turn them round when they walk left.
+      m.rotation.set(-0.25, this.view.turn, c.kind === 'ducks' ? Math.sin(now * 0.012) * 0.05 : 0, 'YXZ'); m.scale.x = c.kind === 'ducks' && Math.sin(q.turn) < -0.3 ? -1 : 1;
+      m.position.set(q.x, c.kind === 'balloon' ? 11 + Math.sin(now * 0.0007) * 0.7 : 0.03, q.z);
+    }
+  }
+  private highlight(s: GameState) {
+    const at = (m: T.Mesh, c: number, r: number, w = 1, h = 1) => { m.visible = true; m.position.set((c + w / 2) * PITCH, 0, (r + h / 2) * PITCH); m.scale.set((w * PITCH - 2.1) / 7.9, 1, (h * PITCH - 2.1) / 7.9); };
+    const show = (m: T.Mesh, q: Hit) => {
+      m.visible = false;
+      if (q?.kind === 'lot') at(m, q.c, q.r);
+      if (q?.kind === 'structure' && s.structures[q.id]) at(m, s.structures[q.id].c, s.structures[q.id].r);
+      if (q?.kind === 'district') { const d = DISTRICTS.find((k) => k.id === q.id)!; if (this.districts.has(d.id)) at(m, d.dc * COLS, d.dr * ROWS, COLS, ROWS); }
+    };
+    show(this.frames.on, ui.selection); show(this.frames.hover, this.hover);
+    const p = ui.selection?.kind === 'person' ? s.people[ui.selection.id] : undefined, w = p && this.walkers.find((q) => q.id === p.id);
+    show(this.frames.spot, ui.spot ? { kind: 'lot', ...ui.spot } : p?.at ? { kind: 'structure', id: p.at } : null);
+    this.ring.visible = !!w; if (w) { this.ring.position.set(w.x, 0.18, w.z); this.ring.scale.setScalar(Math.max(1, 60 / this.view.unit)); }
+  }
+
+  // ---- light and weather
+  private light(s: GameState, dt: number) {
+    const n = nightAmount(s.time), dusk = Math.max(0, 1 - Math.abs(2 * n - 1)) ** 0.7, u = uniforms, season = seasonOf(s.time), dim = SUNLIGHT[s.weather] + (1 - SUNLIGHT[s.weather]) * n * 0.6;
+    const mix = (k: 'back' | 'sun' | 'sky' | 'ground', out: T.Color) => out.set(LIGHTS.day[k]).lerp(PaperScene.c1.set(LIGHTS.night[k]), n).lerp(PaperScene.c1.set(LIGHTS.dusk[k]), dusk * 0.8), num = (k: 'power' | 'fill') => { const a = LIGHTS.day[k] * (1 - n) + LIGHTS.night[k] * n; return a + (LIGHTS.dusk[k] - a) * dusk * 0.8; };
+    mix('sun', this.sun.color); mix('sky', this.sky.color); mix('ground', this.sky.groundColor);
+    this.sun.intensity = num('power') * dim; this.sky.intensity = num('fill') * (0.88 + dim * 0.12) * (season === 'winter' && n < 0.5 ? 0.92 : 1);
+    if (dim < 1) this.sky.color.lerp(PaperScene.c1.set('#aeb9c9'), (1 - dim) * 0.6 * (1 - n));
+    u.uNight.value = n; u.uTime.value += dt; u.uSeason.value = SEASONS.indexOf(season); u.uGrass.value.set(GRASS[season]);
+    const white = s.weather === 'snow' ? 0.85 : season === 'winter' ? 0.42 : 0; this.snow += (white - this.snow) * Math.min(1, dt * 0.8); u.uSnow.value = this.snow; u.uWater.value.set(season === 'winter' ? '#dcecf4' : '#6fc0dc');
+    // The sun comes up in the east and goes down in the west, always a little in front so faces are lit.
+    const day = sunOf(s.time), f = Math.min(1, Math.max(0, (minuteOf(s.time) - day.rise) / (day.set - day.rise))), moon = n > 0.72, x = moon ? -0.55 : Math.cos(f * Math.PI) * 0.85, y = moon ? 0.95 : 0.62 + Math.sin(f * Math.PI) * 0.5, r = this.reach();
+    const map = QUALITY[this.quality].shadow, texel = (2 * r) / map, tx = Math.round(this.view.x / texel) * texel, tz = Math.round(this.view.z / texel) * texel, cam = this.sun.shadow.camera;
+    this.sun.target.position.set(tx, 0, tz); this.sun.position.set(tx, 0, tz).add(PaperScene.v1.set(x, y, 0.62).normalize().multiplyScalar(r + 60));
+    if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 5; cam.far = r * 2 + 120; cam.updateProjectionMatrix(); }
+    const b = this.backdrop;
+    if (b) {
+      const { c0, c1, r0 } = openBounds(s), w = (c1 - c0) * PITCH, z = r0 * PITCH - 8.4, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
+      b.sun.position.set(c0 * PITCH + w * (1 - f), 6 + Math.sin(f * Math.PI) * 6.5, z); b.moon.position.set(c0 * PITCH + w * (1 - Math.min(1, nf)), 6 + Math.sin(Math.min(1, nf) * Math.PI) * 6.5, z); b.sun.visible = f > 0 && f < 1; b.moon.visible = !b.sun.visible;
+      b.clouds.forEach((q, i) => { const grey = s.weather !== 'clear'; q.visible = grey || i < 2; q.position.set(c0 * PITCH + ((((i * 0.27 + 0.1) * w + u.uTime.value * 0.25) % (w + 12)) - 6), 10.2 + (i % 2) * 1.4 + Math.sin(u.uTime.value * 0.4 + i) * 0.15, z + 1.2 + i * 0.6); });
+    }
+    const wet = s.weather === 'rain' || s.weather === 'storm', w = this.weather.material.uniforms;
+    this.weather.visible = wet || s.weather === 'snow'; w.snow.value = wet ? 0 : 1; w.at.value.set(this.view.x, 0, this.view.z); w.size.value = r * 2; w.turn.value = this.view.turn;
+    this.weather.geometry.instanceCount = s.weather === 'storm' ? 420 : 260;
+  }
+  private static c1 = new T.Color(); private static v1 = new T.Vector3();
+
+  // ---- the camera
+  /** Roughly how far the visible ground stretches from the middle of the screen. */
+  private reach() { const px = PITCH / this.view.unit; return Math.min(190, Math.max((this.width / 2) * px, (this.height / 2 / Math.sin(this.view.tilt)) * px) * 1.18 + 9); }
+  aim() {
+    const v = this.view, d = (PITCH * this.height) / (2 * v.unit * HALF_TAN), b = openBounds(ui.game.state);
+    v.x = Math.min(b.c1 * PITCH, Math.max(b.c0 * PITCH, v.x)); v.z = Math.min(b.r1 * PITCH, Math.max(b.r0 * PITCH, v.z));
+    this.camera.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * d, Math.sin(v.tilt) * d, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * d);
+    this.camera.near = Math.max(2, d - 260); this.camera.far = d + 420; this.camera.lookAt(v.x, 0, v.z); this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
+  }
+  resize(w: number, h: number) { this.width = Math.max(1, w); this.height = Math.max(1, h); this.camera.aspect = this.width / this.height; this.renderer.setSize(this.width, this.height, false); this.aim(); this.wake(); this.render(); }
+  private setQuality(i: number) {
+    this.quality = i; this.slow = 0; const q = QUALITY[i];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q.ratio)); this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.renderer.shadowMap.needsUpdate = true;
+  }
+  /** The view that just fits a rectangle of blocks, allowing for the near edge looking wider than the far one. */
+  fit(c0: number, r0: number, c1: number, r1: number) {
+    const v = this.view, keep = { ...v }; v.x = ((c0 + c1) / 2) * PITCH; v.z = ((r0 + r1) / 2) * PITCH; v.unit = SIZE.max;
+    for (let i = 0; i < 40; i++) {
+      this.aim(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const c of [c0 - 0.25, c1 + 0.25]) for (const r of [r0 - 0.75, r1 + 0.25]) { const p = this.project(c * PITCH, 0, r * PITCH); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+      const a = this.groundAt((x0 + x1) / 2, (y0 + y1) / 2); v.x = a.x; v.z = a.z;
+      const k = Math.min(this.width / (x1 - x0), this.height / (y1 - y0)); if (k >= 1 || v.unit <= SIZE.min) break; v.unit = Math.max(SIZE.min, v.unit * Math.max(0.8, k * 0.995));
+    }
+    const out = { x: v.x, z: v.z, unit: v.unit }; Object.assign(v, keep); this.aim();
+    return out;
+  }
+  /** Where a place in the world falls on screen, in pixels. */
+  project(x: number, y: number, z: number) { const p = PaperScene.v1.set(x, y, z).project(this.camera); return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height }; }
+  private ray = new T.Raycaster();
+  private cast(px: number, py: number) { this.ray.setFromCamera(new T.Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera); return this.ray.ray; }
+  /** The point on the ground under a pixel. */
+  groundAt(px: number, py: number) { const r = this.cast(px, py), t = -r.origin.y / r.direction.y; return { x: r.origin.x + r.direction.x * t, z: r.origin.z + r.direction.z * t }; }
+  /** What is under a pixel. While placing, buildings are ignored so that the block behind one can be chosen. */
+  pick(px: number, py: number, near: number, placing = false): Hit {
+    const s = ui.game.state;
+    if (!placing) {
+      let id = 0;
+      for (const w of this.walkers) { const p = this.project(w.x, w.y, w.z), d = Math.hypot(p.x - px, p.y - py); if (d < near) { near = d; id = w.id; } }
+      if (id) return { kind: 'person', id };
+      const ray = this.cast(px, py), at = new T.Vector3(); let best = Infinity;
+      for (const [k, e] of this.entries) { e.box.max.y = this.topOf(k); if (ray.intersectBox(e.box, at)) { const d = at.distanceToSquared(ray.origin); if (d < best) { best = d; id = k; } } }
+      if (id) return { kind: 'structure', id };
+    }
+    const g = this.groundAt(px, py), c = Math.floor(g.x / PITCH), r = Math.floor(g.z / PITCH), x = index(s).grid.get(cell(c, r)), d = DISTRICTS.find((q) => q.dc === Math.floor(c / COLS) && q.dr === Math.floor(r / ROWS));
+    if (!d || !this.districts.has(d.id)) return null;
+    if (!s.districts.includes(d.id)) return { kind: 'district', id: d.id };
+    return x ? { kind: 'structure', id: x.id } : { kind: 'lot', c, r };
+  }
+
+  // ---- drawing
+  private render() {
+    this.renderer.render(this.scene, this.camera);
+    // The soft edges of cut-outs also write to the canvas's own transparency, and the page would show through as specks.
+    const gl = this.renderer.getContext() as WebGL2RenderingContext; gl.colorMask(false, false, false, true); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.colorMask(true, true, true, true);
+  }
+  /** Called every animation frame. Returns false when nothing needed drawing. */
+  frame(): boolean {
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), gap = now - this.last; this.last = now;
+    if (isPaused() && now > this.busyUntil && !this.goal) return false;
+    this.frameNo++;
+    const s = ui.game.state, ease = 1 - Math.exp(-dt * (11 + ui.speed * 4)), glide = 1 - Math.exp(-dt * 7);
+    if (this.goal) {
+      const v = this.view, g = this.goal, k = g.unit ? g.unit / v.unit : 1;
+      if (g.x !== undefined) v.x += (g.x - v.x) * glide; if (g.z !== undefined) v.z += (g.z - v.z) * glide; if (g.unit) v.unit *= k ** glide;
+      if (Math.abs((g.x ?? v.x) - v.x) + Math.abs((g.z ?? v.z) - v.z) < 0.05 && Math.abs(k - 1) < 0.004) this.goal = null;
+    }
+    this.aim();
+    // Buildings fold down while the player is choosing a block, so none are hidden.
+    this.low += ((ui.placing ? 0.22 : 1) - this.low) * (1 - Math.exp(-dt * 9));
+    for (const e of this.entries.values()) {
+      // A small spring, so card pops up and settles.
+      e.speed += ((1 - e.up) * 210 - e.speed * 15) * Math.min(dt, 0.03); e.up = Math.max(0.02, e.up + e.speed * Math.min(dt, 0.03));
+      const low = this.low < 0.995 ? Math.max(this.low, Math.min(1, 1.1 / e.top)) : 1;
+      e.group.scale.y = e.up * low; if (e.site && e.body) e.body.scale.y = this.progress(e.x);
+      e.flames.forEach((m, i) => { m.visible = Math.floor(now / 170) % 2 === i; });
+    }
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
+    if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
+    this.render();
+    // Several slow seconds in a row, rather than one hiccup, lower the quality a step.
+    if (!this.fixed && !document.hidden && gap < 400) { this.slow = Math.max(0, this.slow + (gap > 30 ? 1 : -1.5)); if (this.slow > 90 && this.quality < QUALITY.length - 1) { this.setQuality(this.quality + 1); this.renderer.setSize(this.width, this.height, false); } }
+    return true;
+  }
+
+  // ---- pictures for the panels
+  private studio: { scene: T.Scene; camera: T.PerspectiveCamera } | null = null;
+  /** A picture of a building, as a data URL. */
+  picture(def: string, level = 1, crop?: string): string {
+    const key = `${def}:${level}:${crop ?? ''}`, known = this.pictures.get(key);
+    if (known) return known;
+    if (!this.studio) { const scene = new T.Scene(), sun = new T.DirectionalLight(LIGHTS.day.sun, 3); sun.position.set(-4, 8, 6); scene.add(sun, new T.HemisphereLight(LIGHTS.day.sky, LIGHTS.day.ground, 1.9)); this.studio = { scene, camera: new T.PerspectiveCamera(FOV, 1.25, 1, 300) }; }
+    const { scene, camera } = this.studio, group = new T.Group(), f = this.fold(`b${def}:${level}:0`, (m) => foldStructure(m, def, level, 0), 11), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
+    this.mesh(f.card, this.m.card, group); this.mesh(f.cut, this.m.cut, group); this.mesh(pad.card, this.m.card, group);
+    if (farm) { const c = (crop ?? farm[0]) as (typeof farm)[number], q = this.fold(`f${def}:${c}:3`, (m) => foldField(m, def, c, Array(def === 'mushroom' || def === 'pasture' ? 3 : 4).fill(3)), 5); this.mesh(q.card, this.m.card, group); this.mesh(q.cut, this.m.cut, group); }
+    scene.add(group);
+    const w = 260, h = 208, tall = Math.max(4, f.top), d = Math.max(11.5, tall * 1.28 + 5.2) / (2 * HALF_TAN), tilt = 0.5, turn = 0.5, keep = { night: uniforms.uNight.value, snow: uniforms.uSnow.value, season: uniforms.uSeason.value, grass: uniforms.uGrass.value.getHex(), water: uniforms.uWater.value.getHex() }, ratio = this.renderer.getPixelRatio();
+    camera.position.set(Math.sin(turn) * Math.cos(tilt) * d, tall * 0.45 + Math.sin(tilt) * d, Math.cos(turn) * Math.cos(tilt) * d); camera.lookAt(0, tall * 0.45, 0);
+    uniforms.uNight.value = 0; uniforms.uSnow.value = 0; uniforms.uSeason.value = 1; uniforms.uGrass.value.set(GRASS.spring); uniforms.uWater.value.set('#6fc0dc');
+    // Drawn in a corner of the map, copied out, and painted over before the browser shows it.
+    this.renderer.setViewport(0, 0, w / ratio, h / ratio); this.renderer.setScissor(0, 0, w / ratio, h / ratio); this.renderer.setScissorTest(true); this.renderer.setClearColor(0, 0); this.renderer.clear(); this.renderer.render(scene, camera);
+    const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d')!.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h);
+    this.renderer.setScissorTest(false); this.renderer.setViewport(0, 0, this.width, this.height); group.removeFromParent();
+    uniforms.uNight.value = keep.night; uniforms.uSnow.value = keep.snow; uniforms.uSeason.value = keep.season; uniforms.uGrass.value.setHex(keep.grass); uniforms.uWater.value.setHex(keep.water);
+    queueMicrotask(() => this.render());
+    const url = out.toDataURL(); this.pictures.set(key, url);
+    return url;
+  }
+  /** What the last frame cost, for tests. */
+  get cost() { const i = this.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, quality: this.quality }; }
+  dispose() { this.renderer.dispose(); this.renderer.forceContextLoss(); }
+}

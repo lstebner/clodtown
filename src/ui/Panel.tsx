@@ -8,6 +8,7 @@ import {
 import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
 import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { lakePicture, lookAt } from './Map';
+import { Picture } from './Paper';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '-'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -80,7 +81,7 @@ function Build() {
         {defs.map((d) => {
           const q = quote(s, d.id);
           return <button key={d.id} class={`option ${ui.placing === d.id ? 'on' : ''} ${wanted === d.id ? 'wanted' : ''}`} style={{ '--c': colorOf(d.id, cat) }} aria-disabled={s.cash < q.cost} onClick={() => choose(d.id)}>
-            <pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre>
+            <Picture def={d.id}><pre aria-hidden="true">{ART[d.id] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y'}</pre></Picture>
             <span><b>{d.name}{wanted === d.id && <i class="next">Next</i>}</b><em>{money(q.cost)}</em><small>{d.blurb}</small>
               <small class="facts">{[d.beds && plural(d.beds, 'bed'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`].filter(Boolean).join(', ')}</small>
               <small class="facts">{lumberText(q)}, {timeText(s.quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build)} to build</small></span>
@@ -232,7 +233,7 @@ function StructurePanel({ x }: { x: Structure }) {
   const camp = isCamp(x), priced = (!!d.beds && !camp) || (!!d.venue && !d.venue.free);
   return <>
     <NameField value={x.name} label="Structure name" save={(name) => send({ type: 'rename', id: x.id, name })} />
-    <div class="plate" style={{ '--c': colorOf(x.def, d.category) }}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></div>
+    <div class="plate" style={{ '--c': colorOf(x.def, d.category) }}><Picture def={x.def} level={x.level} crop={x.farm?.crop}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></Picture></div>
     <p class={`status ${status.tone}`}>{status.long}</p>
     {!isBuilt(x) && <p><SiteButtons x={x} /></p>}
     <p class="hint">{addressOf(s, x)}. {d.name}{isCamp(x) ? '' : `, level ${x.level}`}. {d.blurb}</p>
