@@ -1,3 +1,4 @@
+import { WAGES } from './config';
 import type { Category, Good, ModKey, Shift, Tag } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
@@ -54,7 +55,11 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
 export interface StructureDef {
   id: string; name: string; category: Category; blurb: string;
   cost: number; build: number; upkeep: number; aura: number; jobs: number; shifts: Shift[];
+  /** Pay for one shift. */
+  wage: number;
   beds?: number; rent?: number;
+  /** Highest level, if not MAX_LEVEL. */
+  levels?: number;
   crops?: Good[];
   recipe?: { in: Good; inQty: number; out: Good; outQty: number; work: number };
   venue?: { tag: Tag; price: number; seats: number; stay: number; eat: number; fun: number; uses?: Good[]; free?: boolean };
@@ -64,55 +69,55 @@ export interface StructureDef {
   /** Appears by itself. Never offered to build. */
   auto?: boolean;
 }
-const def = (d: Omit<StructureDef, 'upkeep' | 'aura' | 'jobs' | 'shifts'> & Partial<StructureDef>): StructureDef =>
-  ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], ...d });
+const def = (d: Omit<StructureDef, 'upkeep' | 'aura' | 'jobs' | 'shifts' | 'wage'> & Partial<StructureDef>): StructureDef =>
+  ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], wage: WAGES[d.category], ...d });
 
 const list: StructureDef[] = [
   def({ id: 'camp', name: 'Tent Camp', category: 'housing', blurb: 'People with nowhere to live. They will move as soon as a bed is free.', cost: 0, build: 0, beds: 6, rent: 0, upkeep: 0, aura: -1, auto: true }),
-  def({ id: 'house', name: 'Cottage', category: 'housing', blurb: 'Two beds, a hedge, good rent.', cost: 600, build: 300, beds: 2, rent: 26, aura: 1 }),
-  def({ id: 'apartment', name: 'Apartments', category: 'housing', blurb: 'Six beds. The backbone of a town.', cost: 1300, build: 540, beds: 6, rent: 17 }),
-  def({ id: 'highrise', name: 'Highrise', category: 'housing', blurb: 'Sixteen beds and a doorman.', cost: 4200, build: 1300, beds: 16, rent: 19, upkeep: 20 }),
-  def({ id: 'villa', name: 'Garden Court', category: 'housing', blurb: 'Smart homes round a garden. High rent, and it lifts the area.', cost: 8500, build: 1100, beds: 10, rent: 38, aura: 4, upkeep: 25 }),
-  def({ id: 'skyscraper', name: 'Skyscraper', category: 'housing', blurb: 'Forty-eight beds in the clouds.', cost: 16000, build: 2200, beds: 48, rent: 25, upkeep: 70 }),
+  def({ id: 'house', name: 'Cottage', category: 'housing', blurb: 'Two beds, a hedge, good rent.', cost: 600, build: 300, beds: 2, rent: 20, aura: 1 }),
+  def({ id: 'apartment', name: 'Apartments', category: 'housing', blurb: 'Six beds. The backbone of a town.', cost: 1300, build: 540, beds: 6, rent: 13, levels: 5 }),
+  def({ id: 'highrise', name: 'Highrise', category: 'housing', blurb: 'Sixteen beds and a doorman.', cost: 4200, build: 1300, beds: 16, levels: 5, rent: 15, upkeep: 20 }),
+  def({ id: 'villa', name: 'Garden Court', category: 'housing', blurb: 'Smart homes round a garden. High rent, and it lifts the area.', cost: 8500, build: 1100, beds: 10, rent: 30, aura: 4, upkeep: 25 }),
+  def({ id: 'skyscraper', name: 'Skyscraper', category: 'housing', blurb: 'Forty-eight beds in the clouds.', cost: 16000, build: 2200, beds: 48, rent: 20, upkeep: 70 }),
 
   def({ id: 'farm', name: 'Farm', category: 'agriculture', blurb: 'Grows one field crop at a time.', cost: 800, build: 300, jobs: 2, shifts: ['early'], crops: ['strawberry', 'corn', 'pumpkin', 'agave', 'wheat', 'potato', 'carrot', 'rice', 'melon', 'saffron'], storage: 110, aura: 1 }),
   def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Apples to eat or timber to mill.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple'], storage: 110, aura: 2 }),
   def({ id: 'mushroom', name: 'Mushroom Farm', category: 'agriculture', blurb: 'Grows through night and storm.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['mushroom'], storage: 110 }),
   def({ id: 'pasture', name: 'Sheep Farm', category: 'agriculture', blurb: 'Sheep. Wool. More sheep.', cost: 1100, build: 360, jobs: 2, shifts: ['early'], crops: ['wool'], storage: 110, aura: 1 }),
-  def({ id: 'greenhouse', name: 'Greenhouse', category: 'agriculture', blurb: 'Exotic crops under glass, whatever the weather.', cost: 6500, build: 800, jobs: 4, shifts: ['early'], crops: ['coffee', 'cocoa'], storage: 200, upkeep: 20, aura: 1 }),
-  def({ id: 'vineyard', name: 'Vineyard', category: 'agriculture', blurb: 'Rows of grapes. Lovely to live beside.', cost: 5500, build: 700, jobs: 3, shifts: ['early'], crops: ['grape'], storage: 200, upkeep: 10, aura: 4 }),
+  def({ id: 'greenhouse', name: 'Greenhouse', category: 'agriculture', blurb: 'Exotic crops under glass, whatever the weather.', cost: 6500, build: 800, jobs: 4, wage: 36, shifts: ['early'], crops: ['coffee', 'cocoa'], storage: 200, upkeep: 20, aura: 1 }),
+  def({ id: 'vineyard', name: 'Vineyard', category: 'agriculture', blurb: 'Rows of grapes. Lovely to live beside.', cost: 5500, build: 700, jobs: 3, wage: 32, shifts: ['early'], crops: ['grape'], storage: 200, upkeep: 10, aura: 4 }),
 
   def({ id: 'mill', name: 'Lumber Mill', category: 'manufacturing', blurb: 'Timber to lumber, which everything you build needs.', cost: 1500, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'timber', inQty: 2, out: 'lumber', outQty: 2, work: 26 }, storage: 60, aura: -3 }),
   def({ id: 'leather', name: 'Leather Works', category: 'manufacturing', blurb: 'Agave to leather. No cows involved.', cost: 1500, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'agave', inQty: 2, out: 'leather', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'compost', name: 'Compost Factory', category: 'manufacturing', blurb: 'Mushrooms to compost. Speeds up farms.', cost: 1300, build: 540, jobs: 2, shifts: ['early'], recipe: { in: 'mushroom', inQty: 2, out: 'compost', outQty: 2, work: 26 }, storage: 60, aura: -4 }),
   def({ id: 'textile', name: 'Clothing Factory', category: 'manufacturing', blurb: 'Wool to clothes.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'wool', inQty: 2, out: 'clothes', outQty: 2, work: 34 }, storage: 60, aura: -2 }),
-  def({ id: 'winery', name: 'Winery', category: 'manufacturing', blurb: 'Grapes to wine. Exports well.', cost: 7000, build: 900, jobs: 4, shifts: ['early'], recipe: { in: 'grape', inQty: 2, out: 'wine', outQty: 2, work: 28 }, storage: 140, upkeep: 16 }),
+  def({ id: 'winery', name: 'Winery', category: 'manufacturing', blurb: 'Grapes to wine. Exports well.', cost: 7000, build: 900, jobs: 4, wage: 44, shifts: ['early'], recipe: { in: 'grape', inQty: 2, out: 'wine', outQty: 2, work: 28 }, storage: 140, upkeep: 16 }),
 
-  def({ id: 'stand', name: "Farmer's Stand", category: 'food', blurb: 'Fresh produce, cheap and cheerful.', cost: 450, build: 150, jobs: 2, venue: { tag: 'produce', price: 11, seats: 6, stay: 20, eat: 50, fun: 4, uses: FOODS }, storage: 36, aura: 1 }),
-  def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
+  def({ id: 'stand', name: "Farmer's Stand", category: 'food', blurb: 'Fresh produce, cheap and cheerful.', cost: 450, build: 150, jobs: 2, wage: 28, venue: { tag: 'produce', price: 11, seats: 6, stay: 20, eat: 50, fun: 4, uses: FOODS }, storage: 36, aura: 1 }),
+  def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, wage: 32, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
   def({ id: 'sweets', name: 'Dessert Shop', category: 'food', blurb: 'Turns fruit into something worse for you.', cost: 1000, build: 420, jobs: 2, venue: { tag: 'sweets', price: 16, seats: 8, stay: 30, eat: 35, fun: 26, uses: FRUIT }, storage: 36, aura: 1 }),
-  def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS }, storage: 80, upkeep: 14 }),
-  def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
-  def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
-  def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
-  def({ id: 'department', name: 'Department Store', category: 'food', blurb: 'Five floors of clothes and leather.', cost: 12000, build: 1400, jobs: 7, venue: { tag: 'fashion', price: 58, seats: 44, stay: 70, eat: 0, fun: 48, uses: ['clothes', 'leather'] }, storage: 140, upkeep: 45 }),
-  def({ id: 'winebar', name: 'Rooftop Bar', category: 'food', blurb: 'Wine with a view, open late.', cost: 9000, build: 900, jobs: 5, shifts: ['late', 'early'], venue: { tag: 'nightlife', price: 44, seats: 34, stay: 80, eat: 35, fun: 62, uses: ['wine'] }, storage: 90, upkeep: 30 }),
+  def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS }, storage: 80, upkeep: 14 }),
+  def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
+  def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, wage: 30, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
+  def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, wage: 40, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
+  def({ id: 'department', name: 'Department Store', category: 'food', blurb: 'Five floors of clothes and leather.', cost: 12000, build: 1400, jobs: 7, wage: 34, venue: { tag: 'fashion', price: 58, seats: 44, stay: 70, eat: 0, fun: 48, uses: ['clothes', 'leather'] }, storage: 140, upkeep: 45 }),
+  def({ id: 'winebar', name: 'Rooftop Bar', category: 'food', blurb: 'Wine with a view, open late.', cost: 9000, build: 900, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'nightlife', price: 44, seats: 34, stay: 80, eat: 35, fun: 62, uses: ['wine'] }, storage: 90, upkeep: 30 }),
 
   def({ id: 'park', name: 'Park', category: 'entertainment', blurb: 'Free, green, and good for the neighbours.', cost: 350, build: 150, venue: { tag: 'nature', price: 0, seats: 16, stay: 50, eat: 0, fun: 26, free: true }, aura: 5, upkeep: 4 }),
   def({ id: 'lake', name: 'Lake', category: 'entertainment', blurb: 'Swim in summer, skate in winter, fish in between. Trucks sell the catch.', cost: 1400, build: 480, venue: { tag: 'nature', price: 0, seats: 30, stay: 70, eat: 0, fun: 45, free: true }, haul: 'fish', storage: 60, aura: 6, upkeep: 6 }),
-  def({ id: 'arcade', name: 'Arcade', category: 'entertainment', blurb: 'Bleeps, bloops, pocket change.', cost: 1100, build: 420, jobs: 2, shifts: ['late', 'early'], venue: { tag: 'games', price: 15, seats: 12, stay: 60, eat: 0, fun: 55 }, upkeep: 10 }),
-  def({ id: 'cinema', name: 'Movie Theater', category: 'entertainment', blurb: 'Two hours in the dark with popcorn.', cost: 2200, build: 720, jobs: 3, shifts: ['late', 'early'], venue: { tag: 'movies', price: 22, seats: 24, stay: 110, eat: 8, fun: 72 }, upkeep: 18, aura: 1 }),
-  def({ id: 'sports', name: 'Sports Complex', category: 'entertainment', blurb: 'Big crowds, big noise.', cost: 3600, build: 1000, jobs: 5, shifts: ['late', 'early'], venue: { tag: 'sports', price: 28, seats: 44, stay: 120, eat: 10, fun: 80 }, upkeep: 30, aura: -1 }),
-  def({ id: 'casino', name: 'Casino', category: 'entertainment', blurb: 'The house usually wins. You are the house.', cost: 4000, build: 1000, jobs: 5, shifts: ['late', 'early'], venue: { tag: 'gambling', price: 40, seats: 26, stay: 90, eat: 0, fun: 62 }, upkeep: 34, aura: -4 }),
-  def({ id: 'aquarium', name: 'Aquarium', category: 'entertainment', blurb: 'A fishtank inside your fishtank.', cost: 13000, build: 1400, jobs: 5, venue: { tag: 'nature', price: 34, seats: 50, stay: 80, eat: 0, fun: 66 }, upkeep: 50, aura: 4 }),
-  def({ id: 'concert', name: 'Concert Hall', category: 'entertainment', blurb: 'Sold-out nights and long ovations.', cost: 18000, build: 1800, jobs: 7, shifts: ['late', 'early'], venue: { tag: 'music', price: 48, seats: 80, stay: 140, eat: 0, fun: 85 }, upkeep: 70, aura: 2 }),
-  def({ id: 'themepark', name: 'Theme Park', category: 'entertainment', blurb: 'Coasters, queues and candy floss.', cost: 32000, build: 2800, jobs: 10, venue: { tag: 'rides', price: 62, seats: 130, stay: 180, eat: 20, fun: 100 }, upkeep: 130, aura: -2 }),
+  def({ id: 'arcade', name: 'Arcade', category: 'entertainment', blurb: 'Bleeps, bloops, pocket change.', cost: 1100, build: 420, jobs: 2, wage: 28, shifts: ['late', 'early'], venue: { tag: 'games', price: 15, seats: 12, stay: 60, eat: 0, fun: 55 }, upkeep: 10 }),
+  def({ id: 'cinema', name: 'Movie Theater', category: 'entertainment', blurb: 'Two hours in the dark with popcorn.', cost: 2200, build: 720, jobs: 3, wage: 30, shifts: ['late', 'early'], venue: { tag: 'movies', price: 22, seats: 24, stay: 110, eat: 8, fun: 72 }, upkeep: 18, aura: 1 }),
+  def({ id: 'sports', name: 'Sports Complex', category: 'entertainment', blurb: 'Big crowds, big noise.', cost: 3600, build: 1000, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'sports', price: 28, seats: 44, stay: 120, eat: 10, fun: 80 }, upkeep: 30, aura: -1 }),
+  def({ id: 'casino', name: 'Casino', category: 'entertainment', blurb: 'The house usually wins. You are the house.', cost: 4000, build: 1000, jobs: 5, wage: 42, shifts: ['late', 'early'], venue: { tag: 'gambling', price: 40, seats: 26, stay: 90, eat: 0, fun: 62 }, upkeep: 34, aura: -4 }),
+  def({ id: 'aquarium', name: 'Aquarium', category: 'entertainment', blurb: 'A fishtank inside your fishtank.', cost: 13000, build: 1400, jobs: 5, wage: 42, venue: { tag: 'nature', price: 34, seats: 50, stay: 80, eat: 0, fun: 66 }, upkeep: 50, aura: 4 }),
+  def({ id: 'concert', name: 'Concert Hall', category: 'entertainment', blurb: 'Sold-out nights and long ovations.', cost: 18000, build: 1800, jobs: 7, wage: 50, shifts: ['late', 'early'], venue: { tag: 'music', price: 48, seats: 80, stay: 140, eat: 0, fun: 85 }, upkeep: 70, aura: 2 }),
+  def({ id: 'themepark', name: 'Theme Park', category: 'entertainment', blurb: 'Coasters, queues and candy floss.', cost: 32000, build: 2800, jobs: 10, wage: 36, venue: { tag: 'rides', price: 62, seats: 130, stay: 180, eat: 20, fun: 100 }, upkeep: 130, aura: -2 }),
 
-  def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 14, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
-  def({ id: 'warehouse', name: 'Warehouse', category: 'infrastructure', blurb: 'Trucks and shelves. Nothing moves without one.', cost: 1000, build: 360, jobs: 5, storage: 320, trucks: 3, aura: -1 }),
-  def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'Its crew speeds up every building site.', cost: 1400, build: 480, jobs: 4, shifts: ['early'], aura: -2 }),
-  def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, trucks: 1, upkeep: 12 }),
-  def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, shifts: ['early'], trucks: 1, aura: -6 }),
+  def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 18, wage: 34, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
+  def({ id: 'warehouse', name: 'Warehouse', category: 'infrastructure', blurb: 'Trucks and shelves. Nothing moves without one.', cost: 1000, build: 360, jobs: 6, wage: 32, storage: 320, trucks: 3, aura: -1 }),
+  def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'Its crew speeds up every building site.', cost: 1400, build: 480, jobs: 4, wage: 44, shifts: ['early'], aura: -2 }),
+  def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
+  def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, wage: 38, shifts: ['early'], trucks: 1, aura: -6 }),
 ];
 export const STRUCTURES: Record<string, StructureDef> = Object.fromEntries(list.map((d) => [d.id, d]));
 export const STRUCTURE_LIST = list.filter((d) => !d.auto);
@@ -174,6 +179,11 @@ export interface CardDef {
   id: string; name: string; kind: 'blueprint' | 'perk' | 'notable'; text: string;
   unlock?: string[]; crop?: Good | Good[]; mods?: Partial<Record<ModKey, number>>; cash?: number; minPop?: number; minLevel?: number; person?: string;
 }
+/** What each perk changes, for showing totals. */
+export const MOD_NAMES: Record<ModKey, string> = {
+  growth: 'Crop growth', yield: 'Harvest size', build: 'Building speed', walk: 'Walking speed', truck: 'Truck loads', arrivals: 'Visitors', wallet: "Visitors' money",
+  sale: 'Shop and ticket prices', export: 'Export prices', happy: 'Resident happiness', land: 'Land prices',
+};
 /** Multipliers, except happy, which is added. */
 export const CARDS: CardDef[] = [
   { id: 'b-sweets', kind: 'blueprint', name: 'Sweet Tooth', text: 'Dessert Shop. Turns fruit into money.', unlock: ['sweets'] },

@@ -1,16 +1,24 @@
 import { isCamp } from './camp';
-import { CROPS, GOODS, TAG_NAMES } from './data';
+import { CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
 import { inputsOf } from './logistics';
 import { lakeActivity, venueOpen } from './people';
 import { growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
-import { bedsOf, defOf, index, isBuilt, isDepot, seatsOf, stockTotal, storageOf, roadAt } from './util';
+import { bedsOf, defOf, index, isBuilt, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
 const st = (tone: Tone, short: string, long = short): Status => ({ tone, short, long });
 
+/** Too full to send for a decent load. */
+const noRoom = (x: Structure) => stockTotal(x) + 12 >= storageOf(x);
+function whyNoTruck(s: GameState): string {
+  const depots = index(s).structures.filter((x) => isDepot(x) && isUsable(x)), waiting = s.jobs.filter((j) => j.vehicle === null).length;
+  if (!depots.some((x) => index(s).staff.get(x.id)?.length)) return 'It needs a truck from a staffed warehouse.';
+  if (depots.every(noRoom)) return 'Every warehouse is full too. Export more in the Trade tab, or build another.';
+  return waiting > 6 ? `Trucks are behind, with ${waiting} deliveries waiting. More drivers or another warehouse would help.` : 'A truck should collect it soon.';
+}
 /** Says what a structure is doing and, if it is stuck, why. */
 export function statusOf(s: GameState, x: Structure): Status {
   const d = defOf(x), ix = index(s);
@@ -22,7 +30,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   }
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
-  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber to build apartments`) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
+  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', 'needs lumber', `Waiting for ${x.lumberDue} lumber to build ${STRUCTURES[x.becomes ?? 'apartment'].name}`) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
   if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
   if (d.jobs && !staff) return x.slots ? st('warn', 'needs staff', 'Nobody works here. Every resident may already have a job: add housing.') : st('idle', 'no positions', 'You have closed all positions here.');
   if (x.farm) {
@@ -31,7 +39,7 @@ export function statusOf(s: GameState, x: Structure): Status {
       const g = growthFactor(s, x);
       return st('good', `growing ${pc}`, `Growing ${name}, ${pc}. ${g === 0 ? 'Nothing grows in snow.' : g < 0.5 ? 'Slow right now.' : g > 1.35 ? 'Growing fast!' : 'Growing steadily.'}`);
     }
-    if (f.phase === 'harvest' && f.progress >= 100 && storageOf(x) - (x.stock[f.crop] ?? 0) < CROPS[f.crop]!.min * 0.5) return st('warn', 'barn full', 'The barn is full. It needs a truck from a staffed warehouse.');
+    if (f.phase === 'harvest' && f.progress >= 100 && storageOf(x) - (x.stock[f.crop] ?? 0) < CROPS[f.crop]!.min * 0.5) return st('warn', 'barn full', `The barn is full. ${whyNoTruck(s)}`);
     const verb = { till: 'tilling', plant: 'planting', harvest: 'harvesting' }[f.phase];
     return st(duty ? 'good' : 'idle', duty ? `${verb} ${pc}` : 'off shift', duty ? `Workers are ${verb} ${name}, ${pc}` : `Waiting for the morning shift to start ${verb}`);
   }
@@ -48,7 +56,8 @@ export function statusOf(s: GameState, x: Structure): Status {
     return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
   }
   const queue = s.jobs.filter((j) => j.vehicle === null).length;
-  if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. More staff, an upgrade or another warehouse would help.`);
+  if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} driving jobs are filled here, so some trucks sit idle.` : 'An upgrade or another warehouse would add trucks.'}`);
+  if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items, so it can't collect more. Export more in the Trade tab, or build another.`);
   if (isDepot(x)) return st(duty ? 'good' : 'idle', `${stockTotal(x)}/${storageOf(x)}`, `${duty ? 'Open' : 'Closed until the next shift'}, holding ${stockTotal(x)} of ${storageOf(x)} items`);
   if (x.def === 'fire') return st('good', 'on call', 'Crew on call, day and night');
   return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? 'Crew at work' : 'Closed until the next shift');

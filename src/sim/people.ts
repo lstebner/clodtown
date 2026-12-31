@@ -1,5 +1,5 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
-import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, MAX_VISITORS, SHIFTS, VISITORS_PER_DISTRICT, WAGE, WALK_SPEED, CAMP_CHANCE } from './config';
+import { BIKE_FROM, BIKE_SPEED, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, MAX_VISITORS, SHIFTS, VISITORS_PER_DISTRICT, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
 import {
@@ -75,7 +75,8 @@ export function rehouse(s: GameState) {
 }
 
 // ---- work
-export function wageOf(p: Person) { return p.star ? WAGE * 1.3 : WAGE; }
+/** What a shift at someone's job pays them. */
+export function wageOf(s: GameState, p: Person) { const x = p.job ? s.structures[p.job] : undefined; return x ? Math.round(defOf(x).wage * (p.star ? STAR_PAY : 1)) : 0; }
 export function productivity(p: Person, x: Structure): number {
   const cat = defOf(x).category;
   return (0.7 + p.happiness / 200) * (cat === p.jobLike ? 1.25 : cat === p.jobDislike ? 0.85 : 1);
@@ -118,6 +119,24 @@ export function coverGaps(s: GameState) {
     .sort((a, b) => +(b.jobDislike === defOf(from.x).category) - +(a.jobDislike === defOf(from.x).category))[0];
   if (p) hire(s, p, gap);
 }
+/** Whether the town is short of homes or of work, and what to do about it. */
+export function homesAndJobs(s: GameState) {
+  const ix = index(s), sum = (f: (x: Structure) => number) => ix.structures.reduce((n, x) => n + (isBuilt(x) ? f(x) : 0), 0);
+  const beds = sum((x) => (isCamp(x) ? 0 : Math.max(0, bedsOf(x) - (ix.homes.get(x.id)?.length ?? 0))));
+  const jobs = sum((x) => Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)));
+  const tents = sum((x) => (isCamp(x) ? ix.homes.get(x.id)?.length ?? 0 : 0));
+  const idle = ix.people.filter((p) => p.kind === 'resident' && !p.job).length;
+  const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+  const [need, text] = ((): ['homes' | 'work' | null, string] => {
+    if (tents) return ['homes', `${many(tents, 'resident')} in tents. Build homes.`];
+    if (idle > jobs) return ['work', `${idle} out of work and ${many(jobs, 'open job')}. Build somewhere to work.`];
+    if (jobs && !beds) return ['homes', `${many(jobs, 'open job')} and no free beds. Build homes.`];
+    if (jobs) return [null, `${many(jobs, 'open job')} and ${many(beds, 'free bed')}. Newcomers will fill them.`];
+    if (beds) return ['work', `${many(beds, 'free bed')} but no open jobs, so few people will move here. Build somewhere to work.`];
+    return [null, 'Every bed and every job is taken. To grow, build homes and workplaces together.'];
+  })();
+  return { beds, jobs, tents, idle, need, text };
+}
 /** Free beds and open positions attract people looking for work. */
 export function jobSeekers(s: GameState, emit: Emit) {
   const ix = index(s);
@@ -140,7 +159,7 @@ export function hire(s: GameState, p: Person, x: Structure) {
 }
 function payUp(s: GameState, p: Person, emit: Emit) {
   if (p.workFrom === null) return;
-  const pay = Math.round(wageOf(p) * clamp((s.time - p.workFrom) / 480, 0, 1.5));
+  const pay = Math.round(wageOf(s, p) * clamp((s.time - p.workFrom) / 480, 0, 1.5));
   p.workFrom = null;
   if (!pay) return;
   p.wallet += pay;

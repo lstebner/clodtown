@@ -6,11 +6,12 @@ import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
-import { CARD, clockText, sunOf, calendar, index, levelProgress, owed, type CardDef } from '../sim';
+import { CARD, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, type CardDef, type ModKey } from '../sim';
 import { ART, WEATHER } from './theme';
 import { isTouch, newTown, send, set, startLoop, ui, useUi } from './store';
 import { Speeds, Stage, drawFrame } from './Map';
 import { Panel, money } from './Panel';
+import { History } from './History';
 
 function TopBar() {
   const s = ui.game.state, c = calendar(s.time), w = WEATHER[s.weather], lv = levelProgress(s), pop = index(s).people.filter((p) => p.kind === 'resident').length;
@@ -29,8 +30,9 @@ function TopBar() {
 }
 
 function CardFace({ c, go }: { c: CardDef; go: () => void }) {
+  const s = ui.game.state, perks = Object.entries(c.mods ?? {}) as [ModKey, number][];
   const pic = c.kind === 'notable' ? '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/' : c.unlock ? ART[c.unlock[c.unlock.length - 1]] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v' : c.crop ? '  O O O O\n O O O O O\n  O O O O' : c.cash ? '  _______\n |  $$$  |\n | $$$$$ |\n |__$$$__|' : '     *\n   * | *\n  -- + --\n   * | *\n     *';
-  return <button class={`card ${c.kind}`} onClick={go}><small>{{ blueprint: 'Blueprint', perk: 'Perk', notable: 'Notable person' }[c.kind]}</small><pre aria-hidden="true">{pic}</pre><b>{c.name}</b><span>{c.text}</span></button>;
+  return <button class={`card ${c.kind}`} onClick={go}><small>{{ blueprint: 'Blueprint', perk: 'Perk', notable: 'Notable person' }[c.kind]}</small><pre aria-hidden="true">{pic}</pre><b>{c.name}</b><span>{c.text}{perks.map(([k, v]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, v))} with this</small>)}</span></button>;
 }
 
 function Dialog() {
@@ -57,8 +59,10 @@ function Dialog() {
       <label class="check"><input type="checkbox" ref={settled} /> Skip the guide and start with a farm and apartments</label>
       <button class="main">Open the town</button>
     </form>}
+    {ui.dialog === 'history' && <><h2>{s.town}</h2><History /></>}
     {ui.dialog === 'menu' && <>
       <h2>Town menu</h2>
+      <button class="wide-btn" onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} /></label>
       <label class="check"><input type="checkbox" checked={ui.fastNights} onChange={(e) => set({ fastNights: e.currentTarget.checked })} /> Speed through quiet nights</label>
       <p class="hint">{isTouch() ? 'Pinch the map to zoom, and drag to look around. ' : 'Space pauses, 1 to 3 set the speed, Esc cancels. '}Your town saves itself in this browser.</p>

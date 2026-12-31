@@ -62,6 +62,16 @@ records how its open questions were settled and what was added.
   its building opens. Harvests take days, so the guide only explains them, then leaves the player to it.
   The older opening, with both already built, is a choice on the welcome screen.
 
+- **Pay depends on the work** (`wage` in `data.ts`): a farmer's stand pays $28 a shift, a concert hall $50.
+  Wages come to about 30% of what businesses earn. They are also what residents pay rent and shop with, so change pay
+  and rents together, and check people's wallets. Depots have
+  a position for every truck on both shifts, so upgrading one never leaves trucks without drivers. Each workplace says
+  what extra staff are good for, and the People tab says whether the town is short of homes or of work.
+- **Big housing:** Apartments and Highrises go to level 5, four times their first size. Levels past 3 add beds only.
+- **Orders** never double up on one good and favour what is in stock. They can use goods the player keeps back, but only
+  as many as they need.
+- **Town history:** lifetime totals, and charts of money and population for up to ten years (`History.tsx`).
+
 ## Architecture
 ```
 src/sim/   rules and state. Plain TypeScript, no DOM, no timers, seeded randomness.
@@ -85,6 +95,23 @@ and add rows to `DISTRICTS`. Old saves then need their `owned` list moved, as `m
 - The phone layout is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
 - Drag to look around, pinch to zoom. On touch screens the first tap only marks a block, and a Build button confirms it.
 - Speed and zoom controls float within reach of a thumb. Buttons outside the map aim for 44px.
+
+## Agreed next steps
+In this order:
+1. **Construction and lumber.** Slower building: about 2 real minutes for Apartments and 10 or more for a Theme Park at 1x,
+   before a Construction Co helps. A limit on how many sites run at once, which a Construction Co raises. Upgrades take
+   building time: businesses close for it, homes stay occupied. A choice to wait for the town's own lumber or import it,
+   with a way to import the rest later so no site gets stuck.
+2. **Land.** Buying a district buys the land rights. Each block is then developed for a cost like today's block prices.
+   Undeveloped land is forest and rubble with no roads, and roads appear as blocks are developed. Land beyond the town
+   can be seen before it is bought. Blocks that older towns own stay developed.
+3. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
+4. **Bringing people in:** hotels, advertising, a fairground, a train depot, then an airport. These raise the visitor limit.
+5. **New places,** a few at a time: golf, putt-putt, go-karts, pool, skate park, record store, bakery, zoo, monuments, solar
+   and wind farms, a water plant. Outdoor ones close in winter.
+
+Separately, and late in the game: **buses and a subway** as large, expensive infrastructure, possibly on their own map
+layer that the player builds out.
 
 ## Later
 Trading and booster packs, temperature, truck upgrades, more structures, sound,

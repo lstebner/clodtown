@@ -1,10 +1,10 @@
 import { isCamp } from './camp';
-import { DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR } from './config';
+import { DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, specialtyOf } from './data';
 import { makePerson } from './people';
 import type { Emit, GameState, Good, Job, Person, Structure, Vehicle } from './types';
 import {
-  advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -78,9 +78,12 @@ export function requestJobs(s: GameState) {
   }
   // Whatever is above the keep level goes abroad.
   for (const g of ALL_GOODS) {
-    const ordered = s.orders.some((o) => o.accepted && o.good === g && o.got < o.qty);
-    const keep = ordered ? 0 : s.keep[g];
-    let spare = houses.reduce((n, w) => n + free(w, g), 0) - keep;
+    const held = houses.reduce((n, w) => n + free(w, g), 0);
+    // An order may use what the player keeps back, but only as much as it still needs.
+    const due = s.orders.reduce((n, o) => n + (o.accepted && o.good === g ? o.qty - o.got : 0), 0);
+    const onWay = due && s.jobs.reduce((n, j) => n + (j.kind === 'export' && j.good === g ? j.qty : 0), 0);
+    const ordered = Math.min(held, Math.max(0, due - onWay));
+    let spare = Math.max(held - s.keep[g], ordered);
     for (const w of houses) {
       const n = Math.min(cap, spare, free(w, g));
       if (n < (ordered ? 1 : 12)) continue;
@@ -148,7 +151,7 @@ function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
     const pay = Math.round(n * exportPrice(s, g));
     s.market[g] = Math.max(MARKET_FLOOR, s.market[g] - (n * GOODS[g].price) / MARKET_DEPTH / 2);
     earn(s, pay, s.structures[v.home]);
-    s.stats.exports += pay;
+    s.stats.exports += pay; s.stats.goods += n;
     emit({ type: 'cash', at: { x: v.pos.x + 0.3, y: v.pos.y }, amount: pay });
     const o = s.orders.find((q) => q.accepted && q.good === g && q.got < q.qty);
     if (o) {
@@ -280,15 +283,16 @@ function receiveLumber(s: GameState, x: Structure, n: number) {
   x.lumberDue = Math.max(0, x.lumberDue - n);
   if (x.lumberDue || !x.upgrading) return;
   if (isCamp(x)) {
-    const name = nameFor(s, 'apartment');
+    const to = x.becomes ?? 'apartment', name = nameFor(s, to);
     if (x.name === defOf(x).name) x.name = name;
-    x.def = 'apartment'; x.upgrading = false; s.stats.built++; s.rev++;
+    x.def = to; x.becomes = undefined; x.upgrading = false; s.stats.built++; s.rev++;
     log(s, `The campers helped turn their tents into ${x.name}.`, 'good');
     return;
   }
+  const before = maxJobs(x);
   x.upgrading = false; x.level++; s.stats.upgrades++;
-  if (defOf(x).jobs) x.slots++;
-  log(s, `${x.name} was upgraded to level ${x.level}.${isTop(x) ? ` New: ${specialtyOf(defOf(x)).name}.` : ''}`, 'good');
+  x.slots += maxJobs(x) - before;
+  log(s, `${x.name} was upgraded to level ${x.level}.${x.level === MAX_LEVEL ? ` New: ${specialtyOf(defOf(x)).name}.` : ''}`, 'good');
   // Homes change how their neighbours look.
   s.rev++;
 }

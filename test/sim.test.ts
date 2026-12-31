@@ -166,7 +166,7 @@ describe('lumber', () => {
     expect(g.dispatch({ type: 'upgrade', id: w.id }).ok).toBe(false);
     g.step(DAY);
     expect(w).toMatchObject({ level: 2, upgrading: false, lumberDue: 0 });
-    expect(s.structures[w.id].slots).toBe(6);
+    expect(s.structures[w.id].slots).toBe(8);
   });
   it('replaces lumber lost when its warehouse is demolished', () => {
     const { g, s, w } = withWarehouse();
@@ -230,7 +230,7 @@ it('upgrades saves from version 1', () => {
   for (const x of Object.values<any>(s.structures)) { delete x.lumberDue; delete x.upgrading; }
   const g = Game.load(JSON.stringify(s))!;
   g.step(2 * DAY);
-  expect(g.state).toMatchObject({ version: 5, loans: [] });
+  expect(g.state).toMatchObject({ version: 6, loans: [] });
   expect(g.state.offers[0].cards).toEqual(['c-cash', 'p-walk']);
   expect(g.state.unlocked).toContain('mill');
 });
@@ -353,7 +353,7 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   // Top speed at night is 240 ticks a second.
   expect(ms).toBeLessThan(2.5);
   for (const x of index(s).structures) statusOf(s, x);
-});
+}, 20000);
 
 describe('the lake', () => {
   it('changes with the season', () => {

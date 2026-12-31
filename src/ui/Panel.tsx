@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsOf, calendar, comboOf, dayOf, defOf,
-  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
+  addressOf, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
+  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
 import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
 import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
-import { freeBeds, lakePicture, lookAt } from './Map';
+import { lakePicture, lookAt } from './Map';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '-'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -102,11 +102,13 @@ function Town() {
         {days.map((d) => <span key={d.day} title={`Day ${d.day + 1}: ${money(d.in)} in, ${money(d.out)} out`}><i class="in" style={{ height: `${(d.in / top) * 100}%` }} /><i class="out" style={{ height: `${(d.out / top) * 100}%` }} /></span>)}
       </div> : null}
       <p class="hint">{days.length ? <>Yesterday: <b class="key in">{money(days.at(-1)!.in)} in</b>, <b class="key out">{money(days.at(-1)!.out)} out</b>. Building counts as money out.</> : 'The first full day is still under way.'}</p>
+      <button onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
     </Section>
     <Section title={`Combos found: ${s.combos.length} of ${COMBOS.length}`}>
       {s.combos.map((id) => { const c = COMBOS.find((q) => q.id === id)!; return <div class="row" key={id}><span>{c.name}</span><em>{STRUCTURES[c.a].name} + {STRUCTURES[c.b].name}</em></div>; })}
       <p class="hint">Some neighbours bring out the best in each other. Try things.</p>
     </Section>
+    {perkTotals(s).length > 0 && <Section title="Perks in total">{perkTotals(s).map((q) => <div class="row" key={q.key}><span>{MOD_NAMES[q.key]}</span><em>{modText(q.key, q.value)}</em></div>)}</Section>}
     {held.length > 0 && <Section title="Cards played">{held.map((c) => <div class="row" key={c.id}><span>{c.name}</span><em>{c.text}</em></div>)}</Section>}
     <Section title="Town news">
       <ul class="news">{s.log.slice(0, 25).map((l, i) => <li key={`${l.t}-${i}`} class={l.mood}><time>{stamp(l.t)}</time>{l.text}</li>)}</ul>
@@ -121,10 +123,14 @@ function PersonRow({ p }: { p: Person }) {
 }
 function People() {
   const s = st(), all = index(s).people, res = all.filter((p) => p.kind === 'resident'), vis = all.filter((p) => p.kind === 'visitor');
-  const out = res.filter((p) => !p.job).length;
+  const hj = homesAndJobs(s);
   const follow = () => { const out = all.filter((p) => p.at === null && p.doing !== 'drive'), pool = out.length ? out : all; if (pool.length) openThing('person', pool[Math.floor(Math.random() * pool.length)].id); };
   return <>
-    <p>{plural(res.length, 'resident')}, {plural(vis.length, 'visitor')} in town. {plural(freeBeds(), 'free bed')}. {out ? `${out} out of work.` : 'Everyone has a job.'}</p>
+    <p>{plural(res.length, 'resident')}, {plural(vis.length, 'visitor')} in town.</p>
+    <Section title="Homes and jobs">
+      <div class="figures"><div><b>{hj.beds}</b><small>free beds</small></div><div><b>{hj.jobs}</b><small>open jobs</small></div><div><b>{hj.idle}</b><small>out of work</small></div></div>
+      <p class={`status ${hj.need ? 'warn' : 'good'}`}>{hj.text}</p>
+    </Section>
     <button class="main" onClick={follow}>Follow someone at random</button>
     <Section title="Residents, least happy first">{[...res].sort((a, b) => a.happiness - b.happiness).slice(0, 60).map((p) => <PersonRow key={p.id} p={p} />)}</Section>
     {vis.length > 0 && <Section title="Visitors">{vis.slice(0, 40).map((p) => <PersonRow key={p.id} p={p} />)}</Section>}
@@ -134,6 +140,7 @@ function People() {
 function Trade() {
   const s = st(), houses = index(s).structures.filter(isDepot);
   const held = (g: Good) => Math.floor(houses.reduce((n, x) => n + (x.stock[g] ?? 0), 0));
+  const waiting = (g: Good) => Math.floor(index(s).structures.reduce((n, x) => n + (outputOf(x) === g ? x.stock[g] ?? 0 : 0), 0));
   const makes = new Set(index(s).structures.map(outputOf));
   const rows = ALL_GOODS.filter((g) => held(g) || makes.has(g));
   const each = lumberPrice(s), room = lumberRoom(s)?.room ?? 0;
@@ -148,6 +155,7 @@ function Trade() {
       {s.orders.map((o) => <div class="order" key={o.id}>
         <b>{o.town} wants {o.qty} {GOODS[o.good].name}</b>
         <p>{money(o.reward)} bonus on top of the market price. {plural(Math.max(1, Math.ceil((o.expires - s.time) / 1440)), 'day')} left.</p>
+        <p>You have {held(o.good)} stored{waiting(o.good) ? `, and ${waiting(o.good)} more waiting for a truck` : ''}.</p>
         {o.accepted ? <><Bar v={o.got} max={o.qty} /><small>{o.got} of {o.qty} sent</small></> : <><button class="main" onClick={() => send({ type: 'acceptOrder', id: o.id })}>Accept</button> <button onClick={() => send({ type: 'declineOrder', id: o.id })}>Decline</button></>}
       </div>)}
       {!s.orders.length && <p class="hint">None right now. Towns write in the mornings, once you have goods to sell.</p>}
@@ -159,7 +167,7 @@ function Trade() {
           <td class={m > 1.08 ? 'up' : m < 0.92 ? 'down' : ''}>${exportPrice(s, g).toFixed(2)}{m > 1.08 ? ' high' : m < 0.92 ? ' low' : ''}</td>
           <td><input type="number" min={0} step={12} value={s.keep[g]} aria-label={`Keep ${GOODS[g].name}`} onChange={(e) => send({ type: 'setKeep', good: g, keep: Number(e.currentTarget.value) || 0 })} /></td></tr>; })}
       </tbody></table>
-      <p class="hint">Trucks export anything above the keep number.</p>
+      <p class="hint">Trucks export anything above the keep number. An accepted order can use what you keep, but no more than it needs.</p>
     </Section>}
   </>;
 }
@@ -184,10 +192,20 @@ function Bank() {
 }
 
 // ---- inspectors
+/** What each extra pair of hands is good for here. */
+function staffAdvice(x: Structure): string {
+  const d = defOf(x), pay = `Each costs ${money(d.wage)} a shift.`, one = d.shifts.length < 2;
+  if (isDepot(x)) return `${pay} Every truck needs a driver: ${trucksOf(x)} trucks over two shifts need ${maxJobs(x)}.`;
+  if (d.venue) { const n = Math.ceil(d.jobs / 2); return `${pay} Every seat is open with ${n} on duty, so ${n * 2} covers both shifts. Fewer means fewer seats or shorter hours.`; }
+  if (x.farm) return `${pay} More hands plant and harvest faster. Crops grow by themselves, but everyone is still paid.`;
+  if (d.recipe) return `${pay} More hands make goods faster, if there is enough to work with.`;
+  if (x.def === 'builders') return `${pay} Each one on duty speeds up every building site.`;
+  return `${pay} One ${one ? 'is enough to keep it running' : 'keeps it on call day and night'}.`;
+}
 function StructurePanel({ x }: { x: Structure }) {
   const s = st(), d = defOf(x), ix = index(s), status = statusOf(s, x), staff = ix.staff.get(x.id) ?? [], homes = ix.homes.get(x.id) ?? [];
   const looks = Math.round(appealAt(s, x.c, x.r)), combo = COMBOS.find((c) => c.id === comboOf(s, x));
-  const up = x.level < MAX_LEVEL && isBuilt(x) ? upgradeQuote(s, x) : null;
+  const up = x.level < topLevel(x) && isBuilt(x) ? upgradeQuote(s, x) : null;
   const special = specialtyOf(d);
   const net = (l: Structure['today']) => l.in - l.out + l.goods;
   const stock = Object.entries(x.stock).filter(([, n]) => n >= 1) as [Good, number][];
@@ -211,25 +229,29 @@ function StructurePanel({ x }: { x: Structure }) {
       </Section>}
       {priced && <Section title={d.beds ? 'Rent' : `Price: ${money(priceAt(s, x))}`}>
         <div class="seg">{([[0.8, 'Low'], [1, 'Normal'], [1.2, 'High']] as const).map(([v, l]) => <button key={v} aria-pressed={x.price === v} onClick={() => send({ type: 'setPrice', id: x.id, price: v })}>{l}</button>)}</div>
-        {d.beds && <p class="hint">{money(Math.round(d.rent! * x.price * (1 + LEVEL_RENT * (x.level - 1))))} a night for each resident.</p>}
+        {d.beds && <p class="hint">{money(rentOf(x))} a night for each resident.</p>}
       </Section>}
       {stock.length > 0 && <Section title="In stock">{stock.map(([g, n]) => <div class="row" key={g}><span><i class="dot" style={{ background: GOOD_COLOR[g] }} />{cap(GOODS[g].name)}</span><em>{Math.floor(n)}</em></div>)}</Section>}
       {d.jobs > 0 && <Section title={`Staff: ${staff.length} of ${x.slots}`}>
         {staff.map((p) => <PersonRow key={p.id} p={p} />)}
         <div class="step"><span>Open positions</span><button aria-label="Fewer positions" disabled={x.slots <= 0} onClick={() => send({ type: 'setSlots', id: x.id, slots: x.slots - 1 })}>-</button><b>{x.slots}</b><button aria-label="More positions" disabled={x.slots >= maxJobs(x)} onClick={() => send({ type: 'setSlots', id: x.id, slots: x.slots + 1 })}>+</button></div>
+        <p class="hint">{staffAdvice(x)}</p>
       </Section>}
       {d.beds && <Section title={`Living here: ${homes.length} of ${bedsOf(x)}`}>{homes.map((p) => <PersonRow key={p.id} p={p} />)}</Section>}
       <Section title="Neighbourhood">
         <p>{looks > 3 ? 'A lovely spot' : looks >= 0 ? 'A decent spot' : 'Not a pretty spot'}, looks {looks > 0 ? '+' : ''}{looks}. {combo ? `${combo.name} combo: 20% better.` : 'No combo here.'}</p>
       </Section>
       {isTop(x) && <Section title={special.name}><p>{special.text}</p></Section>}
-      {camp && !x.upgrading && <p>Build homes and they will move out, or turn the camp into Apartments for less than building new. The campers pitch in.</p>}
-      {up && !camp && !x.upgrading && <Section title={`At level ${x.level + 1}`}><ul class="gains">
-        <li>{d.beds ? `${Math.floor(d.beds * (1 + 0.5 * x.level))} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.venue ? 'Room for more guests' : 'More capacity'}</li>
-        {d.beds ? <li>{Math.round(LEVEL_RENT * 100)}% more rent, and it lifts the blocks around it</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%, and people come from further away</li> : d.venue ? <li>People come from further away and leave happier</li> : null}
-        {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
+      {camp && !x.upgrading && <Section title="Turn the camp into homes"><p>Build homes elsewhere and they will move out. Or build here for less than new, because the campers pitch in.</p>
+        {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}</span></button>; })}
+      </Section>}
+      {up && !camp && !x.upgrading && <Section title={`What level ${x.level + 1} would add`}><ul class="gains">
+        <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.venue ? 'Room for more guests' : 'More capacity'}</li>
+        {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent, and it lifts the blocks around it</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%, and people come from further away</li> : d.venue ? <li>People come from further away and leave happier</li> : null}
+        {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
+        {x.level + 1 < topLevel(x) && topLevel(x) > MAX_LEVEL && <li>It can grow to {bedsAt(x, topLevel(x))} beds at level {topLevel(x)}</li>}
       </ul></Section>}
-      {x.upgrading ? <p class="status warn">{camp ? 'Building apartments' : 'Upgrading'} once {x.lumberDue} lumber arrives.</p> : up && <><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>{camp ? 'Turn into Apartments' : `Upgrade to level ${x.level + 1}`} for {money(up.cost)}</button><p class="hint">{lumberText(up)}.</p></>}
+      {x.upgrading ? <p class="status warn">{camp ? `Building ${STRUCTURES[x.becomes ?? 'apartment'].name}` : 'Upgrading'} once {x.lumberDue} lumber arrives.</p> : up && !camp && <><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}.</p></>}
     </>}
     <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : 'Demolish it for good?'} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
   </>;
@@ -255,7 +277,7 @@ function PersonPanel({ p }: { p: Person }) {
         <label class="row"><span>Job</span><select value={String(p.job ?? 0)} onChange={(e) => { const v = Number(e.currentTarget.value); send({ type: 'assignJob', person: p.id, job: v || null }); }}>
           <option value="0">None</option>{jobs.map((x) => <option key={x.id} value={String(x.id)}>{x.name}{defOf(x).category === p.jobLike ? ' (would love it)' : defOf(x).category === p.jobDislike ? ' (would hate it)' : ''}</option>)}
         </select></label>
-        {job && <div class="row"><span>Shift</span><em>{p.shift === 'early' ? '8:00 to 16:00' : '14:00 to 22:00'}, {money(wageOf(p))} a day</em></div>}
+        {job && <div class="row"><span>Shift</span><em>{p.shift === 'early' ? '8:00 to 16:00' : '14:00 to 22:00'}, {money(wageOf(s, p))} a day</em></div>}
         <div class="row"><span>Dream job</span><em>{CATEGORY[p.jobLike].label}</em></div>
         <div class="row"><span>Friends</span><em>{p.friends.length ? p.friends.map((id) => <Link key={id} kind="person" id={id} />) : 'None yet'}</em></div>
       </Section>

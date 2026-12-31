@@ -20,7 +20,7 @@ export const ui = {
   sheet: 'closed' as 'closed' | 'half' | 'full',
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'menu' | null,
+  dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'menu' | 'history' | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
   /** Level to announce over the map, briefly. */
   banner: 0,

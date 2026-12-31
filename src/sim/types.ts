@@ -40,6 +40,8 @@ export interface Structure {
   /** Lumber still to arrive before building or upgrading can go ahead. */
   lumberDue: number;
   upgrading: boolean;
+  /** What a camp is being turned into. */
+  becomes?: string;
   today: Ledger; last: Ledger; total: number;
 }
 
@@ -105,7 +107,12 @@ export interface GameState {
   buzz: Record<string, { text: string; n: number; mood: Mood }>;
   log: LogEntry[]; history: Day[];
   rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[] }; /** Fast buildings left. */ quick?: number; loans: Loan[];
-  stats: { visitors: number; sales: number; exports: number; deliveries: number; built: number; harvests: number; upgrades: number };
+  stats: { visitors: number; sales: number; exports: number; deliveries: number; built: number; harvests: number; upgrades: number; /** Cash in and out over the town's life. Loans and grants are not income. */ earned: number; spent: number; /** Items sent abroad. */ goods: number };
+  /** The days those last figures are counted from. Later than 0 in towns that began before they existed. */
+  counted: { cash: number; goods: number };
+  best: { day: number; net: number } | null;
+  /** Goods other towns asked for lately, newest first. */
+  asked: Good[];
 }
 
 /** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
@@ -122,7 +129,7 @@ export type Command =
   | { type: 'buyLand'; c: number; r: number }
   | { type: 'buyDistrict'; id: string }
   | { type: 'demolish'; id: number }
-  | { type: 'upgrade'; id: number }
+  | { type: 'upgrade'; id: number; /** What to turn a camp into. */ to?: string }
   | { type: 'setPrice'; id: number; price: number }
   | { type: 'setSlots'; id: number; slots: number }
   | { type: 'setCrop'; id: number; crop: Good }

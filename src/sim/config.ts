@@ -1,6 +1,6 @@
-import type { Shift } from './types';
+import type { Category, Shift } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 export const DAYS_PER_MONTH = 4;
@@ -20,11 +20,19 @@ export const QUICK_BUILDS = 2;
 export const QUICK_BUILD_TIME = 90;
 export const WALK_SPEED = 0.05;
 export const DRIVE_SPEED = 0.15;
-export const WAGE = 52;
+/** What a shift pays, by kind of work. A structure can set its own `wage` instead. */
+export const WAGES: Record<Category, number> = { housing: 0, agriculture: 30, manufacturing: 38, food: 32, entertainment: 36, infrastructure: 38 };
+/** Notable people cost more. */
+export const STAR_PAY = 1.3;
+/** Days of history kept for charts: ten years. */
+export const HISTORY_DAYS = 480;
 export const RENT_BASE = 1;
+/** Where a structure gains its specialty. Most stop here; a structure can set its own `levels`. */
 export const MAX_LEVEL = 3;
-/** Price of levels 2 and 3, as a share of building new. */
-export const UPGRADE_COST = [0.6, 1];
+/** Size at each level, as a multiple of level 1. The last two are only for big housing. */
+export const LEVEL_SIZE = [1, 1.5, 2, 3, 4];
+/** Price of levels 2 to 5, as a share of building new. */
+export const UPGRADE_COST = [0.6, 1, 1.4, 1.8];
 /** Extra charged per level, for tickets and meals, and for rent. */
 export const LEVEL_PRICE = 0.15;
 export const LEVEL_RENT = 0.2;

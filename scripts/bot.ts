@@ -1,4 +1,4 @@
-import { guideNow, MAX_LEVEL, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, COLS, ROWS, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -6,7 +6,7 @@ function upgradeBest(g: Game) {
   if (ix.structures.filter((x) => x.upgrading).length >= s.districts.length) return;
   let best: number | null = null, top = 0.5;
   for (const x of ix.structures) {
-    if (!isBuilt(x) || x.level >= MAX_LEVEL || x.upgrading) continue;
+    if (!isBuilt(x) || x.level >= topLevel(x) || x.upgrading) continue;
     const d = defOf(x), cost = upgradeQuote(s, x).cost;
     if (s.cash < cost * 1.5 + 1000) continue;
     const net = x.last.in - x.last.out + x.last.goods;

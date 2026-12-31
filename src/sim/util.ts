@@ -1,5 +1,5 @@
-import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
-import { CARD, DISTRICTS, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
+import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
+import { CARD, DISTRICTS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
 import type { GameState, ModKey, Mood, Person, Point, Season, Structure, Trip } from './types';
 
 // ---- randomness: seeded, and stored in the state so saves replay identically
@@ -174,12 +174,19 @@ export function interrupt(s: GameState, p: Person) {
 export const defOf = (x: Structure): StructureDef => STRUCTURES[x.def];
 export const isBuilt = (x: Structure) => x.buildLeft <= 0;
 export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0;
-const scale = (x: Structure) => 1 + 0.5 * (x.level - 1);
+const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
+export const topLevel = (x: Structure) => defOf(x).levels ?? MAX_LEVEL;
+/** Whether it has gained its specialty. Big housing can still grow after that. */
 export const isTop = (x: Structure) => x.level >= MAX_LEVEL;
+/** Levels past the specialty only add beds, not rent or looks. */
+const rank = (x: Structure) => Math.min(x.level, MAX_LEVEL) - 1;
+export const rentOf = (x: Structure) => Math.round((defOf(x).rent ?? 0) * x.price * (1 + LEVEL_RENT * rank(x)));
 /** How a structure affects its neighbours' looks. */
-export const auraOf = (x: Structure) => (x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? (x.level - 1) * LEVEL_AURA : 0));
-export const maxJobs = (x: Structure) => (defOf(x).jobs ? defOf(x).jobs + x.level - 1 : 0);
-export const bedsOf = (x: Structure) => Math.floor((defOf(x).beds ?? 0) * scale(x));
+export const auraOf = (x: Structure) => (x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? rank(x) * LEVEL_AURA : 0));
+/** Depots have a driver for every truck on both shifts. */
+export const maxJobs = (x: Structure) => (isDepot(x) ? trucksOf(x) * 2 : defOf(x).jobs ? defOf(x).jobs + x.level - 1 : 0);
+export const bedsAt = (x: Structure, level: number) => Math.floor((defOf(x).beds ?? 0) * LEVEL_SIZE[level - 1]);
+export const bedsOf = (x: Structure) => bedsAt(x, x.level);
 export const storageOf = (x: Structure) => Math.floor((defOf(x).storage ?? 0) * scale(x));
 export const yieldScale = scale;
 /** Warehouses and anything else that stores goods and runs trucks. */
@@ -226,6 +233,16 @@ export function mod(s: GameState, key: ModKey): number {
   return v;
 }
 
+/** A perk total or multiplier in words, such as +38%. */
+export function modText(key: ModKey, v: number) {
+  const n = key === 'happy' ? Math.round(v) : Math.round((v - 1) * 100);
+  return `${n < 0 ? '-' : '+'}${Math.abs(n)}${key === 'happy' ? '' : '%'}`;
+}
+/** Everything the town's perks add up to. */
+export const perkTotals = (s: GameState) => (Object.keys(MOD_NAMES) as ModKey[]).map((key) => ({ key, value: mod(s, key) })).filter((q) => q.value !== (q.key === 'happy' ? 0 : 1));
+/** The same total once a card is played as well. */
+export const modWith = (s: GameState, key: ModKey, extra: number) => (key === 'happy' ? mod(s, key) + extra : mod(s, key) * extra);
+
 // ---- telling the player things
 export function log(s: GameState, text: string, mood: Mood = 'meh') {
   s.log.unshift({ t: s.time, text, mood });
@@ -241,7 +258,7 @@ export function think(s: GameState, p: Person, text: string, mood: Mood, key?: s
 }
 export function earn(s: GameState, amount: number, x?: Structure) {
   s.cash += amount;
-  if (amount >= 0) s.flow.in += amount; else s.flow.out -= amount;
+  if (amount >= 0) { s.flow.in += amount; s.stats.earned += amount; } else { s.flow.out -= amount; s.stats.spent -= amount; }
   if (!x) return;
   if (amount >= 0) x.today.in += amount; else x.today.out -= amount;
   x.total += amount;

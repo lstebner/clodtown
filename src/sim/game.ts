@@ -1,14 +1,14 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { trackPeak, xpFor, xpOf } from './level';
-import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, START_CROPS, START_UNLOCKED } from './data';
+import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
 import { takeCard, updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, defOf, districtAt, doorById, doorOf, earn, inMap, index, isBuilt, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think } from './util';
+import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, inMap, index, isBuilt, isDepot, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
   const s: GameState = {
@@ -24,7 +24,8 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
     streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, loans: [],
-    stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0 },
+    stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0, earned: 0, spent: 0, goods: 0 },
+    counted: { cash: 0, goods: 0 }, best: null, asked: [],
   };
   s.streets = nameRoads(s);
   if (opening === 'fresh') {
@@ -70,7 +71,9 @@ function split(s: GameState, full: number, site?: Structure): Quote {
   return { cost: cash + buyCost, cash, lumber, own, buy, buyCost };
 }
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
-export const upgradeQuote = (s: GameState, x: Structure) => split(s, Math.round(isCamp(x) ? STRUCTURES.apartment.cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]), x);
+/** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
+export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
+export const upgradeQuote = (s: GameState, x: Structure, to = 'apartment') => split(s, Math.round(isCamp(x) ? STRUCTURES[to].cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]), x);
 export const landCost = (s: GameState) => Math.round((200 + s.landBought * 35) * mod(s, 'land'));
 export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
 export function districtState(s: GameState, id: string): 'open' | 'sale' | 'later' {
@@ -136,12 +139,14 @@ export function apply(s: GameState, cmd: Command): Result {
     }
     case 'upgrade': {
       if (!x || !isBuilt(x)) return no('Wait until it is finished.');
-      if (x.level >= MAX_LEVEL) return no('Already at the top level.');
+      if (x.level >= topLevel(x)) return no('Already at the top level.');
       if (x.upgrading) return no('An upgrade is already on the way.');
-      const q = upgradeQuote(s, x);
+      if (isCamp(x) && cmd.to && !campOptions(s).some((d) => d.id === cmd.to)) return no("The camp can't become that.");
+      const q = upgradeQuote(s, x, cmd.to);
       if (s.cash < q.cost) return short(s, q.cost);
       earn(s, -q.cash);
       x.upgrading = true; x.lumberDue = q.lumber;
+      if (isCamp(x)) x.becomes = cmd.to ?? 'apartment';
       supplySite(s, x, q.lumber);
       return OK;
     }
@@ -312,6 +317,20 @@ function migrate4(s: GameState) {
   for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
 }
 
+/** Version 6 gave depots a driver per truck, set pay by kind of work, and began lifetime totals. */
+function migrate5(s: GameState) {
+  s.version = 6; s.asked = [];
+  for (const x of Object.values(s.structures)) if (isDepot(x)) {
+    const old = (x.def === 'depot' ? 14 : 5) + x.level - 1;
+    // Leave it alone if the player chose to run with fewer.
+    if (x.slots >= old) x.slots = maxJobs(x);
+  }
+  const days = s.history, today = dayOf(s.time);
+  s.stats.earned = days.reduce((n, d) => n + d.in, s.flow.in); s.stats.spent = days.reduce((n, d) => n + d.out, s.flow.out); s.stats.goods = 0;
+  s.counted = { cash: days[0]?.day ?? today, goods: s.stats.exports ? today : 0 };
+  s.best = days.reduce<GameState['best']>((b, d) => (!b || d.in - d.out > b.net ? { day: d.day, net: d.in - d.out } : b), null);
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -332,6 +351,7 @@ export class Game {
       if (s?.version === 2) migrate2(s);
       if (s?.version === 3) migrate3(s);
       if (s?.version === 4) migrate4(s);
+      if (s?.version === 5) migrate5(s);
       return s?.version === SAVE_VERSION ? new Game(s) : null;
     } catch { return null; }
   }

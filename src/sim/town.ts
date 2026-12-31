@@ -1,13 +1,14 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
-import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, LEVEL_RENT, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
+import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
 import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
-import type { Emit, GameState, Good, Weather } from './types';
+import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, openBounds, pick, rand, randInt, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, openBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
 
 // ---- weather
 function nextWeather(s: GameState) {
@@ -162,11 +163,19 @@ function updateScenes(s: GameState) {
 }
 
 // ---- foreign orders
-function offerOrder(s: GameState) {
-  const makes = new Set<Good>();
-  for (const x of index(s).structures) { if (x.farm) makes.add(x.farm.crop); const r = defOf(x).recipe; if (r) makes.add(r.out); }
-  if (!makes.size || !index(s).structures.some((x) => isDepot(x) && isBuilt(x))) return;
-  const good = pick(s, [...makes]), qty = randInt(s, 2, 5) * 12, town = pick(s, FOREIGN_TOWNS);
+export function offerOrder(s: GameState) {
+  const all = index(s).structures.filter(isBuilt), makes = [...new Set(all.map(outputOf))].filter((g) => g !== null);
+  if (!all.some(isDepot)) return;
+  // Never two open orders for one good, and nothing asked for lately unless there is no other choice.
+  const open = makes.filter((g) => !s.orders.some((o) => o.good === g)), fresh = open.filter((g) => !s.asked.includes(g));
+  const from = fresh.length ? fresh : open;
+  if (!from.length) return;
+  // Goods the town has on its shelves are likelier, so most orders can be filled.
+  const odds = from.map((g) => 1 + Math.min(3, all.reduce((n, x) => n + (isDepot(x) || outputOf(x) === g ? x.stock[g] ?? 0 : 0), 0) / 24));
+  let roll = rand(s) * odds.reduce((a, b) => a + b, 0);
+  const good = from.find((_, i) => (roll -= odds[i]) < 0) ?? from[0], qty = randInt(s, 2, 5) * 12;
+  const town = pick(s, FOREIGN_TOWNS.filter((t) => !s.orders.some((o) => o.town === t)));
+  s.asked = [good, ...s.asked.filter((g) => g !== good)].slice(0, 3);
   s.orders.push({ id: s.nextId++, town, good, qty, got: 0, reward: Math.round((qty * GOODS[good].price * 1.2) / 10) * 10, expires: s.time + DAY * 5, accepted: false });
   log(s, `${town} wants ${qty} ${GOODS[good].name}. See the Trade tab.`, 'meh');
 }
@@ -178,12 +187,14 @@ function daily(s: GameState, emit: Emit) {
     if (!isBuilt(x)) continue;
     earn(s, -defOf(x).upkeep * x.level, x);
     for (const p of ix.homes.get(x.id) ?? []) {
-      const rent = Math.min(Math.floor(p.wallet), Math.round((defOf(x).rent ?? 0) * x.price * (1 + LEVEL_RENT * (x.level - 1))));
+      const rent = Math.min(Math.floor(p.wallet), rentOf(x));
       if (rent > 0) { p.wallet -= rent; earn(s, rent, x); }
     }
   }
   s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: metric(s, 'pop'), cash: Math.round(s.cash) });
-  if (s.history.length > 60) s.history.shift();
+  if (s.history.length > HISTORY_DAYS) s.history.shift();
+  const net = Math.round(s.flow.in - s.flow.out);
+  if (!s.best || net > s.best.net) s.best = { day: dayOf(s.time) - 1, net };
   s.flow = { in: 0, out: 0 };
   for (const x of ix.structures) { x.last = x.today; x.today = { in: 0, out: 0, goods: 0, visits: 0 }; }
   for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];

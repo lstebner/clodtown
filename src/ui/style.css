@@ -64,6 +64,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .tile:hover, .lot.buy:hover, .lot.ready:hover { filter: brightness(1.08); }
 .tile.on, .lot.on { outline: 3px solid #fff; outline-offset: 0; z-index: 1; } .tile.watched { outline: 3px solid var(--line); outline-offset: 0; z-index: 1; }
 .lvl, .trash { position: absolute; top: 2px; right: 5px; font: 700 12px var(--mono); } .trash { left: 5px; right: auto; color: #5b3a12; }
+.tile .lvl { top: 2px; right: 3px; min-width: 15px; padding: 1px 3px 0; border-radius: 3px; background: #ffffffd0; color: #17241e; font-style: normal; font-size: 11px; line-height: 14px; text-align: center; } .tile .lvl.top { background: var(--line); font: 700 15px/15px system-ui, sans-serif; padding: 0 2px 1px; }
 .lot { background: color-mix(in srgb, var(--grass), var(--night) calc(var(--n) * .7)); border: 2px dashed #ffffff70; color: #1b2a17; }
 .lot b { display: block; font-size: max(11px, calc(var(--u) * .1)); } .lot span { font-size: max(11px, calc(var(--u) * .1)); }
 .lot:not(.ready) > b { font-size: calc(var(--u) * .2); opacity: .35; } .lot:hover > b { opacity: 1; }
@@ -148,6 +149,13 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } th { text-ali
 .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; border: 1px solid #0003; }
 .order { border: 2px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 9px; } .confirm { font-weight: 700; }
 
+/* town history */
+dialog.history { width: min(560px, calc(100vw - 32px)); } .stats { margin-top: 0; } .range { margin: 0 0 14px; max-width: 320px; } .wide-btn { width: 100%; margin-bottom: 14px; } dialog.history > .main { position: sticky; bottom: 0; width: 100%; box-shadow: 0 22px 0 8px #fff; }
+.plot { margin: 0 0 14px; --s1: #007a52; --s2: #d0691e; } .plot figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 14px; } .legend { display: flex; gap: 14px; font-size: 14px; } .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .legend .s1 { background: var(--s1); } .legend .s2 { background: repeating-linear-gradient(90deg, var(--s2) 0 5px, transparent 5px 8px); }
+.plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; } .plot text { font-size: 11px; fill: var(--soft); } .plot line { stroke: var(--rule); } .plot .hair { stroke: var(--soft); } .plot polyline { fill: none; stroke-width: 2; stroke-linejoin: round; } .plot polyline.s1 { stroke: var(--s1); } .plot polyline.s2 { stroke: var(--s2); stroke-dasharray: 5 3; } .plot circle { stroke: #fff; stroke-width: 2; } .plot circle.s1 { fill: var(--s1); } .plot circle.s2 { fill: var(--s2); } .plot .hint { margin: 2px 0 0; }
+.scroll { max-height: 220px; overflow: auto; } details { margin-bottom: 10px; } summary { cursor: pointer; padding: 8px 0; }
+.card .total { display: block; margin-top: 5px; font-weight: 700; }
+
 footer { background: #1d2a24; color: #fff; padding: 6px 14px; display: flex; gap: 12px; white-space: nowrap; overflow: hidden; } footer b { color: var(--line); } footer span { animation: slide .5s ease-out; overflow: hidden; text-overflow: ellipsis; } @keyframes slide { from { transform: translateY(14px); opacity: 0; } }
 .banner { position: fixed; top: 88px; left: calc((100vw - 350px) / 2); translate: -50% 0; background: var(--sign); color: #fff; border-radius: 14px; box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px #fff, 0 10px 40px #0007; padding: 20px 46px 16px; text-align: center; pointer-events: none; z-index: 6; animation: drop 4s ease both; }
 .banner b { display: block; font-size: 46px; font-weight: 800; line-height: 1; } .banner span { font-size: 18px; color: var(--line); font-weight: 700; }
@@ -204,6 +212,7 @@ dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
 
   dialog { padding: 20px 18px; max-height: calc(100dvh - 24px); width: calc(100vw - 24px); } dialog.cards { width: calc(100vw - 24px); } dialog button { min-height: 44px; } dialog .check { min-height: 44px; } dialog input[type=checkbox] { width: 22px; height: 22px; flex: none; }
   .hand { grid-template-columns: 1fr; gap: 10px; margin: 10px 0 4px; } .card { display: grid; grid-template-columns: 104px 1fr; gap: 1px 12px; padding: 9px; align-content: center; } .card pre { grid-row: 1 / 4; grid-column: 1; height: 88px; font-size: 11px; } .card small, .card b, .card span { grid-column: 2; } .card small { align-self: end; } .card b { font-size: 18px; } .card span { font-size: 14px; line-height: 1.3; }
+  .plot text { font-size: 14px; }
   .banner { left: 50%; top: 120px; padding: 14px 32px 11px; width: max-content; } .banner b { font-size: 34px; }
 }
 @media (max-width: 350px) { .thumbs .speeds button { min-width: 36px; } .thumbs .zoom button { min-width: 38px; } header { column-gap: 10px; } }

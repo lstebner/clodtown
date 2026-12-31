@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, bedsOf, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
+  BIKE_FROM, addressOf, cellPos, quote, guideNow, guideSteps, avenueName, isCamp, topLevel, streetName, sunOf, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, openBounds, index, landCost, minuteOf, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
 import { FLAMES, colorOf, lakeArt, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
@@ -39,14 +39,15 @@ function Tile({ x }: { x: Structure }) {
   const watched = sel?.kind === 'person' && s.people[sel.id]?.at === x.id;
   return (
     <button
-      class={`tile l${x.level} ${st.tone} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
+      class={`tile l${Math.min(3, x.level)} ${st.tone} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
       style={{ ...spot(x.c, x.r), '--c': colorOf(x.def, d.category, seasonOf(s.time) === 'winter') }}
-      aria-label={`${x.name}: ${st.long}`} title={st.long}
+      aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} title={`${x.name}${isCamp(x) ? '' : `, level ${x.level}${x.level >= topLevel(x) ? ' (top level)' : ''}`}. ${st.long}`}
       onClick={() => set({ selection: { kind: 'structure', id: x.id }, placing: null })}
     >
       <pre aria-hidden="true">{x.fire ? FLAMES[Math.floor(s.time / 4) % 2] : withTrim(x.def === 'lake' && x.buildLeft <= 0 ? lakePicture(x) : artOf(x), d.category, x.level)}</pre>
       <b>{x.name}</b>
       <span>{st.short}</span>
+      {x.level > 1 && <i class={`lvl ${x.level >= topLevel(x) ? 'top' : ''}`} aria-hidden="true">{x.level >= topLevel(x) ? '★' : x.level}</i>}
       {x.trash > 50 && <i class="trash" title="Needs a garbage pickup">%&amp;;</i>}
     </button>
   );
@@ -378,7 +379,3 @@ export function Stage() {
     </div>
   </div>;
 }
-export const freeBeds = () => {
-  const ix = index(ui.game.state);
-  return ix.structures.reduce((n, x) => n + (x.buildLeft > 0 || isCamp(x) ? 0 : bedsOf(x) - (ix.homes.get(x.id)?.length ?? 0)), 0);
-};
