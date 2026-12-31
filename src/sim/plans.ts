@@ -1,0 +1,39 @@
+import { GOODS, PLAN, PLANS, STRUCTURES, type PlanDef } from './data';
+import type { GameState } from './types';
+import { log } from './util';
+
+/** Read from what the town can build, so a blueprint counts however it was come by. */
+export const isKnown = (s: GameState, p: PlanDef) => (p.unlock ?? []).every((u) => s.unlocked.includes(u)) && (p.crop ?? []).every((g) => s.crops.includes(g));
+
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+const join = (a: string[]) => (a.length < 2 ? a.join() : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+/** What a blueprint brings: its structures, or else its crops. */
+export const planTitle = (p: PlanDef) => (p.unlock ? join(p.unlock.map((u) => STRUCTURES[u].name)) : cap(join(p.crop!.map((g) => GOODS[g].name))));
+
+/** Why a blueprint can't be chosen yet, leaving aside whether the town has one to choose. Null if it can. */
+export function planWait(s: GameState, id: string): string | null {
+  const p = PLAN[id];
+  if (p.free) return `Comes with level ${p.level}.`;
+  const before = p.after ? PLAN[p.after] : undefined, early = s.level < (p.level ?? 0);
+  if (before && !isKnown(s, before)) return `Needs ${planTitle(before)} first${early ? `, and level ${p.level}` : ''}.`;
+  return early ? `Opens at level ${p.level}.` : null;
+}
+/** known: the town has it. open: next in line. later: something else comes first. */
+export const planState = (s: GameState, id: string): 'known' | 'open' | 'later' => (isKnown(s, PLAN[id]) ? 'known' : planWait(s, id) ? 'later' : 'open');
+/** Blueprints the town could choose right now. Empty if it has none left to spend. */
+export const openPlans = (s: GameState) => (s.blueprints > 0 ? PLANS.filter((p) => planState(s, p.id) === 'open') : []);
+
+/** Returns what is wrong, or null once it is done. */
+export function choosePlan(s: GameState, id: string): string | null {
+  const p = PLAN[id];
+  if (!p) return 'There is no such blueprint.';
+  if (isKnown(s, p)) return 'The town already has that blueprint.';
+  const wait = planWait(s, id);
+  if (wait) return wait;
+  if (s.blueprints < 1) return 'You get a blueprint each time the town levels up.';
+  s.blueprints--;
+  for (const u of p.unlock ?? []) if (!s.unlocked.includes(u)) s.unlocked.push(u);
+  for (const g of p.crop ?? []) if (!s.crops.includes(g)) s.crops.push(g);
+  log(s, `New blueprint: ${p.name}. You can now ${p.unlock ? 'build' : 'grow'}: ${planTitle(p)}.`, 'good');
+  return null;
+}

@@ -301,10 +301,20 @@ export function appealAt(s: GameState, c: number, r: number): number {
 
 // ---- modifiers from cards
 export function mod(s: GameState, key: ModKey): number {
+  return total(s.perks, key);
+}
+/**
+ * Different cards multiply. Copies of one card add up, but each is worth less than the last: a half, then a third, and so on.
+ * That way a card is always worth having, and a town that has levelled up for years doesn't run away with itself.
+ */
+function total(perks: string[], key: ModKey) {
   let v = key === 'happy' ? 0 : 1;
-  for (const id of s.perks) {
-    const m = CARD[id]?.mods?.[key];
-    if (m) v = key === 'happy' ? v + m : v * m;
+  for (const id of new Set(perks)) {
+    const m = CARD[id]?.mods[key];
+    if (!m) continue;
+    let n = 0, copies = 0;
+    for (const q of perks) if (q === id) n += 1 / ++copies;
+    v = key === 'happy' ? v + m * n : v * (m < 1 ? m ** n : 1 + (m - 1) * n);
   }
   return v;
 }
@@ -317,7 +327,7 @@ export function modText(key: ModKey, v: number) {
 /** Everything the town's perks add up to. */
 export const perkTotals = (s: GameState) => (Object.keys(MOD_NAMES) as ModKey[]).map((key) => ({ key, value: mod(s, key) })).filter((q) => q.value !== (q.key === 'happy' ? 0 : 1));
 /** The same total once a card is played as well. */
-export const modWith = (s: GameState, key: ModKey, extra: number) => (key === 'happy' ? mod(s, key) + extra : mod(s, key) * extra);
+export const modWith = (s: GameState, key: ModKey, card: string) => total([...s.perks, card], key);
 
 // ---- telling the player things
 export function log(s: GameState, text: string, mood: Mood = 'meh') {

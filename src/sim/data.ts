@@ -175,43 +175,75 @@ export const COMBOS: Combo[] = [
   { id: 'halftime', a: 'sports', b: 'stand', name: 'Half-time Snacks' },
 ];
 
+/** Six trees of blueprints. */
+export const BRANCHES = { homes: 'Homes', crops: 'Crops', goods: 'Goods', shops: 'Food and shops', fun: 'Fun', services: 'Services' } as const;
+export type Branch = keyof typeof BRANCHES;
+export interface PlanDef {
+  id: string; name: string; branch: Branch; text: string; unlock?: string[]; crop?: Good[];
+  /** The blueprint it grows out of. */
+  after?: string;
+  /** Lowest town level. */
+  level?: number;
+  /** Not chosen: every town starts with it, or gets it at its level. */
+  free?: boolean;
+}
+/** Listed so that each one comes after the one it grows out of. Every structure is in exactly one. */
+export const PLANS: PlanDef[] = [
+  { id: 'homes', branch: 'homes', name: 'Four Walls', text: 'Somewhere to live.', unlock: ['house', 'apartment'], free: true },
+  { id: 'highrise', branch: 'homes', after: 'homes', name: 'Going Up', text: 'Sixteen beds on one block.', unlock: ['highrise'], level: 5 },
+  { id: 'villa', branch: 'homes', after: 'highrise', name: 'Good Address', text: 'High rent, and it lifts its neighbours.', unlock: ['villa'], level: 11 },
+  { id: 'sky', branch: 'homes', after: 'highrise', name: 'Skyline', text: 'Forty-eight beds on one block.', unlock: ['skyscraper'], level: 13 },
+
+  { id: 'farm', branch: 'crops', name: 'First Furrow', text: 'Strawberries and corn to begin with.', unlock: ['farm'], free: true },
+  { id: 'pumpkin', branch: 'crops', after: 'farm', name: 'Prize Pumpkins', text: 'A slow, valuable crop for your farms.', crop: ['pumpkin'] },
+  { id: 'melon', branch: 'crops', after: 'pumpkin', name: 'Melon Madness', text: 'Heavy harvests, and shops love them.', crop: ['melon'], level: 9 },
+  { id: 'saffron', branch: 'crops', after: 'melon', name: 'Red Gold', text: 'Slow, and worth a fortune abroad.', crop: ['saffron'], level: 15 },
+  { id: 'wheat', branch: 'crops', after: 'farm', name: 'Amber Waves', text: 'Low price, enormous harvests.', crop: ['wheat'], level: 3 },
+  { id: 'roots', branch: 'crops', after: 'wheat', name: 'Root Cellar', text: 'Potatoes grow even in snow, and carrots are quick.', crop: ['potato', 'carrot'], level: 4 },
+  { id: 'rice', branch: 'crops', after: 'roots', name: 'Rainy Season', text: 'It grows fastest in the rain.', crop: ['rice'], level: 6 },
+
+  { id: 'timber', branch: 'goods', name: 'Timber Trade', text: 'Your own lumber, which everything you build needs.', unlock: ['treefarm', 'mill'], level: 2, free: true },
+  { id: 'fungi', branch: 'goods', name: 'Fun with Fungi', text: 'Compost speeds up crops.', unlock: ['mushroom', 'compost'] },
+  { id: 'wool', branch: 'goods', name: 'Dyed in the Wool', text: 'Wool to clothes, and somewhere to sell them.', unlock: ['pasture', 'textile', 'boutique'] },
+  { id: 'agave', branch: 'goods', after: 'wool', name: 'Desert Leather', text: 'Comes with agave seeds. Boutiques sell leather too.', unlock: ['leather'], crop: ['agave'] },
+  { id: 'department', branch: 'goods', after: 'agave', name: 'Five Floors Up', text: 'Sells clothes and leather to a crowd.', unlock: ['department'], level: 14 },
+
+  { id: 'stand', branch: 'shops', name: 'Fresh Today', text: 'Sells what your farms grow.', unlock: ['stand'], free: true },
+  { id: 'sweets', branch: 'shops', after: 'stand', name: 'Sweet Tooth', text: 'Turns fruit into money.', unlock: ['sweets'] },
+  { id: 'coffee', branch: 'shops', after: 'sweets', name: 'Flat White', text: 'Comes with coffee to grow under glass.', unlock: ['greenhouse', 'cafe'], crop: ['coffee'], level: 12 },
+  { id: 'cocoa', branch: 'shops', after: 'coffee', name: 'Bean Counter', text: 'Comes with cocoa for your greenhouses.', unlock: ['chocolatier'], crop: ['cocoa'], level: 14 },
+  { id: 'diner', branch: 'shops', name: 'Table for Two', text: 'Sit-down meals from any produce.', unlock: ['diner'], free: true },
+  { id: 'grocery', branch: 'shops', after: 'diner', name: 'Aisle Five', text: 'Feeds a big town cheaply.', unlock: ['grocery'] },
+  { id: 'wine', branch: 'shops', after: 'grocery', name: 'Fine Vintage', text: 'From the vine to a glass with a view.', unlock: ['vineyard', 'winery', 'winebar'], crop: ['grape'], level: 15 },
+
+  { id: 'arcade', branch: 'fun', name: 'Insert Coin', text: 'Bleeps, bloops, pocket change.', unlock: ['arcade'], free: true },
+  { id: 'cinema', branch: 'fun', after: 'arcade', name: 'Now Showing', text: 'Draws an evening crowd.', unlock: ['cinema'] },
+  { id: 'concert', branch: 'fun', after: 'cinema', name: 'Standing Ovation', text: 'Eighty seats a night.', unlock: ['concert'], level: 16 },
+  { id: 'sports', branch: 'fun', after: 'arcade', name: 'Home Team', text: 'Huge crowds.', unlock: ['sports'], level: 6 },
+  { id: 'theme', branch: 'fun', after: 'sports', name: 'Hold On Tight', text: 'The biggest draw there is.', unlock: ['themepark'], level: 18 },
+  { id: 'casino', branch: 'fun', after: 'arcade', name: 'High Stakes', text: 'Very profitable, poor neighbour.', unlock: ['casino'], level: 7 },
+  { id: 'park', branch: 'fun', name: 'Green Space', text: 'Free, and good for the neighbours.', unlock: ['park'], free: true },
+  { id: 'lake', branch: 'fun', after: 'park', name: 'Still Waters', text: 'Swim, skate or fish.', unlock: ['lake'], level: 3, free: true },
+  { id: 'aquarium', branch: 'fun', after: 'lake', name: 'Deep Blue', text: 'A paying crowd and a pretty neighbour.', unlock: ['aquarium'], level: 13 },
+
+  { id: 'warehouse', branch: 'services', name: 'On the Road', text: 'Trucks and shelves.', unlock: ['warehouse'], free: true },
+  { id: 'depot', branch: 'services', after: 'warehouse', name: 'Big Logistics', text: 'Nine trucks and huge shelves.', unlock: ['depot'], level: 11 },
+  { id: 'crew', branch: 'services', name: 'Hard Hats', text: 'More sites at once, built faster.', unlock: ['builders'], level: 4, free: true },
+  { id: 'fire', branch: 'services', name: 'Hook and Ladder', text: 'On call day and night.', unlock: ['fire'], level: 4, free: true },
+  { id: 'dump', branch: 'services', name: 'Out of Sight', text: 'Keeps the streets clean.', unlock: ['dump'], level: 5, free: true },
+];
+export const PLAN: Record<string, PlanDef> = Object.fromEntries(PLANS.map((p) => [p.id, p]));
+
 export interface CardDef {
-  id: string; name: string; kind: 'blueprint' | 'perk' | 'notable'; text: string;
-  unlock?: string[]; crop?: Good | Good[]; mods?: Partial<Record<ModKey, number>>; cash?: number; minPop?: number; minLevel?: number; person?: string;
+  id: string; name: string; kind: 'perk' | 'notable'; text: string; mods: Partial<Record<ModKey, number>>; person?: string;
 }
 /** What each perk changes, for showing totals. */
 export const MOD_NAMES: Record<ModKey, string> = {
   growth: 'Crop growth', yield: 'Harvest size', build: 'Building speed', walk: 'Walking speed', truck: 'Truck loads', arrivals: 'Visitors', wallet: "Visitors' money",
   sale: 'Shop and ticket prices', export: 'Export prices', happy: 'Resident happiness', land: 'Land prices',
 };
-/** Multipliers, except happy, which is added. */
+/** Multipliers, except happy, which is added. A town can hold many copies of a perk, but there is only one of each person. */
 export const CARDS: CardDef[] = [
-  { id: 'b-sweets', kind: 'blueprint', name: 'Sweet Tooth', text: 'Dessert Shop. Turns fruit into money.', unlock: ['sweets'] },
-  { id: 'b-fungi', kind: 'blueprint', name: 'Fun with Fungi', text: 'Mushroom Farm and Compost Factory. Compost speeds up crops.', unlock: ['mushroom', 'compost'] },
-  { id: 'b-wool', kind: 'blueprint', name: 'Dyed in the Wool', text: 'Sheep Farm, Clothing Factory and Boutique.', unlock: ['pasture', 'textile', 'boutique'] },
-  { id: 'b-agave', kind: 'blueprint', name: 'Desert Leather', text: 'Agave seeds, Leather Works and Boutique.', unlock: ['leather', 'boutique'], crop: 'agave' },
-  { id: 'b-pumpkin', kind: 'blueprint', name: 'Prize Pumpkins', text: 'A slow, valuable crop for your farms.', crop: 'pumpkin' },
-  { id: 'b-cinema', kind: 'blueprint', name: 'Now Showing', text: 'Movie Theater. Draws an evening crowd.', unlock: ['cinema'] },
-  { id: 'b-grocery', kind: 'blueprint', name: 'Aisle Five', text: 'Grocery Store. Feeds a big town cheaply.', unlock: ['grocery'] },
-  { id: 'b-builders', kind: 'blueprint', name: 'Hard Hats', text: 'Construction Co. More sites at once, built faster.', unlock: ['builders'] },
-  { id: 'b-highrise', kind: 'blueprint', name: 'Going Up', text: 'Highrise. Sixteen beds on one block.', unlock: ['highrise'], minPop: 20 },
-  { id: 'b-sports', kind: 'blueprint', name: 'Home Team', text: 'Sports Complex. Huge crowds.', unlock: ['sports'], minPop: 25 },
-  { id: 'b-casino', kind: 'blueprint', name: 'High Stakes', text: 'Casino. Very profitable, poor neighbour.', unlock: ['casino'], minPop: 30 },
-  { id: 'b-wheat', kind: 'blueprint', name: 'Amber Waves', text: 'Wheat for your farms. Low price, enormous harvests.', crop: 'wheat', minLevel: 3 },
-  { id: 'b-roots', kind: 'blueprint', name: 'Root Cellar', text: 'Potatoes, which grow even in snow, and quick carrots.', crop: ['potato', 'carrot'], minLevel: 4 },
-  { id: 'b-rice', kind: 'blueprint', name: 'Rainy Season', text: 'Rice for your farms. It grows fastest in the rain.', crop: 'rice', minLevel: 6 },
-  { id: 'b-melon', kind: 'blueprint', name: 'Melon Madness', text: 'Melons for your farms. Heavy harvests, and shops love them.', crop: 'melon', minLevel: 9 },
-  { id: 'b-villa', kind: 'blueprint', name: 'Good Address', text: 'Garden Court. High rent, and it lifts its neighbours.', unlock: ['villa'], minLevel: 11 },
-  { id: 'b-depot', kind: 'blueprint', name: 'Big Logistics', text: 'Distribution Center. Nine trucks and huge shelves.', unlock: ['depot'], minLevel: 11 },
-  { id: 'b-coffee', kind: 'blueprint', name: 'Flat White', text: 'Greenhouse with coffee, and the Coffee House.', unlock: ['greenhouse', 'cafe'], crop: 'coffee', minLevel: 12 },
-  { id: 'b-sky', kind: 'blueprint', name: 'Skyline', text: 'Skyscraper. Forty-eight beds on one block.', unlock: ['skyscraper'], minLevel: 13 },
-  { id: 'b-aquarium', kind: 'blueprint', name: 'Deep Blue', text: 'Aquarium. A paying crowd and a pretty neighbour.', unlock: ['aquarium'], minLevel: 13 },
-  { id: 'b-cocoa', kind: 'blueprint', name: 'Bean Counter', text: 'Greenhouse with cocoa, and the Chocolatier.', unlock: ['greenhouse', 'chocolatier'], crop: 'cocoa', minLevel: 14 },
-  { id: 'b-department', kind: 'blueprint', name: 'Five Floors Up', text: 'Department Store. Needs clothes or leather.', unlock: ['department'], minLevel: 14 },
-  { id: 'b-wine', kind: 'blueprint', name: 'Fine Vintage', text: 'Vineyard, Winery and Rooftop Bar.', unlock: ['vineyard', 'winery', 'winebar'], crop: 'grape', minLevel: 15 },
-  { id: 'b-saffron', kind: 'blueprint', name: 'Red Gold', text: 'Saffron for your farms. Slow, and worth a fortune abroad.', crop: 'saffron', minLevel: 15 },
-  { id: 'b-concert', kind: 'blueprint', name: 'Standing Ovation', text: 'Concert Hall. Eighty seats a night.', unlock: ['concert'], minLevel: 16 },
-  { id: 'b-theme', kind: 'blueprint', name: 'Hold On Tight', text: 'Theme Park. The biggest draw there is.', unlock: ['themepark'], minLevel: 18 },
   { id: 'p-growth', kind: 'perk', name: 'Green Thumb', text: 'Crops grow 20% faster.', mods: { growth: 1.2 } },
   { id: 'p-yield', kind: 'perk', name: 'Bumper Crop', text: 'Harvests are 20% bigger.', mods: { yield: 1.2 } },
   { id: 'p-walk', kind: 'perk', name: 'Comfy Shoes', text: 'Everyone walks 25% faster.', mods: { walk: 1.25 } },
@@ -226,7 +258,6 @@ export const CARDS: CardDef[] = [
   { id: 'n-chef', kind: 'notable', name: 'Chef Marzipan', person: 'Chef Marzipan', text: 'Food and fun sell for 10% more.', mods: { sale: 1.1 } },
   { id: 'n-dj', kind: 'notable', name: 'DJ Gravel', person: 'DJ Gravel', text: 'People travel to hear it: 15% more visitors.', mods: { arrivals: 1.15 } },
   { id: 'n-foreman', kind: 'notable', name: 'Two-Hammers Lou', person: 'Two-Hammers Lou', text: 'Building goes 40% faster.', mods: { build: 1.4 } },
-  { id: 'c-cash', kind: 'perk', name: 'County Grant', text: '$1,500, no questions asked.', cash: 1500 },
 ];
 export const CARD: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
@@ -250,8 +281,9 @@ export const MILESTONES: Milestone[] = [
   { metric: 'visitors', target: 800, text: 'Welcome 800 visitors', cash: 1000 },
 ];
 
-/** Structures that come with a level, on top of its card. */
-export const LEVEL_UNLOCKS: Record<number, string[]> = { 2: ['treefarm', 'mill'], 3: ['lake'], 4: ['fire', 'builders'], 5: ['dump'] };
+/** Structures that come with a level by themselves. */
+export const LEVEL_UNLOCKS: Record<number, string[]> = {};
+for (const p of PLANS) if (p.free && p.level) (LEVEL_UNLOCKS[p.level] ??= []).push(...p.unlock!);
 
 export interface District { id: string; name: string; dc: number; dr: number; /** Any one of these must be bought first. */ needs: string[] }
 /** Position in whole districts from Old Town. The west side is the road out of town. */

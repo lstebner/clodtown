@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cellPos, crews, isShut, isUsable, lumberGap, statusOf, upgradeTime, TICKS_PER_SECOND, auraOf, bedsOf, rentOf, topLevel, campOptions, createState, DAY, Game, homesAndJobs, index, isCamp, maxJobs, mod, modText, offerOrder, perkTotals, quote, STRUCTURE_LIST, STRUCTURES, trucksOf, upgradeQuote, wageOf } from '../src/sim';
-import { drawOffer } from '../src/sim/town';
 import { botTurn } from '../scripts/bot';
 
 function play(seed: number, days: number) {
@@ -206,12 +205,12 @@ describe('building sites', () => {
     g.step(DAY); expect(x.lumberDue).toBe(0);
     expect(s.structures[w.id].stock.lumber).toBe(5);
   });
-  it('gives every town a construction company by level 4, and stops offering its card', () => {
+  it('gives every town a construction company by level 4, without spending a blueprint', () => {
     const g = new Game(createState(1)), s = g.state;
     s.level = 6;
     const back = Game.load(g.save())!.state;
     expect(back.unlocked).toContain('builders');
-    for (let i = 0; i < 40; i++) { back.offers = []; drawOffer(back, 'Level 6'); expect(back.offers[0].cards).not.toContain('b-builders'); expect(back.offers[0].cards).toHaveLength(3); }
+    expect(back.blueprints).toBe(0);
   });
   it('finishes an upgrade that an older save had under way', () => {
     const g = rich(), s = g.state, x = index(s).structures.find((q) => q.def === 'farm')!;

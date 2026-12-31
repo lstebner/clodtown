@@ -7,12 +7,13 @@ import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
 import { CARD, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, type CardDef, type ModKey } from '../sim';
-import { ART, WEATHER } from './theme';
+import { WEATHER } from './theme';
 import { isTouch, newTown, send, set, startLoop, ui, useUi } from './store';
 import { Speeds, Stage, drawFrame } from './Map';
-import { LookChoice, Picture } from './Paper';
+import { LookChoice } from './Paper';
 import { Panel, money } from './Panel';
 import { History } from './History';
+import { Plans, allKnown, toChoose } from './Plans';
 
 function TopBar() {
   const s = ui.game.state, c = calendar(s.time), w = WEATHER[s.weather], lv = levelProgress(s), pop = index(s).people.filter((p) => p.kind === 'resident').length;
@@ -26,14 +27,15 @@ function TopBar() {
     <div class="stat clock" title={`Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}`}><b>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}</b><small>{c.month} {c.day}, year {c.year}</small></div>
     <div class="stat sky-now"><b class="mono">{w.icon}</b><small>{w.label}, {c.season}</small></div>
     {s.offers.length > 0 && <button class="cardbtn" onClick={() => set({ dialog: 'cards' })}>{s.offers[0].reason}! Pick a card{s.offers.length > 1 ? ` (${s.offers.length})` : ''}</button>}
+    {!s.offers.length && toChoose() > ui.putOff && <button class="cardbtn draft" onClick={() => set({ dialog: 'plans' })}>Choose a blueprint</button>}
     <Speeds />
   </header>;
 }
 
 function CardFace({ c, go }: { c: CardDef; go: () => void }) {
-  const s = ui.game.state, perks = Object.entries(c.mods ?? {}) as [ModKey, number][];
-  const pic = c.kind === 'notable' ? '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/' : c.unlock ? ART[c.unlock[c.unlock.length - 1]] ?? ' v v v v v\n Y Y Y Y Y\n v v v v v' : c.crop ? '  O O O O\n O O O O O\n  O O O O' : c.cash ? '  _______\n |  $$$  |\n | $$$$$ |\n |__$$$__|' : '     *\n   * | *\n  -- + --\n   * | *\n     *';
-  return <button class={`card ${c.kind}`} onClick={go}><small>{{ blueprint: 'Blueprint', perk: 'Perk', notable: 'Notable person' }[c.kind]}</small>{c.unlock ? <Picture def={c.unlock[c.unlock.length - 1]}><pre aria-hidden="true">{pic}</pre></Picture> : <pre aria-hidden="true">{pic}</pre>}<b>{c.name}</b><span>{c.text}{perks.map(([k, v]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, v))} with this</small>)}</span></button>;
+  const s = ui.game.state, perks = Object.entries(c.mods) as [ModKey, number][], held = s.taken.filter((id) => id === c.id).length;
+  const pic = c.kind === 'notable' ? '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/' : '     *\n   * | *\n  -- + --\n   * | *\n     *';
+  return <button class={`card ${c.kind}`} onClick={go}><small>{c.kind === 'notable' ? 'Notable person' : held ? `Perk, you have ${held}` : 'Perk'}</small><pre aria-hidden="true">{pic}</pre><b>{c.name}</b><span>{c.text}{perks.map(([k]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, c.id))} with this</small>)}</span></button>;
 }
 
 function Dialog() {
@@ -43,19 +45,21 @@ function Dialog() {
     // Focusing the name field would throw up a keyboard over the welcome.
     if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card')?.focus({ preventScroll: true });
   }, []);
-  const close = () => set({ dialog: null });
+  // Closing the tree with blueprints left means saving them, so stop asking until there is another.
+  const close = () => set({ dialog: null, putOff: ui.dialog === 'plans' ? s.blueprints : ui.putOff });
   const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
     {ui.dialog === 'cards' && offer && <>
       <h2>{offer.reason}! Pick a card</h2><p>You get one every time the town levels up. The other two may come round again.</p>
-      <div class="hand">{offer.cards.map((id) => <CardFace key={`${offer.id}${id}`} c={CARD[id]} go={() => { send({ type: 'pickCard', offer: offer.id, card: id }); if (!ui.game.state.offers.length) close(); }} />)}</div>
+      <div class="hand">{offer.cards.map((id) => <CardFace key={`${offer.id}${id}`} c={CARD[id]} go={() => { send({ type: 'pickCard', offer: offer.id, card: id }); if (!ui.game.state.offers.length) { if (toChoose()) set({ dialog: 'plans' }); else close(); } }} />)}</div>
       <button class="quiet" onClick={close}>Decide later</button>
     </>}
+    {ui.dialog === 'plans' && <Plans close={close} />}
     {ui.dialog === 'welcome' && <form onSubmit={(e) => { e.preventDefault(); start(); }}>
       <h2>Welcome, planner</h2>
       <p>Four founders are walking into town with tents, some savings and nowhere to live. You decide what gets built, and where. They decide everything else.</p>
-      <p>A short guide will show you the ropes. As the town grows it levels up, and every level lets you pick a card with something new.</p>
+      <p>A short guide will show you the ropes. As the town grows it levels up. Every level lets you choose a new blueprint to build from, and pick a card.</p>
       <label>Name your town<input ref={name} name="town" defaultValue="Modtown" maxLength={24} /></label>
       <label class="check"><input type="checkbox" ref={settled} /> Skip the guide and start with a farm and apartments</label>
       <button class="main">Open the town</button>
@@ -85,7 +89,7 @@ function App() {
     <TopBar />
     <main><Stage /><Panel /></main>
     <footer><b>News</b><span key={s.log[0]?.t + s.log[0]?.text}>{s.log[0]?.text}</span></footer>
-    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>Pick a card</span></div>}
+    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>{allKnown() ? 'Pick a card' : 'Pick a card and a blueprint'}</span></div>}
     {u.dialog && <Dialog key={u.dialog} />}
   </>;
 }

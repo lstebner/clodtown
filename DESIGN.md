@@ -9,7 +9,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | To find or change | Look in |
 |---|---|
 | Speeds, scales, limits, calendar, map size | `src/sim/config.ts` |
-| Goods, crops, buildings, specialties, combos, cards, goals, districts, names | `src/sim/data.ts` |
+| Goods, crops, buildings, specialties, combos, blueprints, cards, goals, districts, names | `src/sim/data.ts` |
 | The shape of saved state, and every command and event | `src/sim/types.ts` |
 | What the UI is allowed to use | `src/sim/index.ts` |
 | How each building is folded from card | `src/ui/paper-models.ts` |
@@ -54,7 +54,7 @@ highway signs. The original look, CSS boxes with a little ASCII art, is still th
 ## The loop
 Homes bring residents. Residents work at farms, factories, shops and attractions. Trucks link those together.
 Visitors and residents spend money, and spare goods are exported. The town's rating brings more visitors.
-Growth earns XP, levels bring cards, and cards open new things to build.
+Growth earns XP. Each level brings a blueprint, which opens something new to build, and a card.
 
 The main tension is **homes against jobs**. Newcomers want both a bed and a job, so growth stalls when either
 runs out. The People tab says which one is short. Behind that come trucks (goods pile up), lumber (sites wait)
@@ -203,10 +203,15 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   slowly towards its target.
 - **XP is worked out from what the town has done** (new population highs, buildings, upgrades, districts, goals,
   sales and exports), not kept as a running total. So evicting and reinviting people earns nothing.
-- **Every level gives one card pick,** and the early ones also unlock basic structures.
-- **Cards:** blueprints unlock structures or crops, perks change a town-wide number, and notable people move in and
-  bring a perk that lasts while they live here. An offer is usually two blueprints and one other. It never includes
-  a blueprint the town already has. Grand structures only appear at higher levels.
+- **Every level gives one blueprint and one card.** The early ones also bring basic structures by themselves.
+- **Blueprints** open structures and crops. They form a tree with six branches, and the player chooses which to take.
+  Each one needs the one it grows out of, and the grander ones also need a town level. Every structure is in exactly one.
+  The whole tree can be seen from the start, so players can plan ahead. Blueprints can be saved for later.
+- **Cards** are dealt at random: two perks and a notable person, or three perks once everyone has been asked. Perks
+  change a town-wide number. Notable people move in and bring a perk that lasts while they live here.
+- **Perks stack, so cards never run out.** Different cards multiply. Another copy of the same card adds less than the
+  last: a half, then a third, and so on. Adding the full amount each time made bot towns run away with the economy.
+- What the town knows is read from what it can build and grow, so a blueprint counts however it was come by.
 - **Three goals at once,** so one slow goal never blocks the rest. After the written ones, goals are generated,
   further and further apart.
 - **Records:** lifetime totals, the best day, and charts of money and population over the years.
@@ -278,6 +283,7 @@ one tick must count them live.
 | `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
 | `production.ts` | Farms, factories, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
+| `plans.ts` | The blueprint tree: what is open, and choosing |
 | `town.ts` | Weather, rating, goals, levels, cards, orders, street life, hourly and daily work |
 | `camp.ts`, `bank.ts`, `level.ts`, `guide.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
@@ -293,6 +299,7 @@ one tick must count them live.
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Panel.tsx` | Tabs, and the panels for whatever is selected |
+| `Plans.tsx` | The blueprint tree |
 | `History.tsx` | Records and charts |
 | `main.tsx` | Page layout, top bar, dialogs |
 
@@ -313,13 +320,13 @@ are eased between ticks. A test runs a full six-district city and checks that th
 **Saves** live in the browser, written after each command and every few seconds. They carry a version.
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
-- A migration must not take anything from the player, flood them with cards, or undo choices they made.
+- A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
 - When a save from another version is loaded, the original is kept as a backup.
 - To enlarge the map, change `WORLD` and add to `DISTRICTS`, then move old towns' owned blocks as the version 4
   migration does.
 
 ## Working on it
-- **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a card or level that unlocks it. Most of
+- **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a blueprint in `PLANS` that unlocks it. Most of
   the rest follows from its category and fields. Add it to the bot's list too, or balance runs will never build it.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
@@ -346,7 +353,7 @@ Settled with Luke. Ask before going against one.
 | How high is pay? | Closer to real life, and different for each kind of work. An earlier version was too high. |
 | Do places close for upgrades? | Businesses do. Homes don't. |
 | How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
-| Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Not built yet. |
+| Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Each level gives one of each. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
 | Where will it be released? | iOS, Android, the web and desktop. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
@@ -361,7 +368,8 @@ several towns, and whether to rename the game Clodtown, like its repository.
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
 - **People judge distance in a straight line,** not by road. In a town with long arms, someone may pick a place that is
   a long walk round.
-- **Cards run out.** Each can be taken once. After that, offers are small cash grants. Step 2 of the roadmap fixes this.
+- **Late growth is fast.** With a perk every level, bot towns are about twice the size at day 60 that they were before
+  perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Visitor numbers hit a limit** in large towns. Step 3 raises it.
 - **Money spent on upgrades isn't refunded** on demolition, even if the upgrade is unfinished. Goods stored there are
   lost too.
@@ -371,7 +379,7 @@ several towns, and whether to rename the game Clodtown, like its repository.
 ## Roadmap
 In this order, agreed with Luke:
 1. **Land.** Done. See [Land and roads](#land-and-roads).
-2. **A tree for buildings, cards for perks and people.** Perks become repeatable and stack, so cards never run out.
+2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
 3. **Bringing people in:** hotels, several kinds of advertising, a fairground with seasonal events, a train depot
    (visitors and bigger orders), then one airport per town. These raise the visitor limit.
 4. **New places,** a few at a time: golf, putt-putt, go-karts, public pool, skate park, record store, bakery, zoo,
@@ -388,9 +396,5 @@ changes, skins, or both. How far this goes is still open.
 **Small fixes to make:**
 - On the papercraft map, people walking away from the camera still face it, so they seem to walk backwards. Show their
   backs instead. `drawPerson` in `paper-kit.ts` only draws a front so far.
-- Once every card has been taken, the County Grant is the only card offered, and it stretches across the width of three.
-  Keep it the size of a normal card. A hand of two stretches too, because `.hand` in `style.css` fills the row.
-- The County Grant (`c-cash` in `data.ts`) pays $1,500, which is too little to matter by then. Make it worth having. The
-  new amount isn't decided. It can also turn up earlier, whenever fewer than three other cards are available.
 
 **Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound.

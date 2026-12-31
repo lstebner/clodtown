@@ -1,6 +1,6 @@
 import type { Category, Shift } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 export const DAYS_PER_MONTH = 4;

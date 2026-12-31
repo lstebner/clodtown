@@ -9,6 +9,7 @@ export { exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom 
 export { buildSpeed, crews } from './production';
 export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
+export { isKnown, openPlans, planState, planTitle, planWait } from './plans';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,

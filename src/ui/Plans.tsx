@@ -1,0 +1,50 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { BRANCHES, PLANS, isKnown, levelProgress, openPlans, planState, planTitle, planWait, type Branch, type PlanDef } from '../sim';
+import { ART } from './theme';
+import { send, set, ui } from './store';
+import { Picture } from './Paper';
+
+const count = (n: number) => `${n} blueprint${n === 1 ? '' : 's'}`;
+/** Everything there is to choose has been chosen. */
+export const allKnown = () => PLANS.every((p) => isKnown(ui.game.state, p));
+/** Blueprints worth telling the player about: they have some, and one of the tree's is open. */
+export const toChoose = () => (openPlans(ui.game.state).length ? ui.game.state.blueprints : 0);
+export const plansButton = () => { const n = toChoose(); return <button class={`plans ${n ? 'main' : ''}`} onClick={() => set({ dialog: 'plans' })}>{n ? `Choose ${n === 1 ? 'a blueprint' : count(n)}` : 'See all blueprints'}</button>; };
+
+/** Details under a blueprint, brought into view as they open. */
+function More({ children }: { children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), []);
+  return <div class="more" ref={ref}>{children}</div>;
+}
+function Node({ p, sel, pick }: { p: PlanDef; sel: string | null; pick: (id: string | null) => void }) {
+  const s = ui.game.state, state = planState(s, p.id), on = sel === p.id, ready = state === 'open' && s.blueprints > 0;
+  const def = p.unlock?.[p.unlock.length - 1] ?? 'farm', soon = (p.level ?? 0) > s.level ? `${p.free ? 'Comes with' : 'From'} level ${p.level}` : 'Needs the one above first', kids = PLANS.filter((q) => q.after === p.id);
+  return <li>
+    <div class={`plan ${state} ${ready ? 'ready' : ''} ${on ? 'on' : ''}`}>
+      <button aria-expanded={on} onClick={() => pick(on ? null : p.id)}>
+        <Picture def={def} crop={p.unlock ? undefined : p.crop![0]}><pre aria-hidden="true">{ART[def] ?? ' v v v\n Y Y Y\n v v v'}</pre></Picture>
+        <span><b>{planTitle(p)}</b><small>{state === 'known' ? 'You have this' : state === 'later' ? soon : ready ? 'Ready to choose' : 'Next in line'}</small></span>
+      </button>
+      {on && <More><p><b>{p.name}.</b> {p.text}</p>
+        {state === 'later' && <p>{planWait(s, p.id)}</p>}
+        {ready && <button class="main" onClick={() => { if (send({ type: 'choosePlan', plan: p.id }).ok) pick(null); }}>Choose this blueprint</button>}
+        {state === 'open' && !ready && <p>You can choose it when the town next levels up.</p>}</More>}
+    </div>
+    {kids.length > 0 && <ul>{kids.map((k) => <Node key={k.id} p={k} sel={sel} pick={pick} />)}</ul>}
+  </li>;
+}
+
+/** The whole tree, one branch to a column. */
+export function Plans({ close }: { close: () => void }) {
+  const [sel, pick] = useState<string | null>(null), s = ui.game.state, lv = levelProgress(s), n = toChoose();
+  return <>
+    <h2>Blueprints</h2>
+    <p>{allKnown() ? 'The town has every blueprint there is.' : n ? <><b>You have {count(n)} to choose.</b> Each one opens up what comes after it.</>
+      : s.blueprints ? `You have ${count(s.blueprints)} saved, but nothing is open at this level yet.` : `You get one each time the town levels up. ${lv.need - lv.now} XP to go.`}</p>
+    <div class="tree">{(Object.keys(BRANCHES) as Branch[]).map((b) => <section key={b}><h3>{BRANCHES[b]}</h3>
+      <ul>{PLANS.filter((p) => p.branch === b && !p.after).map((p) => <Node key={p.id} p={p} sel={sel} pick={pick} />)}</ul></section>)}</div>
+    <div class="foot"><button class={n ? '' : 'main'} onClick={close}>{n ? 'Decide later' : 'Done'}</button></div>
+  </>;
+}

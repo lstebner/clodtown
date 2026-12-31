@@ -168,8 +168,21 @@ footer { background: #1d2a24; color: #fff; padding: 6px 14px; display: flex; gap
 
 dialog { border: 0; border-radius: 14px; padding: 26px 28px; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: inherit; box-shadow: 0 16px 60px #0007; } dialog::backdrop { background: #0a2018a0; } dialog.cards { width: min(780px, calc(100vw - 32px)); }
 dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; } dialog .check { display: flex; align-items: center; gap: 9px; font-weight: 400; } dialog > .quiet { display: block; margin-top: 10px; }
+/* The blueprint tree. Lines join each one to those that grow out of it. */
+dialog.plans { width: min(1080px, calc(100vw - 32px)); } .plans { width: 100%; margin-bottom: 10px; } dialog.plans { margin: auto; padding-bottom: 0; }
+.tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 26px; margin-top: 14px; } .tree section { border: 0; padding: 0; margin: 0 0 10px; min-width: 0; }
+.tree ul { list-style: none; margin: 0; padding: 0; } .tree li { border: 0; padding: 0; display: block; } .tree ul ul { padding-left: 26px; } .tree li { position: relative; }
+.tree ul ul > li::before { content: ''; position: absolute; left: -14px; top: -8px; width: 14px; height: 38px; border: solid #a9b8ae; border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; } .tree ul ul > li:not(:last-child)::after { content: ''; position: absolute; left: -14px; top: 0; bottom: 0; border-left: 2px solid #a9b8ae; }
+.plan { margin-bottom: 8px; border: 2px solid var(--rule); border-radius: 9px; overflow: hidden; background: #fff; } .plan > button { display: flex; width: 100%; gap: 10px; align-items: center; text-align: left; padding: 0 8px 0 0; border: 0; border-radius: 0; background: none; min-height: 54px; }
+.plan .pic, .plan pre { flex: none; width: 66px; height: 54px; object-fit: cover; align-self: stretch; background: linear-gradient(#cfe5e2, #b4d3cd); } .plan pre { font-size: 7px; line-height: 1.1; display: grid; place-content: center; margin: 0; overflow: hidden; }
+.plan span { line-height: 1.2; padding: 4px 0; min-width: 0; } .plan b { display: block; font-size: 15px; } .plan small { font-size: 13px; color: var(--soft); }
+.plan.known { border-color: var(--good); } .plan.known small { color: var(--good); font-weight: 700; } .plan.later { background: #f1f3ef; } .plan.later .pic, .plan.later pre { filter: grayscale(1); opacity: .5; } .plan.later b { color: var(--soft); }
+.plan.ready { border-color: var(--line); box-shadow: 0 0 0 2px var(--line); } .plan.ready small { color: var(--ink); font-weight: 700; } .plan.on { border-color: var(--ink); }
+.plan .more { scroll-margin: 0 0 90px; padding: 8px 10px 10px; border-top: 1px solid var(--rule); font-size: 14px; } .plan .more p { margin: 0; } .plan .more p b { display: inline; font-size: inherit; color: inherit; } .plan .more .main { margin-top: 8px; width: 100%; }
+dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin: 0 -6px; padding: 12px 6px 18px; border-top: 1px solid var(--rule); } .foot button { width: 100%; }
+@media (max-width: 960px) { .tree { grid-template-columns: repeat(2, 1fr); } } @media (max-width: 600px) { .tree { grid-template-columns: 1fr; } }
 .hand { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0 6px; }
-.card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #bcd9ea; } .card.perk { --k: #ffd967; } .card.notable { --k: #f7b6a0; }
+.card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #ffd967; } .card.notable { --k: #f7b6a0; }
 .card:hover { transform: translateY(-6px) rotate(-1deg); } .card pre { background: #fff; border-radius: 7px; height: 116px; display: grid; place-content: center; font-size: 15px; line-height: 1.1; font-weight: 700; } .card b { font-size: 20px; line-height: 1.1; }
 
 .grip, .thumbs, .icon, .count, .slim { display: none; }
@@ -241,7 +254,7 @@ dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
 /* phones on their side keep the side panel, with everything slimmer */
 @media (max-height: 500px) and (orientation: landscape) and (min-width: 601px) {
   #app { height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sign-deep); }
-  header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; }
+  header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; } .cardbtn.draft::after { content: 'Blueprint'; }
   footer { display: none; } .panel { width: 290px; } .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; } .getabout { padding: 4px 8px; } .getabout button { min-height: 38px; } .guide { padding: 5px 10px; font-size: 14px; } .guide ol { display: none; }
   dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .hand { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
   input:not([type=checkbox]), select { font-size: 16px; }

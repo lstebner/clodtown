@@ -108,6 +108,8 @@ export interface GameState {
   structures: Record<number, Structure>; people: Record<number, Person>;
   vehicles: Record<number, Vehicle>; jobs: Job[]; scenes: Scene[];
   unlocked: string[]; crops: Good[]; perks: string[]; taken: string[]; waitingStars: string[];
+  /** Blueprints the town may still choose. One comes with each level. */
+  blueprints: number;
   offers: Offer[]; goalsDone: number[]; level: number; peakPop: number;
   /** Real cash in and out of the town today. */
   flow: { in: number; out: number };
@@ -155,6 +157,7 @@ export type Command =
   | { type: 'evict'; person: number }
   | { type: 'invite'; person: number }
   | { type: 'pickCard'; offer: number; card: string }
+  | { type: 'choosePlan'; plan: string }
   | { type: 'setKeep'; good: Good; keep: number }
   | { type: 'buyLumber'; qty: number }
   | { type: 'borrow'; amount: number }

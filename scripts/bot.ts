@@ -1,4 +1,4 @@
-import { crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -22,6 +22,8 @@ function upgradeBest(g: Game) {
 export function botTurn(g: Game, upgrades = true) {
   const s = g.state, ix = index(s);
   for (const o of [...s.offers]) g.dispatch({ type: 'pickCard', offer: o.id, card: o.cards[0] });
+  // A different branch each level, so that every seed tries a bit of everything.
+  for (let open = openPlans(s); open.length; open = openPlans(s)) g.dispatch({ type: 'choosePlan', plan: open[(s.level + s.seed) % open.length].id });
   for (const o of s.orders) if (!o.accepted) g.dispatch({ type: 'acceptOrder', id: o.id });
   if (s.cash < 500 && !s.loans.length && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
   if (s.guide) {

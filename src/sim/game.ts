@@ -2,11 +2,12 @@ import { blockOf, campWithRoom, isCamp } from './camp';
 import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { trackPeak, xpFor, xpOf } from './level';
-import { ALL_GOODS, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
+import { ALL_GOODS, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
-import { takeCard, updateTown } from './town';
+import { choosePlan } from './plans';
+import { dealCards, takeCard, updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
 import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
 
@@ -20,7 +21,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
       return c >= START_LAND.c0 && c <= START_LAND.c1 && r >= START_LAND.r0 && r <= START_LAND.r1;
     }),
     structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
-    unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
+    unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], blueprints: 0, offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
     market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
     streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, loans: [],
@@ -233,6 +234,10 @@ export function apply(s: GameState, cmd: Command): Result {
       takeCard(s, cmd.card);
       return OK;
     }
+    case 'choosePlan': {
+      const wrong = choosePlan(s, cmd.plan);
+      return wrong ? no(wrong) : OK;
+    }
     case 'setKeep': s.keep[cmd.good] = clamp(Math.round(cmd.keep), 0, 9999); return OK;
     case 'buyLumber': {
       const qty = Math.floor(cmd.qty), spot = lumberRoom(s);
@@ -316,7 +321,6 @@ function migrate1(s: GameState) {
   // The Timber Trade card became a reward for the first sales goal.
   if (s.goalsDone.includes(3)) for (const d of ['treefarm', 'mill']) if (!s.unlocked.includes(d)) s.unlocked.push(d);
   s.taken = s.taken.filter((c) => c !== 'b-timber');
-  for (const o of s.offers) o.cards = [...new Set(o.cards.map((c) => (c === 'b-timber' ? 'c-cash' : c)))];
 }
 
 /** Version 3 replaced cards from certain goals with town levels. */
@@ -362,6 +366,20 @@ function migrate5(s: GameState) {
   s.best = days.reduce<GameState['best']>((b, d) => (!b || d.in - d.out > b.net ? { day: d.day, net: d.in - d.out } : b), null);
 }
 
+/**
+ * Version 7 moved structures and crops from cards to a tree, where each level gives one blueprint as well as a card.
+ * Everything unlocked stays. Levels whose pick went on something else get their blueprint now.
+ */
+function migrate6(s: GameState) {
+  s.version = 7;
+  const old = (id: string) => id.startsWith('b-');
+  s.blueprints = Math.max(0, s.level - 1 - s.taken.filter(old).length);
+  s.taken = s.taken.filter((id) => !old(id));
+  // Clear every hand before filling any, so that nobody is dealt twice.
+  for (const o of s.offers) o.cards = o.cards.filter((id) => CARD[id]);
+  for (const o of s.offers) o.cards = dealCards(s, o.cards);
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -383,6 +401,7 @@ export class Game {
       if (s?.version === 3) migrate3(s);
       if (s?.version === 4) migrate4(s);
       if (s?.version === 5) migrate5(s);
+      if (s?.version === 6) migrate6(s);
       if (s?.version !== SAVE_VERSION) return null;
       // Levels reached before a structure was tied to them still count.
       for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);

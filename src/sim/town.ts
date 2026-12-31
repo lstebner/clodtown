@@ -1,11 +1,12 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
-import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type CardDef, type Metric, type Milestone } from './data';
+import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, PLANS, STRUCTURES, type Metric, type Milestone } from './data';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
+import { isKnown } from './plans';
 import type { Emit, GameState, Weather } from './types';
 import {
   advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
@@ -62,27 +63,22 @@ export function milestoneAt(i: number): Milestone {
     { metric: 'exports' as const, target: far(5000, 8000, k), text: `Export $${far(5000, 8000, k).toLocaleString('en-US')} of goods`, cash: 1000 + k * 200 },
   ][n % 3];
 }
+/** Two perks and a person, or three perks once everyone has been asked. */
 export function drawOffer(s: GameState, reason: string) {
-  const pop = metric(s, 'pop');
-  const pending = new Set(s.offers.flatMap((o) => o.cards));
-  // A blueprint the town already has some other way is no prize.
-  const known = (c: CardDef) => c.kind === 'blueprint' && (c.unlock ?? []).every((u) => s.unlocked.includes(u)) && [c.crop ?? []].flat().every((g) => s.crops.includes(g));
-  const free = CARDS.filter((c) => c.id !== 'c-cash' && !known(c) && !s.taken.includes(c.id) && !pending.has(c.id) && pop >= (c.minPop ?? 0) && s.level >= (c.minLevel ?? 0));
-  const blue = free.filter((c) => c.kind === 'blueprint'), rest = free.filter((c) => c.kind !== 'blueprint');
-  // Two blueprints and one other, topped up from whatever is left.
-  const ids = [...sample(s, blue, 2), ...sample(s, rest, 1)].map((c) => c.id);
-  for (const c of sample(s, free, free.length)) if (ids.length < 3 && !ids.includes(c.id)) ids.push(c.id);
-  if (ids.length < 3) ids.push('c-cash');
-  s.offers.push({ id: s.nextId++, reason, cards: ids });
+  s.offers.push({ id: s.nextId++, reason, cards: dealCards(s) });
+}
+/** Fills a hand up to three. Nobody is in two offers at once, as both may be taken. */
+export function dealCards(s: GameState, hand: string[] = []) {
+  const asked = new Set([...s.taken, ...s.offers.flatMap((o) => o.cards)]);
+  const people = hand.some((id) => CARD[id].person) ? [] : sample(s, CARDS.filter((c) => c.person && !asked.has(c.id)), 1);
+  const perks = sample(s, CARDS.filter((c) => !c.person && !hand.includes(c.id)), Math.max(0, 3 - hand.length - people.length));
+  return [...hand, ...perks.map((c) => c.id), ...people.map((c) => c.id)].slice(0, 3);
 }
 export function takeCard(s: GameState, id: string) {
   const c = CARD[id];
-  if (id !== 'c-cash') s.taken.push(id);
-  for (const u of c.unlock ?? []) if (!s.unlocked.includes(u)) s.unlocked.push(u);
-  for (const g of c.crop ? [c.crop].flat() : []) if (!s.crops.includes(g)) s.crops.push(g);
-  if (c.cash) earn(s, c.cash);
+  s.taken.push(id);
   if (c.kind === 'notable') { s.waitingStars.push(id); log(s, `${c.name} will move in as soon as there is a free bed.`, 'good'); }
-  else if (c.mods) s.perks.push(id);
+  else s.perks.push(id);
 }
 /** The first three unfinished goals, so one slow goal never blocks the rest. */
 export function activeGoals(s: GameState): { i: number; goal: Milestone; now: number }[] {
@@ -102,15 +98,15 @@ function checkGoals(s: GameState, emit: Emit) {
   log(s, `Goal reached: ${m.text}. +$${m.cash} and ${XP.goal} XP.`, 'good');
   emit({ type: 'toast', text: `Goal reached: +$${m.cash}, +${XP.goal} XP`, mood: 'good' });
 }
-/** Every level brings a card, and some bring new structures too. */
+/** Every level brings a blueprint to choose and a card, and the early ones bring basic structures too. */
 function checkLevel(s: GameState, emit: Emit) {
   trackPeak(s);
   if (xpOf(s) < xpFor(s.level + 1)) return;
-  s.level++;
+  s.level++; s.blueprints++;
   const news = (LEVEL_UNLOCKS[s.level] ?? []).filter((u) => !s.unlocked.includes(u));
   s.unlocked.push(...news);
   drawOffer(s, `Level ${s.level}`);
-  log(s, `${s.town} reached level ${s.level}! Pick a card.${news.length ? ` You can now build: ${news.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}`, 'good');
+  log(s, `${s.town} reached level ${s.level}! Pick a card${PLANS.some((p) => !p.free && !isKnown(s, p)) ? ' and a blueprint' : ''}.${news.length ? ` You can now build: ${news.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}`, 'good');
   emit({ type: 'level', level: s.level });
 }
 
