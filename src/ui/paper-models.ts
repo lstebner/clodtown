@@ -1,5 +1,6 @@
 /** How to fold each thing in town. Restyle freely: no game rules live here.
     A block's middle is 0,0 and its street is at +z. Keep models within 3.1 of the middle, so the pavement stays clear. */
+import * as T from 'three';
 import { STRUCTURES, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
 import { GOOD_COLOR } from './theme';
 import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
@@ -486,6 +487,14 @@ export function foldSite(m: Model, stage: 'waiting' | 'ready' | 'working', heigh
 }
 
 // ---- things that drive. Forward is +z.
+/** The blimp, nose towards +x. It is about 15 long. */
+export function foldBlimp(m: Model) {
+  const body = (r: number, c: string) => { const g = new T.SphereGeometry(r, 16, 10); g.rotateZ(HALF); g.scale(2.5, 1, 1); return m.put(g, c); };
+  body(3, '#f3e3b6');
+  for (const x of [-2.9, 2.9]) m.cyl(x, -0.35, 0, 2.84, 2.84, 0.7, C.red, { rz: HALF, seg: 16 });
+  m.box(-6.4, -2.6, 0, 2.2, 5.2, 0.2, '#5b90b8').box(-6.4, -0.1, 0, 2.2, 0.2, 5.2, '#5b90b8').box(0, -3.7, 0, 3.4, 0.9, 1.2, '#40527f').box(0.3, -3.35, 0, 2.6, 0.35, 1.26, '#fff2c4', { glow: 1.1 });
+  return m;
+}
 export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'kart', cargo?: string) {
   if (kind === 'kart') {
     m.box(0, 0.12, 0, 0.62, 0.22, 1.1, cargo ?? C.red).box(0, 0.12, 0.62, 0.8, 0.12, 0.2, C.white).box(0, 0.3, -0.42, 0.56, 0.42, 0.14, C.dark).box(0, 0.36, 0.34, 0.3, 0.16, 0.08, C.dark);

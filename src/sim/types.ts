@@ -94,7 +94,7 @@ export interface Person {
 
 export type JobKind = 'deliver' | 'pickup' | 'export';
 /** Moving goods from one place to another. Place 0 is the town gate. */
-export interface Job { id: number; kind: JobKind; from: number; to: number; good: Good; qty: number; vehicle: number | null; loaded: boolean }
+export interface Job { id: number; kind: JobKind; from: number; to: number; good: Good; qty: number; vehicle: number | null; loaded: boolean; /** The player asked for this sale, so it doesn't wait its turn. */ now?: boolean }
 
 export type VehicleKind = 'truck' | 'fire' | 'garbage' | 'bus' | 'supplier';
 export type VehicleState = 'idle' | 'toSource' | 'loading' | 'toDest' | 'unloading' | 'toHome';
@@ -160,6 +160,8 @@ export interface GameState {
   /** Real cash in and out of the town today. */
   flow: { in: number; out: number };
   orders: Order[]; market: Record<Good, number>; keep: Record<Good, number>;
+  /** Goods that only leave town for an order, or when the player sells them. */
+  hold?: Good[];
   combos: string[];
   buzz: Record<string, { text: string; n: number; mood: Mood }>;
   log: LogEntry[]; history: Day[];
@@ -212,6 +214,9 @@ export type Command =
   | { type: 'pickCard'; offer: number; card: string }
   | { type: 'choosePlan'; plan: string }
   | { type: 'setKeep'; good: Good; keep: number }
+  | { type: 'autoSell'; good: Good; on: boolean }
+  | { type: 'sellGoods'; good: Good; qty: number }
+  | { type: 'stopSale'; good: Good }
   | { type: 'buyLumber'; qty: number }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; id: number }

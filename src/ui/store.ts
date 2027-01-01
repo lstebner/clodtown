@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
+import { deckOf, type DeckId } from './decks';
+import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
 
-export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
+/** Screens that open over the map while the town carries on behind them. */
+export type Board = 'town' | 'people' | 'trade' | 'bank';
+/** What can be done with a building, as the buttons in the ring around it. */
+export type Act = 'look' | 'staff' | 'price' | 'crop' | 'ads' | 'grow' | 'paint' | 'name' | 'remove';
+/** What can be seen about a person, as the buttons around their porthole. */
+export type Side = 'now' | 'mood' | 'life' | 'diary';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 /** The bus or subway map, while it is open: the line and stop being looked at, whether clicks on corners build, and the corner tapped on a touch screen. */
 export interface Layer { kind: TransitKind; line: number | null; stop: number | null; adding: boolean; spot: Point | null; /** Showing what would close the line into a loop, before the player says yes. */ closing?: boolean }
@@ -9,10 +15,10 @@ const KEY = 'modtown-save';
 const BACKUP = 'modtown-backup';
 /** Which map to draw: folded card in 3D, or the original ASCII tiles. Kept apart from the save, because it belongs to the device. */
 export type Look = 'paper' | 'ascii';
-const LOOK = 'modtown-look';
-const storedLook = (() => { try { return localStorage.getItem(LOOK); } catch { return null; } })();
+const LOOK = 'modtown-look', PORTS = 'modtown-portholes';
+const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
-const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })();
+const saved = stored(KEY);
 const loaded = saved ? Game.load(saved) : null;
 // A save from another version is kept as it was, in case the upgrade goes wrong.
 try { if (saved && !saved.startsWith(`{"version":${SAVE_VERSION},`)) localStorage.setItem(BACKUP, saved); } catch { /* no room for a backup */ }
@@ -21,17 +27,27 @@ try { if (saved && !saved.startsWith(`{"version":${SAVE_VERSION},`)) localStorag
 export const ui = {
   game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
   speed: SPEEDS[0], fastNights: true,
-  tab: 'build' as Tab, selection: null as Selection, placing: null as string | null,
+  selection: null as Selection, placing: null as string | null,
   layer: null as Layer | null,
-  /** How far the panel is pulled up on a phone. Wide screens always show it. */
-  sheet: 'closed' as 'closed' | 'half' | 'full',
+  board: null as Board | null,
+  /** The deck of building cards being held, and the card in it that is raised. */
+  hand: null as DeckId | null, raised: null as string | null,
+  /** The deck to open with. */
+  deck: 'homes' as DeckId,
+  act: 'look' as Act, side: 'now' as Side,
+  /** The signpost with the town's districts on it. */
+  places: false,
+  /** The blueprint to show first when the tree opens. */
+  plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
   dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | null,
   /** A notable person who has just been picked, whose stamp is about to go on the board. */
   stamped: null as string | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
-  look: (storedLook === 'ascii' ? 'ascii' : 'paper') as Look,
+  look: (stored(LOOK) === 'ascii' ? 'ascii' : 'paper') as Look,
+  /** Whether to show live views round the edge. Each one is a second, smaller picture of the town to draw. */
+  portholes: stored(PORTS) === 'on',
   /** Blueprints the player has looked at and decided to save. */
   putOff: 0,
   /** Level to announce over the map, briefly. */
@@ -46,21 +62,32 @@ export function refresh() { for (const f of subs) f(); }
 /** The phone layout. Keep in step with the media query in style.css. */
 const PHONE = matchMedia('(max-width: 600px), (max-width: 860px) and (orientation: portrait)');
 export const isPhone = () => PHONE.matches;
+/** A phone on its side. Also in step with style.css. */
+const SHORT = matchMedia('(max-height: 500px) and (orientation: landscape) and (min-width: 601px)');
+export const isShort = () => SHORT.matches;
 const COARSE = matchMedia('(pointer: coarse)');
 export const isTouch = () => COARSE.matches;
 export const tap = () => (isTouch() ? 'Tap' : 'Click');
 
+/** Only one of these has the player's attention at a time. */
+const FOCUS = { selection: null, placing: null, layer: null, board: null, hand: null } satisfies Partial<typeof ui>;
 export function set(patch: Partial<typeof ui>) {
   if (patch.placing !== undefined) ui.spot = null;
-  if (patch.layer === undefined && (patch.selection || patch.tab || patch.placing)) patch = { ...patch, layer: null };
-  // Choosing something opens the sheet, and placing a structure clears it out of the way.
-  if (patch.sheet === undefined) {
-    if (patch.placing || patch.layer?.adding) ui.sheet = 'closed';
-    else if ((patch.selection || patch.tab || patch.layer) && ui.sheet === 'closed') ui.sheet = 'half';
-  }
+  const focus = (Object.keys(FOCUS) as (keyof typeof FOCUS)[]).some((k) => patch[k]);
+  if (focus) patch = { ...FOCUS, raised: null, places: false, ...patch };
+  if (patch.hand) ui.deck = patch.hand;
   Object.assign(ui, patch);
   refresh();
 }
+/** How much of each edge of the map is covered, so that whatever was picked can be moved clear of it. */
+export function clearing(): { t: number; r: number; b: number; l: number } {
+  const ring = ui.selection?.kind === 'structure';
+  if (isPhone()) return ui.hand ? { t: 150, r: 50, b: 430, l: 50 } : ui.selection ? { t: ring ? 200 : 210, r: ring ? 130 : 60, b: innerHeight * 0.44 + (ring ? 140 : 20), l: ring ? 130 : 60 } : { t: 170, r: 40, b: 130, l: 40 };
+  if (isShort()) return { t: ring ? 125 : 80, r: ring ? 130 : 190, b: ring ? 125 : 90, l: ring ? 130 : 60 };
+  return ring ? { t: 190, r: ui.portholes ? 260 : 180, b: 180, l: 180 } : { t: 130, r: ui.selection?.kind === 'person' ? 380 : ui.portholes ? 240 : 80, b: ui.hand ? 400 : 140, l: 80 };
+}
+/** Nothing is open, so the town has the screen to itself. */
+export const isCalm = () => !ui.selection && !ui.placing && !ui.layer && !ui.board && !ui.hand;
 export function useUi() {
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
@@ -71,15 +98,28 @@ export function setLook(look: Look) {
   try { localStorage.setItem(LOOK, look); } catch { /* it will be asked for again next time */ }
   set({ look });
 }
-/** A click on an empty block: builds there, offers to develop it, or opens the build list. */
+export function setPortholes(on: boolean) {
+  try { localStorage.setItem(PORTS, on ? 'on' : 'off'); } catch { /* it lasts until the page closes */ }
+  set({ portholes: on });
+}
+/** A click on an empty block: builds there, offers to develop it, or gets out the cards. */
 export function pickLot(c: number, r: number) {
   const s = ui.game.state;
   if (!s.owned[cell(c, r)]) return set({ selection: { kind: 'lot', c, r }, placing: null });
-  if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, tab: 'build' });
+  if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, hand: ui.hand ?? ui.deck, raised: ui.raised });
   // A finger is easy to misplace, so the first tap only marks the block.
   if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
   if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
 }
+
+/** A click on a building. A second one puts its ring away again. */
+export function pickPlace(id: number) {
+  const s = ui.game.state, same = ui.selection?.kind === 'structure' && ui.selection.id === id;
+  // Anything wrong is explained first. Otherwise the ring stays on whatever was last being done, so several can be painted in a row.
+  set({ selection: same ? null : { kind: 'structure', id }, placing: null, act: ['good', 'idle'].includes(statusOf(s, s.structures[id]).tone) ? ui.act : 'look' });
+}
+/** Gets out the deck a building is in, with its card raised. */
+export const showCard = (def: string) => set({ hand: deckOf(def), raised: def });
 
 /** A click on a street corner while the bus or subway map is open. */
 export function pickCorner(x: number, y: number) {
@@ -124,7 +164,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: SPEEDS[0], sheet: 'closed', spot: null, putOff: 0, stamped: null });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null });
   save(); refresh();
 }
 

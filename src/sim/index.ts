@@ -6,7 +6,7 @@ export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
-export { salvage, exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
+export { salvage, exportPrice, saleQuote, saleLeft, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
 export { buildSpeed, crews, repairCost } from './production';
 export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';

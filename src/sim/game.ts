@@ -3,7 +3,7 @@ import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, HAND, LUMBER
 import { borrow, canBorrow, isBehind } from './bank';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
 import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
-import { salvage, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
+import { salvage, saleQuote, sellGoods, stopSale, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { repairCost, updateStructures } from './production';
 import { choosePlan } from './plans';
@@ -283,6 +283,14 @@ export function apply(s: GameState, cmd: Command): Result {
       return wrong ? no(wrong) : OK;
     }
     case 'setKeep': s.keep[cmd.good] = clamp(Math.round(cmd.keep), 0, 9999); return OK;
+    case 'autoSell': s.hold = [...(s.hold ?? []).filter((g) => g !== cmd.good), ...(cmd.on ? [] : [cmd.good])]; return OK;
+    case 'sellGoods': {
+      const { qty } = saleQuote(s, cmd.good, cmd.qty);
+      if (!qty) return no(`There are no ${GOODS[cmd.good].name} to sell.`);
+      sellGoods(s, cmd.good, qty);
+      return OK;
+    }
+    case 'stopSale': stopSale(s, cmd.good); return OK;
     case 'buyLumber': {
       const qty = Math.floor(cmd.qty), spot = lumberRoom(s);
       if (!(qty > 0)) return no('Pick an amount to buy.');

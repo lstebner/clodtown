@@ -1,5 +1,5 @@
 import { isCamp } from './camp';
-import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
+import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, FAIR_PRICE, FILLING_UP, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
@@ -8,6 +8,29 @@ import {
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
+
+const dent = (g: Good, n: number) => (n * GOODS[g].price) / MARKET_DEPTH / 2;
+/** An export that no truck has set out for yet, so the goods are still on the shelf. */
+const isQueued = (j: Job) => j.kind === 'export' && j.vehicle === null;
+/** Whether a warehouse should sit on a good rather than sell it, orders aside. */
+const isWaiting = (s: GameState, w: Structure, g: Good) => !!s.hold?.includes(g) || (s.market[g] < FAIR_PRICE && stockTotal(w) < storageOf(w) * FILLING_UP);
+/** What selling some of what is in the warehouses would bring in right now, a truckload at a time, as each one lowers the price. */
+export function saleQuote(s: GameState, g: Good, want: number) {
+  const max = index(s).structures.reduce((n, w) => n + (isDepot(w) && isUsable(w) ? Math.max(0, available(s, w, g)) : 0), 0) + s.jobs.reduce((n, j) => n + (isQueued(j) && !j.now && j.good === g ? j.qty : 0), 0);
+  const qty = clamp(Math.floor(want) || 0, 0, max), each = exportPrice(s, g) / s.market[g];
+  let m = s.market[g], pay = 0;
+  for (let left = qty; left > 0; left -= truckCap(s)) { const n = Math.min(left, truckCap(s)); pay += Math.round(n * each * m); m = Math.max(MARKET_FLOOR, m - dent(g, n)); }
+  return { max, qty, pay };
+}
+/** How much of a sale the player asked for has still to be sold. */
+export const saleLeft = (s: GameState, g: Good) => s.jobs.reduce((n, j) => n + (j.now && j.good === g ? j.qty : 0), 0);
+export function sellGoods(s: GameState, g: Good, qty: number) {
+  // Loads that were going by themselves are part of this. Any extras left over are asked for again later.
+  s.jobs = s.jobs.filter((j) => j.now || j.good !== g || !isQueued(j));
+  for (const w of index(s).structures) if (isDepot(w) && isUsable(w)) for (let left = Math.min(qty, available(s, w, g)); left > 0;) { const n = Math.min(left, truckCap(s)); addJob(s, 'export', w.id, exitFor(s, doorOf(w)), g, n); s.jobs.at(-1)!.now = true; left -= n; qty -= n; }
+}
+/** Loads that no truck has set out for stay in the warehouse. */
+export const stopSale = (s: GameState, g: Good) => { s.jobs = s.jobs.filter((j) => !(j.now && j.good === g && isQueued(j))); };
 
 /** What a structure sends away. */
 export function outputOf(x: Structure): Good | null {
@@ -50,6 +73,8 @@ export function requestJobs(s: GameState) {
   const all = index(s).structures.filter(isBuilt);
   const houses = all.filter((x) => isDepot(x) && isUsable(x));
   if (!houses.length) return;
+  // Loads that were queued before the price fell, or before the player stopped selling. Any that an order needs are asked for again below.
+  s.jobs = s.jobs.filter((j) => j.now || !isQueued(j) || !isWaiting(s, s.structures[j.from], j.good));
   const cap = truckCap(s);
   const holders = new Map(ALL_GOODS.map((g) => [g, all.filter((x) => isDepot(x) || outputOf(x) === g)]));
   // Tallied once and kept up to date, because a big town has a lot of jobs.
@@ -92,19 +117,18 @@ export function requestJobs(s: GameState) {
       .sort((a, b) => roadDist(s, doorOf(a), doorOf(x)) - roadDist(s, doorOf(b), doorOf(x)))[0];
     if (to) add('pickup', x.id, to.id, g, Math.min(cap, n, storageOf(to) - stockTotal(to) - (due.get(`${to.id}`) ?? 0)));
   }
-  // Whatever is above the keep level goes abroad.
+  // Whatever is above the keep level goes abroad, once the price is fair or the shelves are filling up.
   for (const g of ALL_GOODS) {
     const held = houses.reduce((n, w) => n + free(w, g), 0);
     // An order may use what the player keeps back, but only as much as it still needs.
     const due = s.orders.reduce((n, o) => n + (o.accepted && o.good === g ? o.qty - o.got : 0), 0);
     const onWay = due && s.jobs.reduce((n, j) => n + (j.kind === 'export' && j.good === g ? j.qty : 0), 0);
-    const ordered = Math.min(held, Math.max(0, due - onWay));
-    let spare = Math.max(held - s.keep[g], ordered);
+    let ordered = Math.min(held, Math.max(0, due - onWay)), spare = Math.max(held - s.keep[g], ordered);
     for (const w of houses) {
-      const n = Math.min(cap, spare, free(w, g));
+      const wait = isWaiting(s, w, g), n = Math.min(cap, wait ? ordered : spare, free(w, g));
       if (n < (ordered ? 1 : 12)) continue;
       add('export', w.id, exitFor(s, doorOf(w)), g, n);
-      spare -= n;
+      spare -= n; ordered = Math.max(0, ordered - n);
     }
   }
 }
@@ -122,7 +146,7 @@ function dispatchTrucks(s: GameState) {
     const from = s.structures[j.from], to = s.structures[j.to];
     if (j.kind === 'deliver' && to?.lumberDue && j.good === 'lumber') return -1;
     if (j.kind === 'deliver' && to && defOf(to).venue && stockTotal(to) < 1) return -1;
-    return +(j.kind === 'export' && !!from && stockTotal(from) < storageOf(from) * 0.7);
+    return +(j.kind === 'export' && !j.now && !!from && stockTotal(from) < storageOf(from) * FILLING_UP);
   };
   const queue = s.jobs.filter((j) => j.vehicle === null).sort((a, b) => waits(a) - waits(b) || a.id - b.id);
   if (!queue.length) return;
@@ -165,7 +189,7 @@ function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
   const g = v.good!, n = v.cargo;
   if (j.kind === 'export') {
     const pay = Math.round(n * exportPrice(s, g));
-    s.market[g] = Math.max(MARKET_FLOOR, s.market[g] - (n * GOODS[g].price) / MARKET_DEPTH / 2);
+    s.market[g] = Math.max(MARKET_FLOOR, s.market[g] - dent(g, n));
     earn(s, pay, s.structures[v.home]);
     s.stats.exports += pay; s.stats.goods += n;
     emit({ type: 'cash', at: { x: v.pos.x + 0.3, y: v.pos.y }, amount: pay });

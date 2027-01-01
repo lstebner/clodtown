@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -352,10 +352,7 @@ export const GOOD_COLOR: Record<Good, string> = {
 export const SCENE: Record<SceneKind, string> = {
   busker: '♪ \\o/ ♪', ducks: '>o) >o >o >o', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
 };
-export const WEATHER: Record<Weather, { icon: string; label: string }> = {
-  clear: { icon: '\\o/', label: 'Clear' }, cloudy: { icon: '(~)', label: 'Cloudy' }, rain: { icon: '///', label: 'Rain' },
-  storm: { icon: '/z/', label: 'Storm' }, snow: { icon: '***', label: 'Snow' },
-};
+export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', storm: 'Storm', snow: 'Snow' };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
 export const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
 /** Arrowheads along a path, every few blocks, for lines that only go one way. */
@@ -440,3 +437,15 @@ export const RIDES: Record<TransitKind, string> = { bus: 'Buses', subway: 'Subwa
 export const LINE_COLOURS: Record<TransitKind, string[]> = { bus: ['#c8402f', '#2668b8', '#b8650c', '#7446ad', '#1b7d5c', '#b8367c'], subway: ['#0f76a8', '#bf3f3f', '#39803a', '#8a49a6'] };
 /** How green to make a corner, from 0 to 3, by how many trips start or end near it. */
 export const busyness = (trips: number, most: number) => (trips < 4 ? 0 : Math.ceil((trips / Math.max(most, 30)) * 3));
+
+type Goal = ReturnType<typeof activeGoals>[number];
+/** An amount of whatever a goal counts, in dollars if that is what it is. */
+const amount = (q: Goal, n: number) => `${q.goal.metric === 'sales' || q.goal.metric === 'exports' ? '$' : ''}${Math.floor(n).toLocaleString('en-US')}`;
+export const goalCount = (q: Goal) => amount(q, q.now);
+export const goalLeft = (q: Goal) => amount(q, Math.ceil(q.goal.target - q.now));
+/** What the blimp's banner says about a goal: something to shout, and how close it is. */
+export function goalShout(q: Goal): [string, string] {
+  const n = amount(q, q.goal.target), prize = `$${q.goal.cash.toLocaleString('en-US')}`, f = q.now / q.goal.target, left = goalLeft(q);
+  const big: Partial<Record<Goal['goal']['metric'], string>> = { pop: `Let's get to ${n} residents!`, sales: `Let's ring up ${n} in sales!`, exports: `Ship ${n} of goods!`, visitors: `${n} visitors or bust!`, built: `Let's put up ${n} buildings!`, rating: `Let's hit a rating of ${n}!` };
+  return [q.goal.target > 1 && big[q.goal.metric] || `${q.goal.text}!`, f >= 0.9 ? `So close! ${left} more for ${prize}` : f >= 0.5 ? `Over halfway! ${left} to go for ${prize}` : `${prize} up for grabs, ${left} to go`];
+}

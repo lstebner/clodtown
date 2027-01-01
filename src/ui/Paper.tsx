@@ -1,12 +1,13 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Coat, type Point } from '../sim';
+import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
 import { busyness, districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
-import type { Hit, PaperScene } from './paper-scene';
-import { isPhone, isTouch, onSim, pickCorner, pickLot, set, setLook, toast, ui, useUi } from './store';
+import type { Hit, Lens, PaperScene } from './paper-scene';
+import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, setLook, toast, ui, useUi } from './store';
 
+const lenses = new Set<Lens>();
 let scene: PaperScene | null = null, tags: HTMLElement | null = null, floats: HTMLElement | null = null, handsOn = 0, frames = 0, fresh = true;
 /** Where each tag belongs in the town. */
 const spots = new WeakMap<Element, () => [number, number, number]>();
@@ -17,12 +18,30 @@ const around = (): [number, number, number, number] => { const b = townBounds(ui
 /** What the rest of the page may ask of this map. Everything is safe to call before it has loaded. */
 export const paper = {
   centre: (): Point => (scene ? { x: scene.view.x / PITCH, y: scene.view.z / PITCH } : { x: COLS / 2, y: ROWS / 2 }),
-  /** Brings a place into view. Leaves the map alone if it is already visible. */
+  /** Where a place is on the screen: on the ground, halfway up a building, or over someone's head. */
+  at(p: Point, id?: number, who?: number) {
+    if (!scene) return null;
+    const q = who ? scene.walkers.find((k) => k.id === who) : undefined;
+    return q ? scene.project(q.x, q.y + 1.2, q.z) : scene.project(p.x * PITCH, id ? scene.topOf(id) * 0.45 : 0, p.y * PITCH);
+  },
+  blimpAt: () => scene?.blimpAt ?? null,
+  /** Brings a place into the clear part of the map. Leaves the map alone if it is already there. */
   lookAt(p: Point, always = false) {
     if (!scene) return;
-    const w = world(p), at = scene.project(w.x, 0.5, w.z), edge = 60, foot = isPhone() ? 115 : edge;
-    if (!always && at.x > edge && at.y > edge && at.x < scene.width - edge && at.y < scene.height - foot) return;
-    scene.goal = { ...scene.goal, ...w }; scene.wake(1500);
+    const w = world(p), at = scene.project(w.x, 0.5, w.z), k = clearing(), { width, height, view } = scene;
+    if (!always && at.x > k.l && at.y > k.t && at.x < width - k.r && at.y < height - k.b) return;
+    const mid = scene.groundAt((k.l + width - k.r) / 2, (k.t + height - k.b) / 2);
+    scene.goal = { ...scene.goal, x: view.x + w.x - mid.x, z: view.z + w.z - mid.z }; scene.wake(1500);
+  },
+  /** Films a person or a building into a small canvas, until the function it returns is called. */
+  watch(canvas: HTMLCanvasElement, who: () => Person | Structure | null) {
+    const lens: Lens = { ink: canvas.getContext('2d')!, aim: () => {
+      const q = who(), s = ui.game.state, p = q && 'wallet' in q ? q : null, x = p?.at ? s.structures[p.at] : q && !p ? (q as Structure) : null;
+      if (x) return { x: (x.c + 0.5) * PITCH, z: (x.r + 0.5) * PITCH + 1, high: scene!.tallOf(x.id), wide: 10.5 };
+      return p ? { ...scene!.whereIs(p), high: 1.6, wide: 8 } : null;
+    } };
+    lenses.add(lens); if (scene) scene.wake();
+    return () => { lenses.delete(lens); };
   },
   zoom(k: number) { if (scene) { scene.goal = { ...scene.goal, unit: clamp((scene.goal?.unit ?? scene.view.unit) * k, SIZE.min, SIZE.max) }; scene.wake(1500); } },
   fitAll() {
@@ -44,9 +63,10 @@ function follow() {
   if (p?.trip || p?.ride) paper.lookAt(p.pos);
 }
 function place(box: HTMLElement | null) {
+  const hides = scene?.hides();
   if (box && scene) for (const el of box.children as unknown as Iterable<HTMLElement>) {
     const at = spots.get(el)?.();
-    if (at) { const p = scene.project(...at); el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }
+    if (at) { const p = scene.project(...at); el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; el.toggleAttribute('data-under', !!hides?.(p.x, p.y - 13)); }
   }
 }
 onSim((e) => {
@@ -84,9 +104,9 @@ function Tags({ hover }: { hover: Hit }) {
   for (const x of index(s).structures) {
     if (!seen(x.c, x.r)) continue;
     const st = statusOf(s, x), on = sel?.kind === 'structure' && sel.id === x.id, over = hover?.kind === 'structure' && hover.id === x.id, id = x.id, top = x.level >= topLevel(x);
-    const loud = !ui.placing && (st.tone === 'warn' || st.tone === 'alert' || st.tone === 'build');
-    out.push(<button key={`s${id}`} class={`tag ${st.tone} ${loud ? 'loud' : ''} ${on || over ? 'open' : ''}`} ref={pin(() => [(x.c + 0.5) * PITCH, scene!.topOf(id) + 0.5, (x.r + 0.5) * PITCH - 0.5])}
-      aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} onClick={() => set({ selection: { kind: 'structure', id }, placing: null })}>
+    const loud = !ui.placing && !on && (st.tone === 'warn' || st.tone === 'alert' || st.tone === 'build');
+    out.push(<button key={`s${id}`} class={`tag ${st.tone} ${loud ? 'loud' : ''} ${over && !on ? 'open' : ''}`} ref={pin(() => [(x.c + 0.5) * PITCH, scene!.topOf(id) + 0.5, (x.r + 0.5) * PITCH - 0.5])}
+      aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} onClick={() => pickPlace(id)}>
       <b>{x.name}{x.level > 1 && <i>{top ? ' ★' : ` ${x.level}`}</i>}</b><span>{far && loud && !on && !over ? '!' : st.short}</span>{comboOf(s, x) && (on || over) && <small>{comboOf(s, x)}</small>}
     </button>);
   }
@@ -120,7 +140,7 @@ export function PaperMap() {
     Promise.all([import('./paper-scene'), document.fonts.load('800 40px Overpass'), document.fonts.load('700 26px Overpass')]).then(([{ PaperScene }]) => {
       if (gone) return;
       const q = new PaperScene(canvas.current!), el = box.current!, r = el.getBoundingClientRect(), s = ui.game.state;
-      scene = q; tags = labels.current; floats = rising.current;
+      q.lenses = lenses; scene = q; tags = labels.current; floats = rising.current;
       // On a phone the whole town won't fit, so open on the land that is owned.
       const own = s.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : []));
       if (isPhone() && own.length) { q.view.x = (own.reduce((n, k) => n + k.c + 0.5, 0) / own.length) * PITCH; q.view.z = (own.reduce((n, k) => n + k.r + 0.5, 0) / own.length) * PITCH; q.view.unit = clamp(r.width / 4.4, 70, 130); }
@@ -181,8 +201,9 @@ export function PaperMap() {
     let last = '';
     const point = (p: { x: number; y: number }) => { const hit = q.pick(p.x, p.y, 13, !!ui.placing), key = JSON.stringify(hit); el.style.cursor = hit ? 'pointer' : 'grab'; if (key === last) return; last = key; q.hover = hit; setHover(hit); q.wake(); };
     const choose = (hit: Hit) => {
-      if (!hit) return;
-      if (hit.kind === 'corner') pickCorner(hit.x, hit.y); else if (hit.kind === 'lot') pickLot(hit.c, hit.r); else if (hit.kind === 'structure') set({ selection: { kind: 'structure', id: hit.id }, placing: null }); else set({ selection: hit, placing: null });
+      // A click on nothing in particular puts away whatever is open.
+      if (!hit) return ui.layer || ui.placing ? undefined : set({ selection: null, hand: null, board: null, raised: null, places: false });
+      if (hit.kind === 'blimp') set({ board: 'town' }); else if (hit.kind === 'corner') pickCorner(hit.x, hit.y); else if (hit.kind === 'lot') pickLot(hit.c, hit.r); else if (hit.kind === 'structure') pickPlace(hit.id); else set({ selection: hit, placing: null });
       q.wake();
     };
     return () => off.forEach((f) => f());

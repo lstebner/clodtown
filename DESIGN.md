@@ -35,8 +35,9 @@ Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Ti
    can hold something up needs a status message to go with it.
 
 Look: **a papercraft model of a town,** in 3D, standing on a cutting mat. Buildings are folded card with pale edges.
-People, trees and signs are flat cut-outs with a white border. The buttons and panels around it are styled after
-highway signs. The original look, CSS boxes with a little ASCII art, is still there as the classic map.
+People, trees and signs are flat cut-outs with a white border. Everything around it is
+a toy or a game piece: a hand of cards, wooden figures, coins, a noticeboard, brass portholes. Only the town's
+name is on a highway sign. The original look, CSS boxes with a little ASCII art, is still there as the classic map.
 
 ## Words
 - **Block:** one square of land, holding one structure. **District:** a rectangle of blocks. **Old Town** is the first.
@@ -59,7 +60,7 @@ Visitors and residents spend money, and spare goods are exported. The town's rat
 Growth earns XP. Each level brings a blueprint, which opens something new to build, and a card.
 
 The main tension is **homes against jobs**. Newcomers want both a bed and a job, so growth stalls when either
-runs out. The People tab says which one is short. Behind that come trucks (goods pile up), lumber (sites wait)
+runs out. The People board says which one is short. Behind that come trucks (goods pile up), lumber (sites wait)
 and land.
 
 ## Time and weather
@@ -109,7 +110,7 @@ staff are on shift. Every town can build one early, because growth is slow witho
 
 **Upgrades are building work.** They go through the same three stages. The place stays open until the crew arrives.
 Then a business closes, everyone inside leaves, and its staff are not paid until it reopens. Homes stay lived in.
-The panel warns before the only open depot is closed.
+Its card warns before the only open depot is closed.
 
 **Levels** are meant to differ from building a second one:
 - Each adds capacity. The first upgrade is cheap for what it gives, and later ones cost more.
@@ -128,8 +129,8 @@ changes nothing but the look. One button paints every other building of that typ
 
 ## People
 **Everyone** has likes, dislikes, a wallet, hunger, boredom, happiness and a short diary of thoughts. Many thoughts
-are also tallied across the town into "Word on the street" on the Town tab. That is the main hint about what to
-build next.
+are also tallied across the town into "Word on the street" on the noticeboard, and people say the
+loudest of them out loud on the map. That is the main hint about what to build next.
 
 **A resident's day.** Work comes first, then sleep, food and fun. With nothing to do, they stroll or go home.
 They choose between venues by taste, distance by road, looks, price, litter and level, with some chance.
@@ -144,7 +145,7 @@ recent swim. The **public pool** is there for that more than for money (`lift` i
 and keeps a resident happier for two days. Once that wears off they are keen to go again, even if it is a walk.
 **Clean water** from a Water Works lifts everyone a little. Each works serves a set number of residents, and if there isn't
 enough, everyone gets a smaller share. Nobody is unhappy for lack of it, so older towns lose nothing.
-The person's panel lists them. Residents never leave because they are unhappy. They leave only if evicted, or if
+The person's card lists them. Residents never leave because they are unhappy. They leave only if evicted, or if
 their home is demolished and there is no bed or tent for them.
 
 **Where residents come from:** job-seekers, when there is an open job and a bed; happy visitors, when there is a
@@ -159,7 +160,7 @@ building new, and everyone stays.
 A want the town can't meet lowers their happiness and becomes a hint. How they feel on leaving feeds the rating.
 How many come by road depends on the rating, the number of open venues, the season, the weather, perks, advertising and
 fairs. There is a limit to how many can be in town at once. It grows with districts, hotel rooms, stations and an airport.
-The Town tab shows the limit and where people come from.
+The noticeboard shows the limit and where people come from.
 
 **Tourism.** Each way does something of its own:
 - **Hotels** let some visitors stay a night or two. They bring extra money, pay for a room in the evening, and wake with
@@ -223,8 +224,19 @@ growing and what is in the barn. A full barn waits for a truck, so a harvest is 
 - Building sites and sold-out shops go first. Exports go last, unless the depot is nearly full and would jam everything.
 - A driver whose shift ends finishes the trip first.
 
-**Exports.** Anything above a good's "keep" number is sold abroad. Prices drift daily. Selling a lot of one good lowers
-its price for a while, so variety pays.
+**Exports.** Prices drift daily, and selling a lot of one good lowers its price for a while, so variety pays. Nobody should
+have to watch that, so each good has two controls on the Trade board:
+- **Auto-sell,** on at first, sells whatever is above the good's "keep" number. It waits while the price is low
+  (`FAIR_PRICE`), unless the warehouse is filling up (`FILLING_UP`). In bot towns, waiting
+  for 80% of the normal price cost next to nothing, but waiting for 92% cost over a quarter of all exports. Switched off, the good only leaves for an order.
+- **Sell** sends off however many the player picks, whatever the price, and says what that will bring in, but not how far the
+  price will fall, which Luke found too revealing. The buttons
+  go up and down by one, and faster while held. A press loops past either end, so minus at 0 picks everything, but holding
+  stops there. A sale can be stopped until a truck sets out. Luke found a plain "Sell all"
+  too extreme.
+
+The keep numbers are for the town's own shops, factories and sites. They are folded away, as few players will need them. They
+used to be the only control, and Luke pointed out that nobody would manage sales that way.
 
 **Orders** from other towns pay a bonus on top of the market price. There is never more than one for the same good,
 and goods in stock are more likely to be asked for. An accepted order can use what the player keeps back, but only as
@@ -271,8 +283,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   The whole tree can be seen from the start, so players can plan ahead. Blueprints can be saved for later.
   The number shown is how many the town could choose right now, not how many it holds, because towns from before the
   tree can hold more than there are left.
-- **The Build tab** lists only what is unlocked. Tourism has its own section there, as it does in the tree, though its
-  buildings still work as entertainment or infrastructure.
+- **The hand of cards** holds only what is unlocked, and says how many more are in the blueprints. Tourism has its own
+  deck, as it has its own branch in the tree, though its buildings still work as entertainment or infrastructure.
 - **Cards** come in a wrapped pack at each level. The player unwraps it and keeps one of the two cards inside. Perks
   change a town-wide number. Notable people move in and bring a perk that lasts while they live here. Money cards pay
   out and are gone: a sum at once, a bigger one spread over eight midnights, or an envelope that could hold anything from
@@ -314,7 +326,7 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   they advertise no jobs, and their staff may take other work, unless the player gave them the job.
 
 ## A new town
-Four founders walk in and pitch tents. The player builds the first home and farm, with a guide above the map.
+Four founders walk in and pitch tents. The player builds the first home and farm, with a guide at the top of the screen.
 
 The guide reads the town's state, so its steps can be done in any order and never go out of date. A step is done
 when its building opens. The first few buildings go up quickly, so the guide is over within minutes. It **never waits
@@ -323,19 +335,45 @@ afford it or borrow enough. The player can skip the guide, or choose the older "
 farm already there.
 
 ## Interface
-- **Layout:** status bar on top, map in the middle, panel at the side, news along the edge. The panel has five tabs
-  (Build, Town, People, Trade, Bank), or shows whatever is selected.
+The town fills the screen and everything else floats over it. Nothing should look like a web page or an app: no tabs,
+sidebars or toolbars. Pick something in the world for a new control to be.
+
+- **The sign** hangs from the top left corner, with the town's name, population, rating and level. It opens the noticeboard:
+  goals, what people are saying, rating, visitors, money, combos, perks and news. A pack of cards hangs under it only while
+  there is one to open.
+- **The blimp** is in the town, not on the screen. It flies past every few minutes with a rippling banner for the goal that
+  is nearest to done, and pressing it opens the noticeboard. Labels fade out while it passes over them. It waits until the
+  player isn't busy, and climbs away if they start placing something. Luke found one that was always there cute,
+  but too big. The classic map has none.
+- **What is always on the screen stays small and still.** Money changes all the time, so its box has a fixed width.
+- **The hammer** gets out a hand of building cards, in eight decks. Picking a card starts placing it. Which deck a
+  building is in follows from its category and its place in the tree (`decks.ts`).
+- **The ring** appears around a building that is picked, with only what can be done to it now: look inside, staff, crop,
+  adverts, price, grow, paint, name, demolish. A card beside it shows the one chosen. It stays on the same one from
+  building to building, unless something is wrong, which is always explained first. Staff are wooden figures: pressing one
+  opens or closes a position.
+- **Speech bubbles** are the fastest way from a problem to its fix. Pressing one raises the right card, opens the blueprint
+  it needs, or goes to the place they mean. Anything new that people can say needs an answer in `decks.ts`. At most two
+  people talk at once, and nobody repeats themselves for a while.
+- **A porthole** follows whoever is picked, above their card. The town menu can also turn on a column of them, showing someone
+  out walking, somewhere busy and something being made. Those are off at first, because it wasn't clear what they were.
+- **Boards** (town, people, trade, bank) cover the map but leave the clock running. Screens that need a decision or some
+  reading (cards, blueprints, stamps, records, the menu) stop it.
+- **One thing at a time.** Picking something closes whatever else was open (`FOCUS` in `store.ts`). Escape or a click on
+  nothing puts everything away.
 - **The map** shows what is going on by itself where it can: crops grow in rows, a site rises inside its scaffold,
   windows light up when someone is in, litter piles up. Card tags cover the rest. Problems and building sites always
   have one. Everything else shows its tag under the pointer, when selected, or when reached with the keyboard.
 - **While placing,** buildings fold down so none hides an empty block, and each empty block says how it looks there.
 - **Map style** is in the town menu: Papercraft or Classic. A device that can't do 3D gets Classic by itself.
-- **Status** is short on the map and a full sentence in the panel. Both come from `status.ts`, so the wording lives in
+- **Status** is short on the map and a full sentence on the card. Both come from `status.ts`, so the wording lives in
   one place.
 - **Before spending,** the player sees the price, where the lumber comes from, how long it takes, and what it adds.
+- **Wording** is casual and a little playful, like a game talking, never like a form. The facts stay: prices, what is stuck
+  and what would fix it.
 - **When a command is refused,** the reason is shown in plain words.
-- **On a phone** the map fills the screen, tabs sit at the bottom, and the panel is a sheet that slides up: closed,
-  half or full. On its side, a phone keeps the side panel. Drag to look around, pinch to zoom, twist to turn.
+- **On a phone** cards sit at the foot of the screen and boards slide up over it. The speed is a single button, and the
+  menu is on the noticeboard. Drag to look around, pinch to zoom, twist to turn.
 - **On touch screens** the first tap marks a block and a button confirms, so nobody builds by accident. Buttons
   should be big enough for a thumb.
 - **Charts** never rely on colour alone.
@@ -382,20 +420,31 @@ one tick must count them live.
 
 | UI file | Holds |
 |---|---|
-| `store.ts` | UI-only state, the clock, saving, sending commands |
-| `Map.tsx` | What surrounds the map (guide, speeds, districts), and the whole classic map |
+| `main.tsx` | What is on the screen when, and the keyboard |
+| `store.ts` | UI-only state, the clock, saving, sending commands, and which part of the map is clear |
+| `Hud.tsx` | The sign, card pack, guide, money and time, buttons, zoom, speech bubbles, news |
+| `Hand.tsx` | The hammer, the hand of cards, and placing a building |
+| `decks.ts` | Which deck a building is in, what people say, and what answers it |
+| `Ring.tsx` | The ring around a building and the card beside it |
+| `Person.tsx`, `Land.tsx` | The cards for a person, and for land to develop or buy |
+| `goods.tsx` | A picture of each good, for the Trade board, a building's stock and the crop picker. The map still uses colours, as its loads are tiny |
+| `Portholes.tsx` | Choosing what to show in the live views |
+| `Boards.tsx` | The noticeboard, people, trade and the bank |
+| `Dialogs.tsx` | Screens that stop the clock: packs of cards, the welcome, the menu |
+| `bits.tsx`, `icons.tsx` | Small pieces that several screens share, and the drawings on buttons |
+| `pins.ts` | Keeps rings, cards and bubbles next to their place in town, every frame |
+| `Map.tsx` | The whole classic map, and zooming and finding places on either map |
 | `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
-| `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, pictures for the panels |
+| `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
 | `paper-models.ts` | A recipe for each building, field, site and vehicle |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
-| `Panel.tsx` | Tabs, and the panels for whatever is selected |
 | `Plans.tsx` | The blueprint tree |
-| `Transit.tsx` | Switching to the bus and subway maps, and their panels |
+| `Stamps.tsx` | The album of notable people |
+| `Transit.tsx` | Switching to the bus and subway maps, and their cards |
 | `History.tsx` | Records and charts |
-| `main.tsx` | Page layout, top bar, dialogs |
 
-**Drawing.** The panels and tags redraw a few times a second. People and vehicles move every frame, outside Preact, and
+**Drawing.** The cards, boards and tags redraw a few times a second. People and vehicles move every frame, outside Preact, and
 are eased between ticks. A test runs a full six-district city and checks that the rules can keep up with top speed.
 
 **Drawing in papercraft**
@@ -409,6 +458,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - The map loads separately, so the classic map never downloads the 3D library.
 - It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
   quality by itself, a step at a time.
+- Portholes are drawn one a frame, in a corner of the same canvas, and copied out before the main picture is drawn over
+  them. They come round less often on a device that can't keep up.
 - People and trees are flat, so the camera can only turn and tilt so far.
 - Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
   Planes come and go over the street, to stay clear of the buildings next door.
@@ -432,7 +483,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
   wallets and happiness before and after. Results vary a lot by seed, so look at more than one.
 - **Tests** cover the rules, long games on several seeds, old saves, and the boundary between sim and UI. Building takes
   a long time, so a test about anything else should finish its sites directly instead of waiting for them.
-- **The phone layout** is defined twice, in `style.css` and as `PHONE` in `store.ts`. Change both together.
+- **The phone layouts** are defined twice, in `style.css` and as `PHONE` and `SHORT` (a phone on its side) in `store.ts`.
+  Change both together.
 - **Preact 11 differs from React:** numeric styles don't get `px` added.
 - Check visible changes in a browser, at desktop and phone size, and in Firefox as well as Chrome.
 
@@ -458,6 +510,7 @@ Settled with Luke. Ask before going against one.
 | Does every level give a perk or a person? | No. Some packs hold only money, so that it takes longer to collect everything. Limits on bad luck keep that fair. |
 | How fast is normal speed? | A little slower than it first was, so that the player can see what is going on. The old normal is now Fast. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
+| How should the interface feel? | Like a game, not a web app. A fishtank with some pieces from a board game, chosen from five mockups. |
 | Where will it be released? | iOS, Android, the web and desktop. |
 | Do buses and trains go in loops? | Only if the player joins a line up. There and back suits a straight street, and a loop suits a ring. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |

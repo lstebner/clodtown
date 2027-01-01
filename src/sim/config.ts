@@ -63,6 +63,9 @@ export const LEVEL_AURA = 2;
 /** Selling this many dollars of one good abroad would halve its price. It recovers over a few days. */
 export const MARKET_DEPTH = 9000;
 export const MARKET_FLOOR = 0.4;
+/** Goods sold automatically wait while their price is below this share of normal, unless the warehouse is this full. */
+export const FAIR_PRICE = 0.8;
+export const FILLING_UP = 0.7;
 export const CRITIC_CHANCE = 0.12;
 export const MAX_VISITORS = 140;
 export const VISITORS_PER_DISTRICT = 50;

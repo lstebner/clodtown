@@ -12,6 +12,8 @@
     "balance": "vite-node scripts/balance.ts"
   },
   "dependencies": {
+    "@fontsource/baloo-2": "^6.0.2",
+    "@fontsource/lilita-one": "^6.0.0",
     "@fontsource/overpass": "^6.0.1",
     "@fontsource/overpass-mono": "^6.0.1",
     "preact": "^11.3.0",

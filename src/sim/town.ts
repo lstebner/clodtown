@@ -162,7 +162,7 @@ export function offerOrder(s: GameState) {
   const town = pick(s, FOREIGN_TOWNS.filter((t) => !s.orders.some((o) => o.town === t)));
   s.asked = [good, ...s.asked.filter((g) => g !== good)].slice(0, 3);
   s.orders.push({ id: s.nextId++, town, good, qty, got: 0, reward: Math.round((qty * GOODS[good].price * (rail ? 1.5 : 1.2)) / 10) * 10, expires: s.time + DAY * (rail ? 8 : 5), accepted: false, ...(rail ? { rail } : {}) });
-  log(s, `${town} wants ${rail ? 'a trainload: ' : ''}${qty} ${GOODS[good].name}. See the Trade tab.`, 'meh');
+  log(s, `${town} wants ${rail ? 'a trainload: ' : ''}${qty} ${GOODS[good].name}. See the Trade board.`, 'meh');
 }
 
 // ---- clockwork
@@ -196,7 +196,7 @@ function daily(s: GameState, emit: Emit) {
   s.brokeDays = s.cash < 0 ? s.brokeDays + 1 : 0;
   if (s.brokeDays && s.cash + canBorrow(s) >= 500) {
     log(s, 'The town is out of money. The bank is willing to lend.', 'bad');
-    emit({ type: 'toast', text: 'Out of money. Try the Bank tab', mood: 'bad' });
+    emit({ type: 'toast', text: 'Out of money. The bank may lend you some', mood: 'bad' });
   } else if (s.brokeDays >= 2) {
     const grant = Math.round(700 - s.cash);
     s.cash += grant; s.brokeDays = 0;

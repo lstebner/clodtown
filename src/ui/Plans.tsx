@@ -18,7 +18,7 @@ export const plansButton = () => { const n = toChoose(); return <button class={`
 /** Details under a blueprint, brought into view as they open. */
 function More({ children }: { children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), []);
+  useEffect(() => ref.current?.scrollIntoView({ block: ui.plan ? 'center' : 'nearest' }), []);
   return <div class="more" ref={ref}>{children}</div>;
 }
 function Node({ p, sel, pick }: { p: PlanDef; sel: string | null; pick: (id: string | null) => void }) {
@@ -33,7 +33,7 @@ function Node({ p, sel, pick }: { p: PlanDef; sel: string | null; pick: (id: str
       {on && <More><p><b>{p.name}.</b> {p.text}</p>
         {state === 'later' && <p>{planWait(s, p.id)}</p>}
         {ready && <button class="main" onClick={() => { if (!send({ type: 'choosePlan', plan: p.id }).ok) return; if (p.transit) openLayer(p.transit); else pick(null); }}>Choose this blueprint</button>}
-        {state === 'open' && !ready && <p>You can choose it when the town next levels up.</p>}</More>}
+        {state === 'open' && !ready && <p>Yours for the taking at the next level.</p>}</More>}
     </div>
     {kids.length > 0 && <ul>{kids.map((k) => <Node key={k.id} p={k} sel={sel} pick={pick} />)}</ul>}
   </li>;
@@ -41,7 +41,7 @@ function Node({ p, sel, pick }: { p: PlanDef; sel: string | null; pick: (id: str
 
 /** The whole tree, one branch to a column. */
 export function Plans({ close }: { close: () => void }) {
-  const [sel, pick] = useState<string | null>(null), s = ui.game.state, lv = levelProgress(s), n = toChoose();
+  const [sel, pick] = useState<string | null>(ui.plan), s = ui.game.state, lv = levelProgress(s), n = toChoose();
   return <>
     <h2>Blueprints</h2>
     <p>{allKnown() ? 'The town has every blueprint there is.' : n ? <><b>You have {count(n)} to choose.</b> Each one opens up what comes after it.</>

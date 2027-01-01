@@ -1,0 +1,131 @@
+/** What floats over the town: the sign, what people are saying, money, time and the buttons for everything else. */
+import { useEffect, useRef } from 'preact/hooks';
+import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideSteps, index, isBehind, levelProgress, minuteOf, owed, sunOf, type GameState } from '../sim';
+import { WEATHER, nightness } from './theme';
+import { DECKS, answer, deckOf, saying } from './decks';
+import { isCalm, isPhone, isShort, send, set, showCard, ui, useUi, type Board } from './store';
+import { fitTown, lookAt, mapCentre, onScreen, zoomTown } from './Map';
+import { paper } from './Paper';
+import { pin } from './pins';
+import { Icon, type IconName } from './icons';
+import { money, openThing, st } from './bits';
+import { toChoose } from './Plans';
+import { respond } from './Hand';
+
+export const residents = (s: GameState) => index(s).people.filter((p) => p.kind === 'resident').length;
+const openBoard = (board: Board) => set({ board: ui.board === board ? null : board });
+
+/** The town's sign, hanging from the corner of the screen. It leads to the noticeboard. */
+export function Sign() {
+  const s = useUi().game.state, lv = levelProgress(s);
+  return <button class="sign" onClick={() => openBoard('town')} aria-expanded={ui.board === 'town'} title="Town noticeboard"><span class="plank"><b>{s.town}</b><span><span>Pop. {residents(s).toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {Math.round(s.rating)}</span><span>Level {lv.level}</span></span><span class="bar" role="img" aria-label={`${lv.need - lv.now} XP to level ${lv.level + 1}`}><i style={{ width: `${(lv.now / lv.need) * 100}%` }} /></span></span></button>;
+}
+
+/** A pack of cards waiting to be opened. It hangs from the town sign, and isn't there the rest of the time. */
+export function PackBag() {
+  const s = useUi().game.state, n = s.offers.length;
+  return n ? <button class="bag" onClick={() => set({ dialog: 'cards' })} title="Open your cards"><b>{n > 1 ? n : '!'}</b><span>{s.offers[0].open ? 'Pick a card' : n > 1 ? 'packs to open' : 'Open me'}</span></button> : null;
+}
+
+/** What to do next in a new town, at the top of the screen, or at the foot of a phone. */
+export function Guide() {
+  const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
+  if (!now) return null;
+  const def = now.state === 'todo' ? now.def : undefined, end = now.id === 'end', at = steps.findIndex((k) => k.id === now.id);
+  return <div class="guide" role="status">
+    <p><b>{now.title}</b>{!end && <i>{at + 1} of {steps.length}</i>}</p>
+    <ol aria-hidden="true">{steps.map((q, i) => <li key={q.id} class={`${q.state} ${i === at ? 'now' : ''}`} />)}</ol>
+    <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}</p>
+    <div class="acts">{now.short && now.loan && <button class="main" onClick={() => set({ board: 'bank' })}>Open the bank</button>}
+      {def && !now.short && <button class="main" onClick={() => showCard(def)}>Show me the card</button>}
+      <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button></div>
+  </div>;
+}
+
+/** Sky, sun or moon, and weather, in a round window. */
+function Dial() {
+  const s = st(), day = sunOf(s.time), m = minuteOf(s.time), up = m >= day.rise && m < day.set, f = up ? (m - day.rise) / (day.set - day.rise) : ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise), n = nightness(s.time), w = s.weather;
+  return <svg class="dial" aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill={`color-mix(in srgb, ${w === 'clear' || w === 'snow' ? '#58b4dc' : '#8fa6b5'}, #26356b ${Math.round(n * 100)}%)`} />
+    <circle cx={(8 + f * 44).toFixed(1)} cy={(36 - Math.sin(f * Math.PI) * 22).toFixed(1)} r="9" fill={up ? '#ffc629' : '#fff3c4'} />
+    {w !== 'clear' && <path d="M14 34a8 8 0 0 1 3-15 11 11 0 0 1 21-1 8 8 0 0 1 4 16z" fill={w === 'storm' ? '#5d6878' : '#fffdf5'} />}
+    {(w === 'rain' || w === 'storm') && <path d="M20 37l-3 7M29 37l-3 7M38 37l-3 7" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" />}{w === 'storm' && <path d="M31 30l-6 9h5l-2 8 8-11h-5l3-6z" fill="#ffd24a" />}{w === 'snow' && <path d="M19 41h.1M28 45h.1M37 41h.1M33 38h.1" stroke="#fff" stroke-width="5" stroke-linecap="round" />}
+    <ellipse cx="30" cy="60" rx="34" ry="14" fill={`color-mix(in srgb, ${calendar(s.time).season === 'winter' ? '#e8f1f3' : '#62a846'}, #16264a ${Math.round(n * 45)}%)`} /></svg>;
+}
+/** Money and the time. It leads to the bank. */
+export function Puck() {
+  const s = useUi().game.state, c = calendar(s.time), behind = isBehind(s);
+  return <button class="puck glass" onClick={() => openBoard('bank')} aria-expanded={ui.board === 'bank'} title={`The bank. ${WEATHER[s.weather]}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{s.loans.length > 0 && <small class="owes">owes {money(owed(s))}</small>}</span>{behind && <i class="badge">!</i>}</button>;
+}
+
+const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
+/** Everything that isn't on the map itself. */
+export function Knobs() {
+  const s = useUi().game.state, plans = s.offers.length ? 0 : toChoose();
+  return <div class="knobs" role="group" aria-label="Town">
+    <Knob icon="people" label="People" on={ui.board === 'people'} go={() => openBoard('people')} />
+    <Knob icon="trade" label="Trade" on={ui.board === 'trade'} badge={s.orders.filter((o) => !o.accepted).length} go={() => openBoard('trade')} />
+    <Knob icon="plans" label="Plans" badge={plans > ui.putOff ? plans : 0} go={() => set({ dialog: 'plans' })} />
+    {!isPhone() && <Knob icon="menu" label="Menu" go={() => set({ dialog: 'menu' })} />}
+  </div>;
+}
+
+const PLAY: [number, string, string][] = [[0, 'Pause', 'M5 2h5v16H5zM15 2h5v16h-5z'], [SPEEDS[0], 'Normal speed', 'M8 2l12 8-12 8z'], [SPEEDS[1], 'Fast', 'M2 2l11 8-11 8zM13 2l11 8-11 8z'], [SPEEDS[2], 'Very fast', 'M0 3l8 7-8 7zM9 3l8 7-8 7zM18 3l8 7-8 7z']];
+const Play = ({ d }: { d: string }) => <svg aria-hidden="true" width="24" height="18" viewBox="0 0 26 20"><path d={d} fill="currentColor" /></svg>;
+/** Four buttons, or on a phone one that steps through them. */
+export function Speeds() {
+  useUi();
+  const at = Math.max(0, PLAY.findIndex(([v]) => v === ui.speed));
+  if (isPhone()) return <button class="speed1 glass" aria-label={`Speed: ${PLAY[at][1]}. Tap to change.`} onClick={() => set({ speed: PLAY[(at + 1) % 4][0] })}><Play d={PLAY[at][2]} /></button>;
+  return <div class="speeds glass" role="group" aria-label="Game speed">{PLAY.map(([v, label, d]) => <button key={v} aria-pressed={ui.speed === v} aria-label={label} title={label} onClick={() => set({ speed: v })}><Play d={d} /></button>)}</div>;
+}
+
+/** Zooming, and a signpost to the other districts. */
+export function Compass() {
+  const s = useUi().game.state, mid = mapCentre(), here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id, far = s.districts.length > 1 || s.cash >= districtCost(s);
+  const go = (d: (typeof DISTRICTS)[number]) => { if (districtState(s, d.id) !== 'open') set({ selection: { kind: 'district', id: d.id } }); set({ places: false }); lookAt({ x: (d.dc + 0.5) * COLS, y: (d.dr + 0.5) * ROWS }, true); };
+  return <div class="compass">
+    {ui.places && <div class="signpost" role="group" aria-label="Districts">{DISTRICTS.map((d) => { const state = districtState(s, d.id);
+      return <button key={d.id} class={state} aria-current={here === d.id ? 'true' : undefined} onClick={() => go(d)}>{d.name}{state === 'sale' && <small>{money(districtCost(s))}</small>}{state === 'later' && <small>Not yet</small>}</button>; })}</div>}
+    <div class="zoom glass" role="group" aria-label="Map">
+      <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomTown(1.3)}><Icon of="plus" size={18} /></button>
+      <button aria-label="Whole town" title="Whole town" onClick={fitTown}><Icon of="fit" size={18} /></button>
+      <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomTown(1 / 1.3)}><Icon of="minus" size={18} /></button>
+      {far && <button aria-label="Districts" title="Districts" aria-expanded={ui.places} onClick={() => set({ places: !ui.places })}><Icon of="map" size={20} /></button>}
+    </div>
+  </div>;
+}
+
+/** Who is saying what, kept until they go indoors or have said it for long enough. */
+const talking = new Map<string, { who: number; since: number }>(), said = new Map<string, number>();
+const TALK = 14000, REST = 30000;
+function chatter(most: number) {
+  const s = st(), now = performance.now(), sky = ui.look === 'paper' ? paper.blimpAt() : null, free = index(s).people.filter((p) => p.at === null && p.trip && p.doing !== 'drive' && !p.ride);
+  const clear = (id: number) => { const p = s.people[id], at = p?.at === null && p.doing !== 'drive' && !p.ride ? onScreen(p.pos) : null; return !!at && at.x > (isPhone() ? 36 : 150) && at.x < innerWidth - (isPhone() ? 64 : ui.portholes ? 260 : 90) && at.y > (isPhone() ? 250 : at.x < 290 ? 330 : 110) && at.y < innerHeight - 170 && !(sky !== null && Math.abs(at.y - 40 - sky) < 75); };
+  for (const [key, q] of talking) if (now - q.since > TALK || !clear(q.who) || !saying(s, key)) { talking.delete(key); said.set(key, now); }
+  if (talking.size < most) for (const [key, b] of Object.entries(s.buzz).sort((a, b) => (b[1].mood === 'good' ? -99 : b[1].n) - (a[1].mood === 'good' ? -99 : a[1].n))) {
+    if (talking.size >= most) break;
+    if (b.n < 2 || talking.has(key) || now - (said.get(key) ?? -REST) < REST || !saying(s, key)) continue;
+    const taken = [...talking.values()].map((q) => q.who), near = (id: number) => { const a = onScreen(s.people[id].pos); return taken.some((t) => { const b = s.people[t] && onScreen(s.people[t].pos); return a && b && Math.abs(a.x - b.x) < 310 && Math.abs(a.y - b.y) < 90; }); };
+    const who = free.find((p) => !near(p.id) && clear(p.id));
+    if (who) talking.set(key, { who: who.id, since: now });
+  }
+  return [...talking];
+}
+/** Over their head, or as near as it can be without going off the side. */
+const putBubble = (el: HTMLElement, at: { x: number; y: number }) => {
+  el.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px)`;
+  el.style.setProperty('--shift', `${Math.max(0, at.x - 14 + (el.firstElementChild as HTMLElement).offsetWidth - innerWidth + (!isPhone() && ui.portholes ? 190 : 0)).toFixed(0)}px`);
+};
+export function Bubbles() {
+  const s = useUi().game.state;
+  if (!isCalm()) return null;
+  return <div class="bubbles">{chatter(isPhone() ? 1 : 2).map(([key, q]) => { const a = answer(s, key), go = () => { const place = respond(key); if (place) openThing('structure', place.place, { act: place.act }); };
+    return <div key={key} class="bubble" ref={pin(() => { const p = ui.game.state.people[q.who]; return p?.at === null ? onScreen(p.pos, undefined, q.who) : null; }, putBubble)}><button onClick={go} title={a && 'card' in a ? `See the card for ${STRUCTURES[a.card].name}` : undefined}>{saying(s, key)}{a && 'card' in a && <i style={{ '--hue': DECKS[deckOf(a.card)].color }}><Icon of="hammer" size={13} /></i>}</button></div>; })}</div>;
+}
+
+/** The latest news, for a few seconds after it breaks. */
+export function Ticker() {
+  const s = useUi().game.state, l = s.log[0], first = useRef(l?.t);
+  useEffect(() => { first.current = -1; }, []);
+  return l && first.current !== l.t ? <button class="ticker glass" key={`${l.t}${l.text}`} onClick={() => openBoard('town')}>{l.text}</button> : null;
+}

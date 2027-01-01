@@ -33,7 +33,7 @@ const noRoom = (x: Structure) => stockTotal(x) + 12 >= storageOf(x);
 function whyNoTruck(s: GameState): string {
   const depots = index(s).structures.filter((x) => isDepot(x) && isUsable(x)), waiting = s.jobs.filter((j) => j.vehicle === null).length;
   if (!depots.some((x) => index(s).staff.get(x.id)?.length)) return 'It needs a truck from a staffed warehouse.';
-  if (depots.every(noRoom)) return 'Every warehouse is full too. Export more in the Trade tab, or build another.';
+  if (depots.every(noRoom)) return 'Every warehouse is full too. Sell some from the Trade board, or build another.';
   return waiting > 6 ? `Trucks are behind, with ${waiting} deliveries waiting. More drivers or another warehouse would help.` : 'A truck should collect it soon.';
 }
 /** Says what a structure is doing and, if it is stuck, why. */
@@ -102,7 +102,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   if (x.def === 'statue') return st('good', 'admired', 'Making the neighbourhood look better');
   const queue = s.jobs.filter((j) => j.vehicle === null).length;
   if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} driving jobs are filled here, so some trucks sit idle.` : 'An upgrade or another warehouse would add trucks.'}`);
-  if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items, so it can't collect more. Export more in the Trade tab, or build another.`);
+  if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items, so it can't collect more. Sell some from the Trade board, or build another.`);
   if (isDepot(x)) return st(duty ? 'good' : 'idle', `${stockTotal(x)}/${storageOf(x)}`, `${duty ? 'Open' : 'Closed until the next shift'}, holding ${stockTotal(x)} of ${storageOf(x)} items`);
   if (x.def === 'fire') return st('good', 'on call', 'Crew on call, day and night');
   return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? 'Crew at work' : 'Closed until the next shift');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellPos, crews, isShut, isUsable, lumberGap, statusOf, upgradeTime, TICKS_PER_SECOND, auraOf, bedsOf, rentOf, topLevel, campOptions, createState, DAY, Game, homesAndJobs, index, isCamp, maxJobs, mod, modText, offerOrder, perkTotals, quote, STRUCTURE_LIST, STRUCTURES, trucksOf, upgradeQuote, wageOf } from '../src/sim';
+import { cellPos, crews, isShut, isUsable, lumberGap, statusOf, upgradeTime, TICKS_PER_SECOND, auraOf, bedsOf, rentOf, topLevel, campOptions, createState, DAY, Game, homesAndJobs, index, isCamp, maxJobs, mod, modText, offerOrder, perkTotals, quote, STRUCTURE_LIST, STRUCTURES, trucksOf, upgradeQuote, wageOf, saleQuote, saleLeft, exportPrice, storageOf } from '../src/sim';
 import { botTurn } from '../scripts/bot';
 
 function play(seed: number, days: number) {
@@ -62,6 +62,49 @@ describe('orders and exports', () => {
     expect(s.orders).toHaveLength(0);
     expect(w.stock.wool).toBe(70);
     expect(s.stats.goods).toBeGreaterThanOrEqual(30);
+  });
+  it('sells extras by itself, but waits while the price is low and there is room', () => {
+    const sold = (price: number, stock: number, off = false) => {
+      const { g, s, w } = trading(); s.orders = []; w.stock = { wool: stock };
+      if (off) g.dispatch({ type: 'autoSell', good: 'wool', on: false });
+      // Prices drift at midnight, so stay within the day.
+      s.market.wool = price; g.step(12 * 60); return stock - w.stock.wool!;
+    };
+    expect(sold(1, 100)).toBeGreaterThan(0);
+    expect(sold(0.7, 100)).toBe(0);
+    expect(sold(0.7, storageOf(trading().w))).toBeGreaterThan(0);
+    expect(sold(1, 100, true)).toBe(0);
+  });
+  it('still fills an order for something that is not for sale', () => {
+    const { g, s, w } = trading();
+    w.stock = { wool: 100 }; s.market.wool = 0.5; g.dispatch({ type: 'autoSell', good: 'wool', on: false });
+    s.orders = [{ id: 999, town: 'Oakvale', good: 'wool', qty: 30, got: 0, reward: 100, expires: s.time + 9 * DAY, accepted: true }];
+    g.step(3 * DAY);
+    expect(s.orders).toHaveLength(0);
+    expect(w.stock.wool).toBe(70);
+  });
+  it('sells as much as the player says, for about what it said, and can be stopped', () => {
+    const { g, s, w } = trading(), sell = (qty: number) => g.dispatch({ type: 'sellGoods', good: 'wool', qty }).ok; s.orders = []; w.stock = { wool: 90 }; s.keep.wool = 90;
+    const q = saleQuote(s, 'wool', 999);
+    expect(q).toMatchObject({ max: 90, qty: 90 }); expect(q.pay).toBeLessThan(90 * exportPrice(s, 'wool'));
+    expect(saleQuote(s, 'wool', 30).pay).toBeLessThan(q.pay); expect(saleQuote(s, 'wool', 0)).toMatchObject({ qty: 0, pay: 0 });
+    expect(sell(0)).toBe(false); expect(sell(30)).toBe(true); expect(saleLeft(s, 'wool')).toBe(30);
+    // A second sale adds to the first, up to what there is.
+    expect(sell(999)).toBe(true); expect(saleLeft(s, 'wool')).toBe(90); expect(sell(1)).toBe(false);
+    g.dispatch({ type: 'stopSale', good: 'wool' });
+    expect(saleLeft(s, 'wool')).toBe(0); expect(w.stock.wool).toBe(90);
+    sell(40); const before = s.stats.exports, pay = saleQuote(s, 'wool', 40).pay;
+    for (let d = 0; d < 4 && saleLeft(s, 'wool'); d++) g.step(DAY);
+    expect(w.stock.wool).toBe(50);
+    expect(s.stats.exports - before).toBeGreaterThan(pay * 0.6);
+  });
+  it('counts loads that are still waiting for a truck, and calls them back when a good stops selling', () => {
+    const { g, s, w } = trading(); s.orders = []; w.stock = { wool: 90 }; s.keep.wool = 0;
+    for (const p of index(s).people) p.job = null; w.slots = 0; s.rev++; g.step(60);
+    const queued = () => s.jobs.filter((j) => j.kind === 'export' && j.good === 'wool').length;
+    expect(queued()).toBeGreaterThan(0); expect(saleQuote(s, 'wool', 999).max).toBe(90);
+    g.dispatch({ type: 'autoSell', good: 'wool', on: false }); g.step(60);
+    expect(queued()).toBe(0);
   });
 });
 

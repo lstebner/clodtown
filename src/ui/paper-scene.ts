@@ -1,15 +1,15 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
+  BIKE_FROM, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
   lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
-import { KART, TURBINES, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, TURBINES, foldBlimp, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -39,8 +39,12 @@ const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'pu
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
-export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | { kind: 'corner'; x: number; y: number } | null;
+export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | { kind: 'corner'; x: number; y: number } | { kind: 'blimp' } | null;
 
+/** A porthole: where its picture goes, and what it is pointed at. `high` and `wide` are in the same units as the town. */
+export interface Lens { ink: CanvasRenderingContext2D; aim: () => { x: number; z: number; high: number; wide: number } | null }
+/** Seconds before the blimp is first seen, between one visit and the next, and to cross the screen. How high it flies, in the town's units. */
+const BLIMP = { first: 45, rest: 200, cross: 34, high: 15 };
 export class PaperScene {
   readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
   /** Where the camera is gliding to, if anywhere. */
@@ -56,6 +60,7 @@ export class PaperScene {
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
   private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private busyUntil = 0; private low = 1; private snow = 0;
   private stops = new T.Group(); private stopsKey = ''; private lines = new T.Group(); private linesKey = ''; private dots: T.Object3D[] = [];
+  private blimp: { group: T.Group; ink: CanvasRenderingContext2D; map: T.CanvasTexture; flag: T.Mesh } | null = null; private flight: { from: T.Vector3; way: T.Vector3; far: number; gone: number; rush: number } | null = null; private rest = BLIMP.first;
   private quality = 0; private slow = 0; private lampMap: T.DataTexture; hover: Hit = null;
   /** Set to stop the picture quality from changing by itself. */
   fixed = false;
@@ -263,7 +268,7 @@ export class PaperScene {
     for (const [name, h, back] of [['hill', 6, 4.4], ['hill2', 8.6, 5.8], ['hill3', 11.5, 7.2]] as const) { const w = h * ratio, n = Math.ceil(wide / w); for (let i = 0; i < n; i++) m.cut(name, (x0 + x1) / 2 + (i - (n - 1) / 2) * (w - 0.9), -1.2, z0 - back - (i % 2) * 0.12, h); }
     this.mesh(m.done().cut, this.m.cut, group);
     const card = (name: string, h: number, glow = 0) => { const q = new Model(this.m.sheet); q.cut(name, 0, -h / 2, 0, h, { glow }); return this.mesh(q.done().cut, glow ? this.m.cutLit : this.m.cut, group)!; };
-    const sun = card('sun', 5), moon = card('moon', 4.4, 0.9), clouds = [5, 6, 4.4, 5.4].map((w) => card('cloud', w / 2));
+    const sun = card('sun', 5), moon = card('moon', 4.4, 0.9), clouds = [5, 6, 4.4, 5.4, 6.2, 4.8, 5.6, 5].map((w) => card('cloud', w / 2));
     this.scene.add(group); this.backdrop = { group, sun, moon, clouds };
   }
 
@@ -568,9 +573,12 @@ export class PaperScene {
     if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 5; cam.far = r * 2 + 120; cam.updateProjectionMatrix(); }
     const b = this.backdrop;
     if (b) {
-      const { c0, c1, r0 } = townBounds(s), w = (c1 - c0) * PITCH, z = r0 * PITCH - 12, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
+      // They cross the whole map, in a line just behind the town.
+      const c0 = WORLD.c0, w = WORLD.cols * PITCH, z = townBounds(s).r0 * PITCH - 12, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
       b.sun.position.set(c0 * PITCH + w * (1 - f), 6 + Math.sin(f * Math.PI) * 6.5, z); b.moon.position.set(c0 * PITCH + w * (1 - Math.min(1, nf)), 6 + Math.sin(Math.min(1, nf) * Math.PI) * 6.5, z); b.sun.visible = f > 0 && f < 1; b.moon.visible = !b.sun.visible;
-      b.clouds.forEach((q, i) => { const grey = s.weather !== 'clear'; q.visible = grey || i < 2; q.position.set(c0 * PITCH + ((((i * 0.27 + 0.1) * w + u.uTime.value * 0.25) % (w + 12)) - 6), 10.2 + (i % 2) * 1.4 + Math.sin(u.uTime.value * 0.4 + i) * 0.15, z + 1.2 + i * 0.6); });
+      b.clouds.forEach((q, i) => { // A clear day has half as many. Each one grows in at one edge of the map and shrinks away at the other.
+        const along = ((i + (i % 3) * 0.22) * (w / b.clouds.length) + u.uTime.value * 0.25) % w; q.visible = s.weather !== 'clear' || i % 2 === 0;
+        q.scale.setScalar(Math.max(0.01, Math.min(1, along / 5, (w - along) / 5))); q.position.set(c0 * PITCH + along, 10.2 + (i % 3) * 0.8 + Math.sin(u.uTime.value * 0.4 + i) * 0.15, z + 1.2 + (i % 4) * 0.6); });
     }
     const wet = s.weather === 'rain' || s.weather === 'storm', w = this.weather.material.uniforms;
     this.weather.visible = wet || s.weather === 'snow'; w.snow.value = wet ? 0 : 1; w.at.value.set(this.view.x, 0, this.view.z); w.size.value = r * 2; w.turn.value = this.view.turn;
@@ -617,12 +625,15 @@ export class PaperScene {
       const g = this.groundAt(px, py), at = { x: Math.round(g.x / PITCH), y: Math.round(g.z / PITCH) };
       return roadOpen(s, at.x, at.y) && (y.adding || Object.values(s.transit?.stops ?? {}).some((q) => q.kind === y.kind && q.x === at.x && q.y === at.y)) ? { kind: 'corner', ...at } : null;
     }
+    if (!placing && this.flight && this.cast(px, py) && this.ray.intersectObject(this.blimp!.group).length) return { kind: 'blimp' };
     if (!placing) {
-      let id = 0;
-      for (const w of this.walkers) { const p = this.project(w.x, w.y, w.z), d = Math.hypot(p.x - px, p.y - py); if (d < near) { near = d; id = w.id; } }
-      if (id) return { kind: 'person', id };
-      const ray = this.cast(px, py), at = new T.Vector3(); let best = Infinity;
+      let id = 0, best = Infinity;
+      const ray = this.cast(px, py), at = new T.Vector3();
       for (const [k, e] of this.entries) { e.box.max.y = this.topOf(k); if (ray.intersectBox(e.box, at)) { const d = at.distanceToSquared(ray.origin); if (d < best) { best = d; id = k; } } }
+      // Someone in front of a building has to be hit more exactly, or a crowd on the pavement would make it impossible to pick.
+      let who = 0; if (id) near = Math.min(near, Math.max(5, this.view.unit * 0.09));
+      for (const w of this.walkers) { const p = this.project(w.x, w.y, w.z), d = Math.hypot(p.x - px, p.y - py); if (d < near) { near = d; who = w.id; } }
+      if (who) return { kind: 'person', id: who };
       if (id) return { kind: 'structure', id };
     }
     const g = this.groundAt(px, py), c = Math.floor(g.x / PITCH), r = Math.floor(g.z / PITCH), x = index(s).grid.get(cell(c, r)), d = DISTRICTS.find((q) => q.dc === Math.floor(c / COLS) && q.dr === Math.floor(r / ROWS));
@@ -659,13 +670,65 @@ export class PaperScene {
     }
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.flyBlimp(s, now, dt); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
-    this.render();
+    this.film(); this.render();
     // Several slow seconds in a row, rather than one hiccup, lower the quality a step.
     if (!this.fixed && !document.hidden && gap < 400) { this.slow = Math.max(0, this.slow + (gap > 30 ? 1 : -1.5)); if (this.slow > 90 && this.quality < QUALITY.length - 1) { this.setQuality(this.quality + 1); this.renderer.setSize(this.width, this.height, false); } }
     return true;
+  }
+
+  // ---- the blimp
+  /** Flies past every few minutes, towing whichever goal is nearest to done. Its path is fixed when it sets off, so the map can be moved under it. */
+  private flyBlimp(s: GameState, now: number, dt: number) {
+    if (!this.flight) {
+      if (!this.still()) this.rest -= dt;
+      const q = activeGoals(s).sort((a, b) => b.now / b.goal.target - a.now / a.goal.target)[0];
+      if (this.rest > 0 || !q || guideNow(s) || ui.placing || ui.layer || ui.hand || ui.selection || ui.board) return;
+      this.sendBlimp(...goalShout(q)); return;
+    }
+    const f = this.flight, { group: g, flag } = this.blimp!;
+    // While a block is being chosen it climbs out of the way.
+    f.rush = Math.max(0, Math.min(1, f.rush + (ui.placing || ui.layer ? dt : -dt) * 0.8)); f.gone += ((dt * f.far) / BLIMP.cross) * (1 + f.rush * 5);
+    g.position.copy(f.from).addScaledVector(f.way, f.gone); g.position.y += Math.sin(now / 1300) * 0.5 + f.rush * 6; g.rotation.z = Math.sin(now / 1700) * 0.025;
+    // The banner ripples from the rope to the tail, more and more.
+    const p = flag.geometry.attributes.position as T.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const along = (16 - p.getX(i)) / 32; p.setZ(i, Math.sin(now / 260 - along * 11) * (0.12 + along * 1.05) + Math.sin(now / 410 - along * 6) * along * 0.35); }
+    p.needsUpdate = true; flag.geometry.computeVertexNormals();
+    // Gone once its tail is off the screen, wherever the map has been moved to. If the map was moved right away from it, it just finishes its trip.
+    const b = this.blimpBox!, lost = b.nose.x < 0 || Math.max(b.nose.y, b.tail.y) < -b.tall || Math.min(b.nose.y, b.tail.y) > this.height + b.tall;
+    if (b.tail.x > this.width + 15 || (f.gone > f.far && lost) || f.gone > f.far * 4) { g.visible = false; this.flight = null; this.rest = BLIMP.rest; }
+  }
+  /** Where it is on the screen, from the tail of the banner to the nose, and half its height. */
+  private get blimpBox() {
+    if (!this.flight) return null;
+    const g = this.blimp!.group, k = g.scale.x, at = (x: number) => this.project(g.position.x + Math.cos(g.rotation.y) * x * k, g.position.y, g.position.z - Math.sin(g.rotation.y) * x * k), tail = at(-43), nose = at(8);
+    return { tail, nose, tall: ((nose.x - tail.x) / 51) * 3.6 };
+  }
+  /** How far down the screen it is, while it is there. */
+  get blimpAt() { return this.blimpBox?.nose.y ?? null; }
+  /** Labels are part of the page, so they would show on top of something that should be hiding them. */
+  hides() { const b = this.blimpBox; return b && ((x: number, y: number) => { const f = (x - b.tail.x) / (b.nose.x - b.tail.x); return x > b.tail.x - 34 && x < b.nose.x + 34 && Math.abs(y - (b.tail.y + (b.nose.y - b.tail.y) * f)) < b.tall + 13; }); }
+  private still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sendBlimp(title: string, more: string) {
+    if (!this.blimp) {
+      const group = new T.Group(), f = this.fold('blimp', foldBlimp), ink = document.createElement('canvas').getContext('2d')!; ink.canvas.width = 1024; ink.canvas.height = 192;
+      this.mesh(f.card, this.m.card, group); const map = new T.CanvasTexture(ink.canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+      const flag = new T.Mesh(new T.PlaneGeometry(32, 6, 32, 1), new T.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.5, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.25 })); flag.frustumCulled = false; flag.position.set(-26.5, 0, 0); flag.rotation.x = -0.45; flag.castShadow = true;
+      const rope = new T.Mesh(new T.BoxGeometry(3.4, 0.14, 0.14), new T.MeshLambertMaterial({ color: '#fffdf5' })); rope.position.set(-9, 0, 0); group.add(flag, rope); this.scene.add(group); this.blimp = { group, ink, map, flag };
+    }
+    const { group, ink, map } = this.blimp, w = 1024, h = 192;
+    ink.clearRect(0, 0, w, h); ink.beginPath(); for (const [x, y] of [[w, 0], [0, 0], [60, h / 2], [0, h], [w, h]]) ink.lineTo(x, y); ink.closePath(); ink.fillStyle = '#c0473c'; ink.fill(); ink.lineWidth = 20; ink.strokeStyle = '#fffdf5'; ink.stroke();
+    ink.fillStyle = '#ffffff'; ink.textAlign = 'center'; ink.textBaseline = 'middle';
+    const line = (text: string, y: number, size: number, font: string) => { do ink.font = font.replace('#', String(size)); while (ink.measureText(text).width > w - 190 && (size -= 3) > 20); ink.fillText(text, w / 2 + 24, y); };
+    line(title, 70, 80, '400 #px "Lilita One", sans-serif'); line(more, 140, 56, '700 #px "Baloo 2", sans-serif'); map.needsUpdate = true;
+    // Near enough to read at any zoom, without filling the screen.
+    const size = Math.min(2.2, Math.max(0.6, (this.width < 700 ? 62 : 104) / this.view.unit)), high = BLIMP.high * Math.max(1, size);
+    const at = (px: number) => { const r = this.cast(px, this.height * (this.width < 700 ? 0.3 : 0.2)), t = (high - r.origin.y) / r.direction.y; return r.origin.clone().addScaledVector(r.direction, t); };
+    const a = at(0), b = at(this.width), way = b.clone().sub(a), wide = way.length(); way.normalize();
+    group.scale.setScalar(size); group.rotation.y = this.view.turn; group.visible = true; group.position.copy(a);
+    this.flight = { from: a.addScaledVector(way, -9 * size), way, far: wide + 52 * size, gone: 0, rush: 0 }; this.wake(1000);
   }
 
   // ---- pictures for the panels
@@ -695,6 +758,27 @@ export class PaperScene {
     const url = out.toDataURL(); this.pictures.set(key, url);
     return url;
   }
+  // ---- portholes
+  lenses: Set<Lens> = new Set();
+  private peep = new T.PerspectiveCamera(FOV, 1, 2, 400);
+  /** Films one porthole at a time, in a corner of the map that is then painted over. Slower machines film less often. */
+  private film() {
+    const all = [...this.lenses], every = [2, 3, 6, 12][this.quality];
+    if (!all.length || this.frameNo % every) return;
+    const lens = all[(this.frameNo / every) % all.length], at = lens.aim(), { width: w } = lens.ink.canvas, ratio = this.renderer.getPixelRatio();
+    if (!at || this.canvas.width < w || this.canvas.height < w) return;
+    const wide = Math.max(at.wide, at.high * 1.25), d = wide / (2 * HALF_TAN), tilt = at.high > 2 ? 0.55 : 0.8, turn = this.view.turn, y = at.high * 0.45, c = this.peep;
+    c.position.set(at.x + Math.sin(turn) * Math.cos(tilt) * d, y + Math.sin(tilt) * d, at.z + Math.cos(turn) * Math.cos(tilt) * d); c.lookAt(at.x, y, at.z); c.updateMatrixWorld();
+    const r = this.renderer; r.setViewport(0, 0, w / ratio, w / ratio); r.setScissor(0, 0, w / ratio, w / ratio); r.setScissorTest(true); r.setClearColor(0x2f7f78, 1); r.clear();
+    const shade = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; r.render(this.scene, c); r.shadowMap.needsUpdate = shade;
+    lens.ink.drawImage(this.canvas, 0, this.canvas.height - w, w, w, 0, 0, w, w);
+    r.setScissorTest(false); r.setViewport(0, 0, this.width, this.height); r.setClearColor(0, 0);
+  }
+  /** Where someone is drawn, which is a little behind where the rules have them. */
+  whereIs(p: Person): { x: number; z: number } { const q = this.movers.get(p.ride?.car === undefined ? `p${p.id}` : `c${p.ride.car}`); return q ? { x: q.x, z: q.z } : { x: p.pos.x * PITCH, z: p.pos.y * PITCH }; }
+  /** How high a building stands, even while it is folded down. */
+  tallOf(id: number) { return Math.max(3, this.entries.get(id)?.top ?? 3); }
+
   /** What the last frame cost, for tests. */
   get cost() { const i = this.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, quality: this.quality }; }
   dispose() { this.renderer.dispose(); this.renderer.forceContextLoss(); }

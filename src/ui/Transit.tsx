@@ -1,35 +1,37 @@
 /** The bus and subway maps: switching between them, and the panel for laying lines. */
 import { RIDE, TRANSIT, cornerName, crowds, footfall, headway, joinPrice, lineOf, lineRefund, lineStatus, linesAt, loopPath, loopPrice, loopRefund, stopPrice, stopRefund, transitOpen, transitWord, type Line, type Stop, type TransitKind } from '../sim';
 import { LINE_COLOURS, RIDES } from './theme';
-import { isTouch, pickCorner, send, set, tap, ui, useUi, type Layer } from './store';
+import { isPhone, isTouch, pickCorner, send, set, tap, ui, useUi, type Layer } from './store';
 import { lookAt } from './Map';
-import { Confirm, NameField, Section, money, plural } from './Panel';
+import { Close, Coin, Confirm, NameField, Section, money, plural } from './bits';
+import { Icon } from './icons';
 
 const KINDS: TransitKind[] = ['bus', 'subway'];
 const st = () => ui.game.state;
 const go = (patch: Partial<Layer>) => set({ layer: { ...ui.layer!, spot: null, closing: false, ...patch } });
-export const openLayer = (kind: TransitKind, adding = false) => set({ layer: { kind, line: null, stop: null, adding, spot: null }, selection: null, placing: null, dialog: null });
+export const openLayer = (kind: TransitKind, adding = false) => set({ layer: { kind, line: null, stop: null, adding, spot: null }, dialog: null });
 const Chip = ({ l }: { l: Line }) => <i class="chip" style={{ '--c': LINE_COLOURS[l.kind][l.colour] }} aria-hidden="true">{l.kind === 'bus' ? l.colour + 1 : 'ABCD'[l.colour]}</i>;
 const lineWord = (k: TransitKind) => transitWord[k].line.toLowerCase();
 
-/** Floats over the map once the town has buses. */
+/** Switches the map between the town, the buses and the subway, once there are any. */
 export function LayerSwitch() {
   const s = useUi().game.state, now = ui.layer?.kind ?? null;
   if (!s.transit?.open.length) return null;
-  return <div class="layers" role="group" aria-label="What the map shows">
-    <button aria-pressed={!now} onClick={() => set({ layer: null, sheet: 'closed' })}>Town</button>
-    {KINDS.filter((k) => transitOpen(s, k)).map((k) => <button key={k} aria-pressed={now === k} onClick={() => (now === k ? set({ layer: null, sheet: 'closed' }) : openLayer(k))}>{RIDES[k]}</button>)}
+  return <div class="layers glass" role="group" aria-label="What the map shows">
+    <button aria-pressed={!now} onClick={() => set({ layer: null })}><Icon of="town" size={20} />Town</button>
+    {KINDS.filter((k) => transitOpen(s, k)).map((k) => <button key={k} aria-pressed={now === k} onClick={() => (now === k ? set({ layer: null }) : openLayer(k))}><Icon of={k} size={20} />{RIDES[k]}</button>)}
   </div>;
 }
 
-/** Phones only: the corner that has been tapped, and a yes or no. */
+/** On touch screens: the corner that has been tapped, and a yes or no. */
 export function Laying() {
   const s = st(), { kind, line, spot } = ui.layer!, l = line ? lineOf(s, line) : undefined, here = spot && Object.values(s.transit!.stops).find((q) => q.kind === kind && q.x === spot.x && q.y === spot.y);
-  return <div class="placing" role="status">
-    <p><b>{l?.name ?? `New ${lineWord(kind)}`}</b> {spot ? `${cornerName(s, spot)}, ${footfall(s).get(`${spot.x},${spot.y}`) ?? 0} trips nearby` : `${tap()} a street corner`}</p>
-    {spot && <button class="main" onClick={() => pickCorner(spot.x, spot.y)}>{here ? `Stop here${l && joinPrice(s, here, l) ? ` ${money(joinPrice(s, here, l))}` : ''}` : `Build ${money(stopPrice(s, kind, line, spot))}`}</button>}
-    <button onClick={() => go({ adding: false })}>{l ? 'Done' : 'Cancel'}</button>
-  </div>;
+  const cost = !spot ? 0 : here ? (l ? joinPrice(s, here, l) : 0) : stopPrice(s, kind, line, spot);
+  return <div class="playing plain" role="status"><div>
+    <p><b>{l?.name ?? `New ${lineWord(kind)}`}</b><button onClick={() => go({ adding: false })}>{l ? 'Done' : 'Cancel'}</button></p>
+    <p class="do">{spot ? `${cornerName(s, spot)}, ${footfall(s).get(`${spot.x},${spot.y}`) ?? 0} trips nearby` : `${tap()} a street corner. The greener, the busier.`}</p>
+    {spot && <button class="pay" aria-disabled={s.cash < cost} onClick={() => pickCorner(spot.x, spot.y)}><span>{here ? 'Stop here' : `Build a ${transitWord[kind].stop}`}</span>{cost > 0 && <Coin poor={s.cash < cost}>{money(cost)}</Coin>}</button>}
+  </div></div>;
 }
 
 function Fare({ kind }: { kind: TransitKind }) {
@@ -42,7 +44,6 @@ function Fare({ kind }: { kind: TransitKind }) {
 function Overview({ kind }: { kind: TransitKind }) {
   const s = st(), t = s.transit!, lines = t.lines.filter((l) => l.kind === kind), w = transitWord[kind], cfg = TRANSIT[kind], sum = (k: 'rides' | 'in' | 'out') => lines.reduce((n, l) => n + l.last[k], 0);
   return <>
-    <h2>{RIDES[kind]}</h2>
     {lines.length ? <div class="figures"><div><b>{sum('rides')}</b><small>rides yesterday</small></div><div><b>{money(sum('in'))}</b><small>fares</small></div><div><b>{money(sum('out'))}</b><small>running costs</small></div></div>
       : <p>{kind === 'bus' ? 'Pick street corners for your stops and the buses will join them up. They keep to the roads.' : 'Pick street corners for your stations. Trains run straight between them, under everything, several times faster than a bus.'} People ride when it saves them enough effort to be worth the fare.</p>}
     {lines.map((l) => { const q = lineStatus(s, l); return <button key={l.id} class="line" onClick={() => { go({ line: l.id }); const q = t.stops[l.stops[l.stops.length >> 1]]; if (q) setTimeout(() => lookAt(q), 60); }}><Chip l={l} /><span><b>{l.name}</b><small>{plural(l.stops.length, w.stop)}, {plural(l.cars, w.car, w.car === 'bus' ? 'buses' : 'trains')}</small></span><em>{q.tone === 'warn' ? 'crowded' : l.stops.length < 2 ? 'not running' : plural(Math.max(l.today.rides, l.last.rides), 'ride')}</em></button>; })}
@@ -85,7 +86,6 @@ function LineView({ l }: { l: Line }) {
 function StopView({ q }: { q: Stop }) {
   const s = st(), w = transitWord[q.kind], at = linesAt(s, q.id), others = s.transit!.lines.filter((l) => l.kind === q.kind && !at.includes(l) && l.stops.length), waiting = crowds(s).waiting.get(q.id) ?? 0;
   return <>
-    <h2>{cornerName(s, q)}</h2>
     <p class="status good">{waiting ? `${plural(waiting, 'person', 'people')} waiting` : 'Nobody waiting'}</p>
     <div class="figures"><div><b>{q.today}</b><small>got on today</small></div><div><b>{q.last}</b><small>yesterday</small></div></div>
     <Section title={q.kind === 'bus' ? 'Routes' : 'Lines'}>
@@ -98,10 +98,11 @@ function StopView({ q }: { q: Stop }) {
 }
 
 export function TransitPanel() {
-  const s = st(), y = ui.layer!, q = y.stop ? s.transit?.stops[y.stop] : undefined, l = y.line ? lineOf(s, y.line) : undefined, inner = q || l || y.adding;
-  return <>
-    <button class="link back" onClick={() => (inner ? go(q ? { stop: null } : { line: null, adding: false }) : set({ layer: null, sheet: 'closed' }))}>{inner ? 'Back' : 'Close'}</button>
-    {q ? <StopView q={q} /> : l ? <LineView key={l.id} l={l} /> : y.adding ? <><h2>New {lineWord(y.kind)}</h2><p>{tap()} a street corner for the first {transitWord[y.kind].stop}, then another. Add the rest in any order: each one joins where it fits best. The greener the corner, the more trips start or end nearby.</p><p class="hint">{isTouch() ? 'Each tap shows the price before you build.' : 'Point at a corner to see its price. Press Esc when you are done.'} Keep {transitWord[y.kind].stop}s at least {TRANSIT[y.kind].gap} blocks apart.</p><button onClick={() => go({ adding: false })}>Cancel</button></>
-      : <Overview kind={y.kind} />}
-  </>;
+  const s = useUi().game.state, y = ui.layer!, q = y.stop ? s.transit?.stops[y.stop] : undefined, l = y.line ? lineOf(s, y.line) : undefined, inner = q || l || y.adding, w = transitWord[y.kind], chip = l ?? (q && linesAt(s, q.id)[0]);
+  const back = () => (inner ? go(q ? { stop: null } : { line: null, adding: false }) : set({ layer: null }));
+  return <div class={`card-slip side ${isPhone() ? 'docked' : ''}`} role="region" aria-label={RIDES[y.kind]} key={`${y.kind}${y.line}${y.stop}`}>
+    <header style={{ '--c': chip ? LINE_COLOURS[chip.kind][chip.colour] : 'var(--ink)' }} class="livery">{inner && <button class="x" aria-label="Back" onClick={back}><Icon of="left" size={16} /></button>}<b>{q ? cornerName(s, q) : l ? l.name : y.adding ? `New ${lineWord(y.kind)}` : RIDES[y.kind]}</b><Close go={() => set({ layer: null })} /></header>
+    <div class="slip-body">{q ? <StopView q={q} /> : l ? <LineView l={l} /> : y.adding ? <><p>{tap()} a street corner for the first {w.stop}, then another. Add the rest in any order: each one joins where it fits best. The greener the corner, the more trips start or end nearby.</p><p class="hint">{isTouch() ? 'Each tap shows the price before you build.' : 'Point at a corner to see its price. Press Esc when you are done.'} Keep {w.stop}s at least {TRANSIT[y.kind].gap} blocks apart.</p></>
+      : <Overview kind={y.kind} />}</div>
+  </div>;
 }

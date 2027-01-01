@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  SPEEDS,
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
 import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
-import { isPhone, isTouch, onSim, pickCorner, pickLot, send, set, tap, ui, useUi } from './store';
+import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
-import { Laying, LayerSwitch } from './Transit';
 
 const ROAD = 0.2;
 /** Pixels per block, shared with the movement layer. */
@@ -45,7 +43,7 @@ function Tile({ x }: { x: Structure }) {
       class={`tile l${Math.min(3, x.level)} ${st.tone} ${x.ruined ? 'ruined' : ''} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
       style={{ ...spot(x.c, x.r), '--c': tileColor(x, seasonOf(s.time) === 'winter') }}
       aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} title={`${x.name}${isCamp(x) ? '' : `, level ${x.level}${x.level >= topLevel(x) ? ' (top level)' : ''}`}. ${st.long}`}
-      onClick={() => set({ selection: { kind: 'structure', id: x.id }, placing: null })}
+      onClick={() => pickPlace(x.id)}
     >
       <pre aria-hidden="true">{alight(x, s.time, withTrim(x.def === 'lake' && x.buildLeft <= 0 ? lakePicture(x) : artOf(x), d.category, x.level))}</pre>
       <b>{x.name}</b>
@@ -222,15 +220,16 @@ function scrollTo(p: Point, smooth: boolean) {
   const map = screen.firstElementChild as HTMLElement, t = px(p);
   screen.scrollTo({ left: map.offsetLeft + t.x - screen.clientWidth / 2, top: map.offsetTop + t.y - screen.clientHeight / 2, behavior: smooth ? 'smooth' : 'instant' });
 }
-/** Brings a place into view. Leaves the map alone if it is already visible. */
+/** Brings a place into the clear part of the map. Leaves the map alone if it is already there. */
 export function lookAt(p: Point, always = false) {
   if (ui.look === 'paper') return paper.lookAt(p, always);
   if (!screen) return;
-  const map = screen.firstElementChild as HTMLElement, t = px(p), x = map.offsetLeft + t.x - screen.scrollLeft, y = map.offsetTop + t.y - screen.scrollTop, edge = 50, foot = isPhone() ? 105 : edge; // the floating controls cover the foot of a phone's map
-  if (!always && x > edge && y > edge && x < screen.clientWidth - edge && y < screen.clientHeight - foot) return;
-  if (always) centre = p;
+  const at = onScreen(p)!, k = clearing();
+  if (!always && at.x > k.l && at.y > k.t && at.x < screen.clientWidth - k.r && at.y < screen.clientHeight - k.b) return;
+  const to = { x: p.x + (k.r - k.l) / 2 / unit, y: p.y + (k.b - k.t) / 2 / unit };
+  if (always) centre = to;
   // Wait for a newly bought district to be laid out first.
-  requestAnimationFrame(() => scrollTo(p, !always));
+  requestAnimationFrame(() => scrollTo(to, !always));
 }
 /** Keeps the selected person on screen, unless the player has just moved the map. */
 function follow() {
@@ -338,72 +337,35 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   );
 }
 
-const SPEED_BUTTONS: [number, string, string][] = [[0, '||', 'Pause'], [SPEEDS[0], '>', 'Normal speed'], [SPEEDS[1], '>>', 'Fast'], [SPEEDS[2], '>>>', 'Very fast']];
-export const Speeds = () => <div class="speeds" role="group" aria-label="Game speed">{SPEED_BUTTONS.map(([v, l, t]) =>
-  <button key={v} aria-pressed={ui.speed === v} aria-label={t} title={t} onClick={() => set({ speed: v })}>{l}</button>)}</div>;
-
-/** Phones only: what is being placed, and a yes or no once a block is chosen. */
-function Placing() {
-  const s = ui.game.state, def = STRUCTURES[ui.placing!], at = ui.spot, looks = at ? Math.round(appealAt(s, at.c, at.r)) : 0;
-  const build = () => { if (at && send({ type: 'build', def: def.id, ...at }).ok) set({ placing: null, selection: null, sheet: 'closed' }); };
-  return <div class="placing" role="status">
-    <p><b>{def.name}</b> {at ? `${addressOf(s, at)}, looks ${looks > 0 ? '+' : ''}${looks}` : `${tap()} an empty block`}</p>
-    {at && <button class="main" onClick={build}>Build ${Math.round(quote(s, def.id).cost).toLocaleString('en-US')}</button>}
-    <button onClick={() => set({ placing: null })}>Cancel</button>
-  </div>;
-}
-
-/** What to do next in a new town. It sits above the map so it never covers a block. */
-function Guide() {
-  const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
-  if (!now) return null;
-  const def = now.state === 'todo' ? now.def : undefined, end = now.id === 'end';
-  return <div class="guide" role="status">
-    <ol>{steps.map((q) => <li key={q.id} class={`${q.state} ${q === steps.find((k) => k.id === now.id) ? 'now' : ''}`} title={q.title}>{q.state === 'done' ? 'ok' : q.state === 'wait' ? '..' : steps.indexOf(q) + 1}</li>)}</ol>
-    <p><b>{now.title}</b>{!end && <i class="count">{steps.findIndex((k) => k.id === now.id) + 1} of {steps.length}</i>} {now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}</p>
-    {now.short && now.loan && <button class="main" onClick={() => set({ tab: 'bank', selection: null, placing: null })}>Open the bank</button>}
-    {def && !now.short && <button class="main" aria-pressed={ui.placing === def} onClick={() => set({ placing: ui.placing === def ? null : def, tab: 'build', selection: null })}>{ui.placing === def ? `Now ${tap().toLowerCase()} a block` : `Place ${STRUCTURES[def].name}`}</button>}
-    <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button>
-  </div>;
-}
-
 const ZOOM = [0.3, 2];
-/** The map, with a bar beneath it for getting around and buying districts. */
+/** The classic map keeps its zoom in the page, so the buttons reach it through here. */
+let classicZoom: ((f: (z: number) => number) => void) | null = null;
+export const zoomTown = (k: number) => (ui.look === 'paper' ? paper.zoom(k) : classicZoom?.((z) => z * k));
+export function fitTown() {
+  if (ui.look === 'paper') return paper.fitAll();
+  const b = townBounds(ui.game.state); handsOn = performance.now();
+  centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; classicZoom?.(() => Math.floor(fitUnit) / baseUnit);
+}
+/** The place in town at the middle of the screen. */
+export const mapCentre = () => (ui.look === 'paper' ? paper.centre() : centre);
+/** Where a place is on the screen: on the ground, or halfway up a building, or above someone's head. */
+export function onScreen(p: Point, x?: Structure, who?: number): { x: number; y: number } | null {
+  if (ui.look === 'paper') return paper.at(p, x?.id, who);
+  if (!screen) return null;
+  const map = screen.firstElementChild as HTMLElement, t = px(p);
+  return { x: map.offsetLeft + t.x - screen.scrollLeft, y: map.offsetTop + t.y - screen.scrollTop - (who ? 12 : 0) };
+}
+
+/** The map, which fills the screen. Everything else floats over it. */
 export function Stage() {
-  const { game } = useUi(), s = game.state, [zoom, set1] = useState(1);
-  const setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), ZOOM[0], ZOOM[1]));
-  const b = townBounds(s), folded = ui.look === 'paper', mid = folded ? paper.centre() : centre, here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id;
-  const wide = s.districts.length > 1;
-  const zoomBy = (k: number) => (folded ? paper.zoom(k) : setZoom((z) => z * k));
-  const fitAll = () => { if (folded) return paper.fitAll(); centre = { x: (b.c0 + b.c1) / 2, y: (b.r0 + b.r1) / 2 }; setZoom(() => Math.floor(fitUnit) / baseUnit); };
-  // The sheet takes room from the map, so bring whatever was picked back into view.
+  const { game } = useUi(), s = game.state, [zoom, set1] = useState(1), setZoom = (f: (z: number) => number) => set1((z) => clamp(f(z), ZOOM[0], ZOOM[1]));
+  classicZoom = setZoom;
+  // Cards and rings take room from the map, so bring whatever was picked into the part that is left.
   const sel = ui.selection, key = sel ? JSON.stringify(sel) : '';
   useEffect(() => {
-    if (!sel || !isPhone() || ui.sheet === 'closed') return;
-    const x = sel.kind === 'structure' ? s.structures[sel.id] : sel.kind === 'lot' ? sel : undefined;
-    const at = x ? { x: x.c + 0.6, y: x.r + 0.6 } : sel.kind === 'person' ? s.people[sel.id]?.pos : undefined;
-    if (at) setTimeout(() => lookAt(at), 60);
-  }, [key, ui.sheet]);
-  const zoomer = <div class="zoom" role="group" aria-label="Zoom">
-    <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}>-</button>
-    <button aria-label="Whole town" onClick={fitAll}><span class="wide">Whole town</span><span class="slim">All</span></button>
-    <button aria-label="Zoom in" onClick={() => zoomBy(1.3)}>+</button>
-  </div>;
-  return <div class="stage">
-    <Guide />
-    <div class="mapwrap">
-      {folded ? <PaperMap /> : <TownMap zoom={zoom} setZoom={setZoom} />}
-      <div class="toasts" role="status">{ui.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div>
-      <LayerSwitch />
-      <div class="thumbs">{ui.layer?.adding ? <Laying /> : ui.placing ? <Placing /> : <><Speeds />{zoomer}</>}</div>
-    </div>
-    <div class={`getabout ${s.districts.length > 1 || s.cash >= districtCost(s) ? '' : 'early'}`}>
-      <div class="places">{DISTRICTS.map((d) => {
-        const state = districtState(s, d.id);
-        if (state === 'open') return <button key={d.id} class="open" aria-current={wide && here === d.id ? 'true' : undefined} onClick={() => { handsOn = performance.now(); lookAt({ x: (d.dc + 0.5) * COLS, y: (d.dr + 0.5) * ROWS }, true); }}>{d.name}</button>;
-        return <button key={d.id} class={state} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}>{d.name}{state === 'sale' && <small> ${districtCost(s).toLocaleString('en-US')}</small>}</button>;
-      })}</div>
-      {zoomer}
-    </div>
-  </div>;
+    if (!sel || sel.kind === 'district') return;
+    const x = sel.kind === 'structure' ? s.structures[sel.id] : sel.kind === 'lot' ? sel : undefined, at = x ? { x: x.c + 0.5, y: x.r + 0.5 } : sel.kind === 'person' ? s.people[sel.id]?.pos : undefined;
+    if (at) { const t = setTimeout(() => lookAt(at), 60); return () => clearTimeout(t); }
+  }, [key]);
+  return <div class="stage">{ui.look === 'paper' ? <PaperMap /> : <TownMap zoom={zoom} setZoom={setZoom} />}</div>;
 }
