@@ -5,7 +5,7 @@ export * from './data';
 export * from './flavours';
 export { HALVES } from './mixes';
 export { aName, classicPull, inStock, ingredientsOf, inventions, isCreative, isFan, quality, specialsAt, theName } from './ideas';
-export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
+export { Game, createState, buildWait, quote, landCost, clearCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
 export { seedFrom } from './seed';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
@@ -23,5 +23,6 @@ export {
   addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,
   daysToSpring, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
+export { viewAt, wildAt } from './wild';
 export { isCamp } from './camp';
 export { guideNow, guideSteps, type GuideStep } from './guide';

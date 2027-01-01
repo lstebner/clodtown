@@ -1,4 +1,4 @@
-import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game, owed } from '../src/sim';
+import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -118,6 +118,9 @@ export function botTurn(g: Game, upgrades = true) {
   else {
     // Every block costs the same, so finish one district before starting on the next.
     const land = s.owned.flatMap((_, i) => { const { c, r } = cellPos(i); return canBuyLand(s, c, r) ? [[c, r] as [number, number]] : []; }).sort((a, b) => rank(a) - rank(b))[0];
+    // Lakes and mountains wait until there is nothing else left, and plenty of money.
+    const wild = land ? undefined : s.wild.flatMap((w) => w.cells.map(cellPos)).find(({ c, r }) => isOpen(s, c, r));
+    if (wild && s.cash > clearCost(s, wild.c, wild.r) * 4) { g.dispatch({ type: 'clearLand', ...wild }); return; }
     if (land && s.cash > landCost(s)) { g.dispatch({ type: 'buyLand', c: land[0], r: land[1] }); return; }
   }
   if (free.length < 2) { const d = DISTRICTS.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }

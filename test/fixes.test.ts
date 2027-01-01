@@ -17,7 +17,7 @@ describe('distance by road', () => {
   });
   it('gets shorter as soon as new land opens a way through', () => {
     const g = rich(), s = g.state;
-    s.owned = s.owned.map(() => false); for (let c = 0; c < 6; c++) s.owned[cell(c, 0)] = s.owned[cell(c, 4)] = true; for (let r = 0; r < 5; r++) s.owned[cell(0, r)] = true; s.rev++;
+    s.wild = []; s.owned = s.owned.map(() => false); for (let c = 0; c < 6; c++) s.owned[cell(c, 0)] = s.owned[cell(c, 4)] = true; for (let r = 0; r < 5; r++) s.owned[cell(0, r)] = true; s.rev++;
     const a = doorOf({ c: 5, r: 0 }), b = doorOf({ c: 5, r: 3 }), before = roadDist(s, a, b);
     for (let r = 1; r < 4; r++) expect(g.dispatch({ type: 'buyLand', c: 5, r }).ok).toBe(true);
     expect(roadDist(s, a, b)).toBeLessThan(before);

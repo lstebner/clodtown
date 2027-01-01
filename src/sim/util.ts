@@ -1,17 +1,19 @@
 import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
 import { CARD, DISTRICTS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
 import type { GameState, Good, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
+import { viewAt } from './wild';
 
 // ---- randomness: seeded, and stored in the state so saves replay identically
-export function rand(s: GameState): number {
+export interface Dice { rng: number }
+export function rand(s: Dice): number {
   s.rng = (s.rng + 0x6d2b79f5) | 0;
   let t = Math.imul(s.rng ^ (s.rng >>> 15), 1 | s.rng);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
-export const randInt = (s: GameState, lo: number, hi: number) => lo + Math.floor(rand(s) * (hi - lo + 1));
-export const pick = <T>(s: GameState, a: readonly T[]): T => a[Math.floor(rand(s) * a.length)];
-export function sample<T>(s: GameState, a: readonly T[], n: number): T[] {
+export const randInt = (s: Dice, lo: number, hi: number) => lo + Math.floor(rand(s) * (hi - lo + 1));
+export const pick = <T>(s: Dice, a: readonly T[]): T => a[Math.floor(rand(s) * a.length)];
+export function sample<T>(s: Dice, a: readonly T[], n: number): T[] {
   const pool = [...a], out: T[] = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
   return out;
@@ -337,7 +339,7 @@ export function neighbours(s: GameState, c: number, r: number): Structure[] {
 export function appealAt(s: GameState, c: number, r: number): number {
   const known = index(s).appeal.get(cell(c, r));
   if (known !== undefined) return known;
-  let a = 0;
+  let a = viewAt(s, c, r);
   for (const n of neighbours(s, c, r)) if (isBuilt(n)) a += auraOf(n) - (n.trash > 60 ? 2 : 0);
   const own = index(s).grid.get(cell(c, r));
   if (own && own.trash > 60) a -= 3;

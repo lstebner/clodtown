@@ -1,0 +1,110 @@
+/** Folds the lakes and mountains that were here before the town. One can cover several blocks, and is a single shape across them. */
+import * as T from 'three';
+import { cell, cellPos, type Landform, type Season } from '../sim';
+import { MARK, Model, PAPER as C, dice } from './paper-kit';
+import { PITCH } from './paper-size';
+
+type Spot = [number, number];
+/** How far the shore stays from the edge of its blocks, where there may be a road. */
+const SHORE = 1.65;
+const seedOf = (c: number, r: number) => (c + 40) * 131 + (r + 40) * 37;
+
+/** The edges round a set of blocks, as corners in order, with the blocks on the right of each step. More than one loop if they don't all join up. */
+function outlines(blocks: { c: number; r: number }[]): Spot[][] {
+  const has = new Set(blocks.map((q) => `${q.c},${q.r}`)), next = new Map<string, Spot[]>(), loops: Spot[][] = [];
+  const edge = (a: Spot, b: Spot) => { const k = a.join(); next.set(k, [...(next.get(k) ?? []), b]); };
+  for (const { c, r } of blocks) {
+    if (!has.has(`${c},${r - 1}`)) edge([c, r], [c + 1, r]);
+    if (!has.has(`${c + 1},${r}`)) edge([c + 1, r], [c + 1, r + 1]);
+    if (!has.has(`${c},${r + 1}`)) edge([c + 1, r + 1], [c, r + 1]);
+    if (!has.has(`${c - 1},${r}`)) edge([c, r + 1], [c, r]);
+  }
+  while (next.size) {
+    const first = next.keys().next().value!, loop: Spot[] = [];
+    let at = first.split(',').map(Number) as Spot, from: Spot | null = null;
+    do {
+      const ways: Spot[] = next.get(at.join())!, turn = (b: Spot) => (from ? (at[0] - from[0]) * (b[1] - at[1]) - (at[1] - from[1]) * (b[0] - at[0]) : 0);
+      // Where two blocks only meet at a corner, stay with the one being followed.
+      const to: Spot = ways.reduce((a, b) => (turn(b) > turn(a) ? b : a)), rest = ways.filter((q) => q !== to);
+      if (rest.length) next.set(at.join(), rest); else next.delete(at.join());
+      loop.push(at); from = at; at = to;
+    } while (at.join() !== first);
+    loops.push(loop);
+  }
+  return loops;
+}
+/** A soft shoreline inside an outline, in the town's units. `deep` is how much further in than the shore. */
+function shoreline(loop: Spot[], deep: number, seed: number): Spot[] {
+  const n = loop.length, bends: { at: Spot; a: Spot; b: Spot; out: boolean }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = loop[(i + n - 1) % n], q = loop[i], t = loop[(i + 1) % n], a: Spot = [q[0] - p[0], q[1] - p[1]], b: Spot = [t[0] - q[0], t[1] - q[1]], turn = a[0] * b[1] - a[1] * b[0];
+    if (!turn) continue;
+    // The blocks are on the right, which is a step's direction turned a quarter.
+    const k = SHORE + deep;
+    bends.push({ at: [q[0] * PITCH + (-a[1] - b[1]) * k, q[1] * PITCH + (a[0] + b[0]) * k], a, b, out: turn > 0 });
+  }
+  const pts: Spot[] = [], roll = dice(seed), wave = roll() * 6, slow = 2 + Math.floor(roll() * 2);
+  for (const { at, a, b, out } of bends) {
+    // Two bends at the end of one block must not run into each other.
+    const round = out ? Math.min(3.3, (PITCH / 2 - SHORE - deep) * 0.97) : 1, from: Spot = [at[0] - a[0] * round, at[1] - a[1] * round], to: Spot = [at[0] + b[0] * round, at[1] + b[1] * round];
+    for (let i = 0; i <= 5; i++) { const t = i / 5, u = 1 - t; pts.push([u * u * from[0] + 2 * u * t * at[0] + t * t * to[0], u * u * from[1] + 2 * u * t * at[1] + t * t * to[1]]); }
+  }
+  // Evenly spaced, and wavering a little. Only ever inwards, so it can't reach a road.
+  const out: Spot[] = [];
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), steps = Math.max(1, Math.round(len)); for (let k = 0; k < steps; k++) if (len > 0.01) out.push([p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps]); });
+  return out.map((p, i) => {
+    const a = out[(i + out.length - 1) % out.length], b = out[(i + 1) % out.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, by = 0.28 * (1 + Math.sin((i / out.length) * Math.PI * 2 * slow * Math.max(2, Math.round(out.length / 24)) + wave));
+    return [p[0] - ((b[1] - a[1]) / len) * by, p[1] + ((b[0] - a[0]) / len) * by];
+  });
+}
+export function foldLake(m: Model, w: Landform, season: Season) {
+  const blocks = w.cells.map(cellPos), lay = (pts: Spot[], y: number, c: string, glow = 0) => m.lay(() => m.shape(pts.map(([x, z]) => [x, -z]), 0, 0, 0, 0.1, c, { glow }), y);
+  for (const loop of outlines(blocks)) {
+    const seed = seedOf(...loop[0]);
+    lay(shoreline(loop, 0, seed), -0.12, C.sand); lay(shoreline(loop, 0.45, seed), -0.07, '#ffffff', MARK.water); lay(shoreline(loop, 1.3, seed), -0.03, '#eafaff', MARK.water);
+  }
+  for (const { c, r } of blocks) {
+    const roll = dice(seedOf(c, r)), x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH, wet = season !== 'winter', all = new Set(w.cells);
+    // Stones along the bank, in the corners where two shores meet.
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const k = roll(), size = roll();
+      if (all.has(cell(c + a, r)) || all.has(cell(c, r + b))) continue;
+      if (k < 0.45) m.cyl(x + a * 2.85, -0.1, z + b * 2.85, 0.2 + size * 0.2, 0.42 + size * 0.3, 0.35 + size * 0.3, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 });
+      else m.cut('bush', x + a * 3.05, -0.1, z + b * 3.05, 0.8);
+    }
+    const from = roll() * 6, far = 1.2 + roll() * 0.6;
+    if (!wet) continue;
+    for (let i = 0; i < 3; i++) { const u = from + i * 0.75, px = x + Math.cos(u) * far, pz = z + Math.sin(u) * far; m.cyl(px, 0.02, pz, 0.36 - i * 0.06, 0.36 - i * 0.06, 0.05, i % 2 ? '#6fae6a' : '#7fbf62', { seg: 7 }); if (!i && season !== 'autumn') m.ball(px, 0.14, pz, 0.15, C.pink); }
+    if (roll() < 0.4) { const u = from + Math.PI; [0.85, 0.5, 0.5].forEach((h, i) => m.cut('duck', x + Math.cos(u) * 1.2 - i * 0.8, 0, z + Math.sin(u) * 1.2, h)); }
+  }
+}
+
+/** One folded peak: a grassy foot, bare rock, and a ragged cap of snow. */
+function peak(m: Model, x: number, z: number, wide: number, high: number, roll: () => number, rock: string) {
+  const n = 8, turn = roll() * 6, rings = [[1, 0], [0.8, 0.2], [0.36, 0.66]].map(([k, y], ring) => Array.from({ length: n }, (_, i) => {
+    const a = turn + ((i + (roll() - 0.5) * 0.35) / n) * Math.PI * 2, q = wide * k * (0.86 + roll() * 0.14), up = ring === 2 ? (i % 2 ? 0.07 : -0.07) : ring ? (roll() - 0.5) * 0.09 : 0;
+    return new T.Vector3(x + Math.cos(a) * q, -0.12 + high * (y + up), z + Math.sin(a) * q);
+  })), top = new T.Vector3(x + (roll() - 0.5) * wide * 0.15, high, z + (roll() - 0.5) * wide * 0.15);
+  const face = (pts: T.Vector3[], fold: [number, number, number, number][], c: string, glow = 0) => {
+    const g = new T.BufferGeometry().setFromPoints(pts); g.computeVertexNormals();
+    m.put(g, c, glow, (i) => fold[i]);
+  };
+  const band = (low: T.Vector3[], up: T.Vector3[], c: string, glow = 0) => low.forEach((a, i) => {
+    const b = low[(i + 1) % n], d = up[i], e = up[(i + 1) % n], w = a.distanceTo(b), h = a.distanceTo(d), q: [number, number, number, number][] = [[0, 0, w, h], [w, 0, w, h], [0, h, w, h], [w, h, w, h]];
+    face([a, d, b], [q[0], q[2], q[1]], c, glow); face([b, d, e], [q[1], q[2], q[3]], c, glow);
+  });
+  band(rings[0], rings[1], '#e9eee0', MARK.grass); band(rings[1], rings[2], rock);
+  rings[2].forEach((a, i) => face([a, top, rings[2][(i + 1) % n]], Array.from({ length: 3 }, () => [50, 50, 100, 100]), '#ffffff'));
+}
+const ROCK = ['#9a98a6', '#a8a2a4', '#8f95a8'];
+/** The part of a mountain that stands on one block. It leans on the parts beside it, so that together they make a range. */
+export function foldMountain(m: Model, w: Landform, c: number, r: number) {
+  const roll = dice(seedOf(c, r)), all = new Set(w.cells), x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH, rock = ROCK[Math.floor(roll() * 3)], east = all.has(cell(c + 1, r)), south = all.has(cell(c, r + 1));
+  peak(m, x + (roll() - 0.5) * 0.7, z - 0.2, 3.85, 5 + roll() * 1.5, roll, rock);
+  // Foothills, on the side the camera sees.
+  const side = roll() < 0.5 ? -1 : 1;
+  peak(m, x + side * 1.95, z + 1.7, 2, 1.9 + roll() * 0.7, roll, rock);
+  if (east) peak(m, x + PITCH / 2, z + (roll() - 0.5), 3.85, 3.5 + roll() * 1.1, roll, rock);
+  if (south) peak(m, x + (roll() - 0.5), z + PITCH / 2, 3.85, 3.4 + roll() * 0.9, roll, rock);
+  if (east && south && all.has(cell(c + 1, r + 1))) peak(m, x + PITCH / 2, z + PITCH / 2, 4.2, 4.6 + roll(), roll, rock);
+}

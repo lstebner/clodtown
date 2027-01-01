@@ -1,5 +1,5 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, LANDFORMS, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind, newBank, payBank } from './bank';
 import { answerPitch } from './ideas';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
@@ -13,6 +13,7 @@ import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
 import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
+import { clearWild, layLand, wildAt } from './wild';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
   const s: GameState = {
@@ -23,6 +24,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
       const { c, r } = cellPos(i);
       return c >= START_LAND.c0 && c <= START_LAND.c1 && r >= START_LAND.r0 && r <= START_LAND.r1;
     }),
+    wild: [],
     structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
     unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], blueprints: 0, offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
     market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
@@ -31,7 +33,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0, earned: 0, spent: 0, goods: 0 },
     counted: { cash: 0, goods: 0 }, best: null, asked: [],
   };
-  s.streets = nameRoads(s);
+  s.streets = nameRoads(s); s.wild = layLand(s);
   if (opening === 'fresh') {
     // The money the home and farm would have cost, for the player to spend their own way.
     s.cash += STRUCTURES.apartment.cost + STRUCTURES.farm.cost;
@@ -86,6 +88,11 @@ export function landCost(s: GameState) {
   const done = s.owned.reduce((n, o) => n + +o, 0) - START_BLOCKS;
   return Math.round((DEVELOP.first + Math.max(0, done) * DEVELOP.step) * mod(s, 'land'));
 }
+/** What draining or flattening a block costs, if there is a lake or mountain on it. It still has to be developed after that. */
+export function clearCost(s: GameState, c: number, r: number) {
+  const w = wildAt(s, c, r);
+  return w ? Math.round(LANDFORMS[w.kind].clear * mod(s, 'land')) : 0;
+}
 const START_BLOCKS = (START_LAND.c1 - START_LAND.c0 + 1) * (START_LAND.r1 - START_LAND.r0 + 1);
 export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -94,15 +101,15 @@ const touchesRoad = (s: GameState, c: number, r: number) => SIDES.some(([dc, dr]
 export function districtWait(s: GameState, id: string): string | null {
   const d = DISTRICTS.find((q) => q.id === id)!;
   if (!d.needs.some((n) => s.districts.includes(n))) return `Buy ${d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.`;
-  // Without a road to it, nothing there could be developed.
-  for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d && touchesRoad(s, c, r)) return null; }
+  // Without a road to it, nothing there could be developed. A road to the foot of a mountain is no use.
+  for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d && !wildAt(s, c, r) && touchesRoad(s, c, r)) return null; }
   return "The town's roads don't reach it yet. Develop a block along its edge first.";
 }
 export function districtState(s: GameState, id: string): 'open' | 'sale' | 'later' {
   return s.districts.includes(id) ? 'open' : districtWait(s, id) ? 'later' : 'sale';
 }
-/** Whether a block can be developed: the town has the rights to it, and a road can be continued to it. */
-export const canBuyLand = (s: GameState, c: number, r: number) => isOpen(s, c, r) && !isDeveloped(s, c, r) && touchesRoad(s, c, r);
+/** Whether a block can be developed: the town has the rights to it, no lake or mountain is in the way, and a road can be continued to it. */
+export const canBuyLand = (s: GameState, c: number, r: number) => isOpen(s, c, r) && !isDeveloped(s, c, r) && !wildAt(s, c, r) && touchesRoad(s, c, r);
 /** What demolishing pays, as a share of the building's price. Each upgrade raises it. */
 export const refundShare = (x: Structure) => x.ruined ? RUIN_REFUND : REFUND + REFUND_STEP * (x.level - 1);
 /** Unfinished sites and upgrades give back most of their cash; lumber still on the road is refunded too. */
@@ -141,10 +148,22 @@ export function apply(s: GameState, cmd: Command): Result {
     case 'buyLand': {
       if (isDeveloped(s, cmd.c, cmd.r)) return no('That block is already developed.');
       if (!isOpen(s, cmd.c, cmd.r)) return no("The town doesn't have the rights to that land.");
+      const wild = wildAt(s, cmd.c, cmd.r);
+      if (wild) return no(`${wild.name} is in the way.`);
       if (!canBuyLand(s, cmd.c, cmd.r)) return no('It has to touch a block that is already developed.');
       const cost = landCost(s);
       if (s.cash < cost) return short(s, cost);
       earn(s, -cost); s.owned[cell(cmd.c, cmd.r)] = true;
+      return OK;
+    }
+    case 'clearLand': {
+      if (!isOpen(s, cmd.c, cmd.r)) return no("The town doesn't have the rights to that land.");
+      const cost = clearCost(s, cmd.c, cmd.r);
+      if (!wildAt(s, cmd.c, cmd.r)) return no('There is nothing to clear there.');
+      if (s.cash < cost) return short(s, cost);
+      const { was, gone } = clearWild(s, cmd.c, cmd.r)!;
+      earn(s, -cost);
+      if (gone) log(s, was.kind === 'lake' ? `The last of ${was.name} has been drained.` : `${was.name} is flat now.`, 'meh');
       return OK;
     }
     case 'buyDistrict': {
@@ -465,6 +484,12 @@ function migrate9(s: GameState) {
   delete old.loans;
 }
 
+/** Version 11 put lakes and mountains on the map. An older town only gets them in districts it hasn't bought, so it loses no land. */
+function migrate10(s: GameState) {
+  s.version = 11;
+  s.wild = layLand(s, DISTRICTS.map((d) => d.id).filter((id) => !s.districts.includes(id) && !s.owned.some((own, i) => own && districtAt(cellPos(i).c, cellPos(i).r)?.id === id)));
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -490,6 +515,7 @@ export class Game {
       if (s?.version === 7) migrate7(s);
       if (s?.version === 8) migrate8(s);
       if (s?.version === 9) migrate9(s);
+      if (s?.version === 10) migrate10(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

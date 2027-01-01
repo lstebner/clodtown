@@ -13,6 +13,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | The shape of saved state, and every command and event | `src/sim/types.ts` |
 | What tastes of what, and what can be made from it | `src/sim/flavours.ts` |
 | Which places can be two in one, and their names | `src/sim/mixes.ts` |
+| Where lakes and mountains go | `src/sim/wild.ts` |
 | What the UI is allowed to use | `src/sim/index.ts` |
 | How each building is folded from card | `src/ui/paper-models.ts` |
 | Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
@@ -45,6 +46,8 @@ name is on a highway sign. The original look, CSS boxes with a little ASCII art,
 ## Words
 - **Block:** one square of land, holding one structure. **District:** a rectangle of blocks. **Old Town** is the first.
 - **Developed:** cleared, with roads around it (`owned` in code). **Rights:** the town may develop a block, but hasn't.
+- **Landform:** a lake or mountain that was here before the town (`wild` in code). Not to be confused with the Lake, which is
+  a structure the player builds.
 - **Structure:** anything on a block. A **venue** is one that people visit. A **depot** is one that stores goods
   and runs trucks: the Warehouse and the Distribution Center.
 - **Resident:** lives here, and may have a job. **Visitor:** comes for the day, or for a night or two if there is a hotel.
@@ -86,6 +89,15 @@ and land.
 - In Old Town the town already has the rights to everything. Beyond it, buying a **district** buys the rights to its
   blocks, at rising prices. It needs a neighbouring district first, and a road that reaches its edge, so that nobody
   pays for land they can't use yet.
+- **Lakes and mountains** are part of the land. Each has a name and covers a few blocks, as one shape. Every district has at least one of
+  each, and a town's seed decides where. Nothing can be developed or built on them, and roads go round them.
+  - Blocks beside one look better, mountains a little less so than lakes. Each counts once, however much of it is next door. That is the
+    reason to build around them.
+  - Or the player can drain or flatten one, a block at a time, for far more than forest costs. This needs the
+    rights to the land, but no road, so it can be done well ahead of the town. What is left is an ordinary block of forest, which is then
+    developed like any other, at the usual price. It happens at once, without a building crew.
+  - They never block the way. Every other block can be reached without clearing one, and a district can't be bought while the
+    only road to it ends at a landform.
 - The player can look around the whole map from the start, including land the town doesn't have the rights to. Forest
   carries on a little past the edge.
 - A trip goes along one road, turns onto another, and turns once more to arrive. If the town's shape rules that out, it
@@ -482,6 +494,7 @@ one tick must count them live.
 | `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
 | `ideas.ts` | Inventions: having an idea, tasting, menus, fans, classics, and pitching two places in one |
 | `flavours.ts`, `mixes.ts` | What goes into inventions, and the two-in-one places worked out from pairs of buildings |
+| `wild.ts` | Lakes and mountains: where they go, how they make blocks look better, and clearing them |
 | `camp.ts`, `bank.ts`, `level.ts`, `guide.ts`, `seed.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
 | `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
@@ -507,6 +520,7 @@ one tick must count them live.
 | `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
 | `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
+| `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Plans.tsx` | The blueprint tree |
@@ -525,6 +539,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
   the same, apart from beside a road, where trees are left out or kept short enough not to hide it. That includes the
   forest past the edge of the map, which is folded again when a road reaches the edge.
+- Mountains fold down with the buildings while placing, so they don't hide the blocks behind them.
 - Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
 - Recipes ask the model for their wall and roof colours (`wall` and `trim` in `paper-kit.ts`), which is where paint replaces
   them. `paintable` in `theme.ts` says which buildings have either.
@@ -545,6 +560,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
 - A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
+- Towns from before there were lakes and mountains only get them in districts they haven't bought, so they lose no land.
 - When a save from another version is loaded, the original is kept as a backup.
 - To enlarge the map, change `WORLD` and add to `DISTRICTS`, then move old towns' owned blocks as the version 4
   migration does.
@@ -594,6 +610,7 @@ Settled with Luke. Ask before going against one.
 | How should the interface feel? | Like a game, not a web app. A fishtank with some pieces from a board game, chosen from five mockups. |
 | Where will it be released? | iOS, Android, the web and desktop. |
 | Do buses and trains go in loops? | Only if the player joins a line up. There and back suits a straight street, and a loop suits a ring. |
+| What about natural land, such as lakes and mountains? | The player can build around it, or pay a lot to clear it. Clearing is a step of its own before developing, and needs no road. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
 | Can towns come up with things we didn't? | Yes. Residents invent dishes and clothes by themselves, and the player just notices and can rename them. For a whole new place, they bring the player a plan to accept or turn down, because it takes land and money. |
 | Does every building come from the tree? | Every one we wrote. Two-in-one places sit outside it, and only come from residents. |

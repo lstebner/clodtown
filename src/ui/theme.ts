@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -359,6 +359,11 @@ export const SCENE: Record<SceneKind, string> = {
 };
 export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', storm: 'Storm', snow: 'Snow' };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
+/** Natural lakes and mountains on the classic map, two of each. */
+export const LAND_ART: Record<LandformKind, string[]> = {
+  lake: [' ~~   ~~~\n   ~~~  ~\n~~~  o>\n   ~~~  ~~', '~~~   ~~\n  ~~~~   ~\n ~   ~~~\n~~~~   ~~'],
+  mountain: ['    /\\\n   /^^\\/\\\n  /    \\ \\\n /  /\\  \\ \\', '   /\\\n/\\/^^\\\n/ /    \\\n /  /\\  \\'],
+};
 export const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
 /** Arrowheads along a path, every few blocks, for lines that only go one way. */
 export function arrowsAlong(pts: Point[], way: 1 | -1, every = 3): { x: number; y: number; turn: number }[] {

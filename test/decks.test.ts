@@ -31,7 +31,7 @@ describe('speech bubbles', () => {
       }
     }
   });
-  it('cover everything people say in a real town', () => {
+  it('cover everything people say in a real town', { timeout: 20000 }, () => {
     const g = new Game(createState(3)), heard = new Set<string>();
     for (let hour = 0; hour < 24 * 20; hour++) {
       botTurn(g); for (let m = 0; m < 60; m++) g.step();

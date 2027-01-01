@@ -11,6 +11,10 @@ export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'e
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
+/** What was here before the town. */
+export type LandformKind = 'lake' | 'mountain';
+/** `cells` are the blocks it still covers. */
+export interface Landform { kind: LandformKind; name: string; cells: number[] }
 export type Mood = 'good' | 'bad' | 'meh';
 export type ModKey =
   | 'growth' | 'yield' | 'build' | 'walk' | 'truck' | 'arrivals' | 'wallet'
@@ -193,6 +197,8 @@ export interface GameState {
   districts: string[];
   /** Blocks that have been developed, so they can be built on and have roads around them. */
   owned: boolean[];
+  /** Lakes and mountains. Their blocks can't be built on until somebody pays to clear them. */
+  wild: Landform[];
   structures: Record<number, Structure>; people: Record<number, Person>;
   vehicles: Record<number, Vehicle>; jobs: Job[]; scenes: Scene[];
   unlocked: string[]; crops: Good[]; perks: string[]; taken: string[]; waitingStars: string[];
@@ -240,6 +246,8 @@ export type SimEvent =
 export type Command =
   | { type: 'build'; def: string; c: number; r: number }
   | { type: 'buyLand'; c: number; r: number }
+  /** Drains or flattens one block of a lake or mountain. */
+  | { type: 'clearLand'; c: number; r: number }
   | { type: 'buyDistrict'; id: string }
   | { type: 'demolish'; id: number }
   | { type: 'repair'; id: number }

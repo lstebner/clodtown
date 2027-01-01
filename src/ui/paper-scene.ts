@@ -1,13 +1,14 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
+  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
   lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
 import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
+import { foldLake, foldMountain } from './paper-land';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { pride } from './vessels';
 import { KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
@@ -55,7 +56,7 @@ export class PaperScene {
   walkers: { id: number; x: number; y: number; z: number }[] = [];
   private renderer: T.WebGLRenderer; private scene = new T.Scene(); private camera = new T.PerspectiveCamera(FOV, 1, 1, 1000);
   private sun = new T.DirectionalLight(); private sky = new T.HemisphereLight(); private m: Materials;
-  private town = new T.Group(); private land = new T.Group(); private landKey = ''; private owned = ''; private felled: { mesh: T.Mesh; up: number }[] = []; private districts = new Map<string, { key: string; group: T.Group }>(); private entries = new Map<number, Entry>();
+  private town = new T.Group(); private land = new T.Group(); private landKey = ''; private owned = ''; private felled: { mesh: T.Mesh; up: number }[] = []; private districts = new Map<string, { key: string; group: T.Group; /** Mountains, which fold down like buildings. */ hills: T.Mesh | null }>(); private wild: Landform[] = []; private entries = new Map<number, Entry>();
   private movers = new Map<string, Mover>(); private folded = new Map<string, Folded>(); private pictures = new Map<string, string>();
   private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
@@ -171,15 +172,21 @@ export class PaperScene {
         m.box(x, -0.2, z, 7.7, 0.32, 7.7, C.walk).sheetAt(x, 0.13, z, 6.4, 6.4, '#ffffff', MARK.grass);
         if (!grid.has(cell(c, r))) for (const q of [-1, 1]) for (let i = -2; i <= 2; i++) { m.sheetAt(x + i * 1.2, 0.145, z + q * 2.9, 0.6, 0.14, '#ffffff'); m.sheetAt(x + q * 2.9, 0.145, z + i * 1.2, 0.14, 0.6, '#ffffff'); }
         m.cyl(c * PITCH + LAMP.x, 0.1, r * PITCH + LAMP.z, 0.06, 0.1, 2.3, C.dark, { seg: 6 }).box(c * PITCH + LAMP.x, 2.35, r * PITCH + LAMP.z, 0.36, 0.42, 0.36, '#fff2c4', { glow: 1.2, plain: true });
-      } else this.woods(m, s, c, r, open ? TREES.ours : TREES.wild);
+      } else if (!wildAt(s, c, r)) this.woods(m, s, c, r, open ? TREES.ours : TREES.wild);
       // Surveyors have staked out the land the town has the rights to.
-      if (open && !roadOpen(s, c, r)) m.box(c * PITCH, -0.12, r * PITCH, 0.16, 1, 0.16, C.wood, { plain: true }).box(c * PITCH + 0.28, 0.5, r * PITCH, 0.5, 0.3, 0.05, C.red, { plain: true });
+      if (open && !roadOpen(s, c, r) && ![0, 1].every((a) => [0, 1].every((b) => wildAt(s, c - a, r - b)))) m.box(c * PITCH, -0.12, r * PITCH, 0.16, 1, 0.16, C.wood, { plain: true }).box(c * PITCH + 0.28, 0.5, r * PITCH, 0.5, 0.3, 0.05, C.red, { plain: true });
     }
     // The edge of land that is still for sale is marked with tape.
     if (!open) for (const [x, z, w, h, n] of [[c0, r0, 1, 0, COLS], [c0, r0 + ROWS, 1, 0, COLS], [c0, r0, 0, 1, ROWS], [c0 + COLS, r0, 0, 1, ROWS]]) for (let i = 0; i < n * 5; i++) {
       const u = x + (w * (i + 0.5)) / 5, v = z + (h * (i + 0.5)) / 5;
       if (w ? !hasStreet(s, Math.floor(u), v) : !hasAvenue(s, u, Math.floor(v))) m.sheetAt(u * PITCH, -0.085, v * PITCH, w ? 1.1 : 0.16, h ? 1.1 : 0.16, '#ffffff');
     }
+    for (const w of s.wild) if (w.kind === 'lake' && districtAt(cellPos(w.cells[0]).c, cellPos(w.cells[0]).r) === d) foldLake(m, w, season);
+    return m.done();
+  }
+  private hillsOf(s: GameState, id: string) {
+    const m = new Model(this.m.sheet);
+    for (const w of s.wild) if (w.kind === 'mountain') for (const i of w.cells) { const { c, r } = cellPos(i); if (districtAt(c, r)?.id === id) foldMountain(m, w, c, r); }
     return m.done();
   }
   /** Card strips for every stretch of road there is. */
@@ -205,12 +212,15 @@ export class PaperScene {
       const c = d.dc * COLS, r = d.dr * ROWS, open = s.districts.includes(d.id), old = this.districts.get(d.id);
       let key = `${open}${season}`;
       // One block further each way, because a road there takes trees with it.
-      for (let q = r - 1; q <= r + ROWS; q++) for (let p = c - 1; p <= c + COLS; p++) key += isDeveloped(s, p, q) ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : '-';
+      for (let q = r - 1; q <= r + ROWS; q++) for (let p = c - 1; p <= c + COLS; p++) key += isDeveloped(s, p, q) ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : wildAt(s, p, q)?.kind[0] ?? '-';
       if (old?.key === key) continue;
       if (old) this.drop(old.group, true);
       const group = new T.Group(), f = this.groundOf(s, d.id);
-      this.mesh(f.card, this.m.lit, group); this.mesh(f.cut, this.m.cut, group); this.scene.add(group); this.districts.set(d.id, { key, group });
+      this.mesh(f.card, this.m.lit, group); this.mesh(f.cut, this.m.cut, group); const hills = this.mesh(this.hillsOf(s, d.id).card, this.m.lit, group); this.scene.add(group); this.districts.set(d.id, { key, group, hills });
     }
+    // A mountain folds down when it is flattened. Nothing does when another town has just been opened.
+    if (was) for (const w of this.wild) if (w.kind === 'mountain') for (const i of w.cells) if (!s.wild.some((q) => q.name === w.name && q.cells.includes(i))) { const m = new Model(this.m.sheet), { c, r } = cellPos(i); foldMountain(m, { ...w, cells: [i] }, c, r); this.fell(m); }
+    this.wild = s.wild;
     const own = s.owned.map((o) => +o).join(''), key = [own, s.town, s.streets.join()].join();
     // Roads along the edge of the map take trees from the forest beyond it.
     const rim = s.owned.map((o, i) => { const { c, r } = cellPos(i); return o && (c === WORLD.c0 || c === WORLD.c0 + WORLD.cols - 1 || r === WORLD.r0 || r === WORLD.r0 + WORLD.rows - 1) ? i : ''; }).join(), land = season + rim;
@@ -227,11 +237,13 @@ export class PaperScene {
     // The trees on a block that has just been developed fold down before they go.
     if (was) s.owned.forEach((o, i) => {
       if (!o || was[i] === '1') return;
-      const { c, r } = cellPos(i), m = new Model(this.m.sheet), before = { ...s, owned: [...was].map((k) => k === '1') };
-      this.woods(m, before, c, r, TREES.ours);
-      const mesh = this.mesh(m.done().cut, this.m.cut, this.scene); if (mesh) this.felled.push({ mesh, up: 1 });
+      const { c, r } = cellPos(i), m = new Model(this.m.sheet);
+      this.woods(m, { ...s, owned: [...was].map((k) => k === '1') }, c, r, TREES.ours);
+      this.fell(m);
     });
   }
+  /** Stands a model in the town for just as long as it takes to fold down. */
+  private fell(m: Model) { const f = m.done(); for (const mesh of [this.mesh(f.card, this.m.lit, this.scene), this.mesh(f.cut, this.m.cut, this.scene)]) if (mesh) this.felled.push({ mesh, up: 1 }); }
   /** Everything around the town, folded again only with the seasons or when a road reaches the edge of the map: the board, the forest beyond the edge, and the hills. */
   private makeLand(s: GameState) {
     for (const q of [...this.land.children]) this.drop(q, true);
@@ -641,9 +653,11 @@ export class PaperScene {
       return roadOpen(s, at.x, at.y) && (y.adding || Object.values(s.transit?.stops ?? {}).some((q) => q.kind === y.kind && q.x === at.x && q.y === at.y)) ? { kind: 'corner', ...at } : null;
     }
     if (!placing && this.flight && this.cast(px, py) && this.ray.intersectObject(this.blimp!.group).length) return { kind: 'blimp' };
+    const ray = this.cast(px, py), hill = placing ? undefined : this.ray.intersectObjects([...this.districts.values()].flatMap((q) => q.hills ?? []))[0];
     if (!placing) {
-      let id = 0, best = Infinity;
-      const ray = this.cast(px, py), at = new T.Vector3();
+      // A mountain hides whatever is behind it.
+      let id = 0, best = hill ? hill.distance ** 2 : Infinity;
+      const at = new T.Vector3();
       for (const [k, e] of this.entries) { e.box.max.y = this.topOf(k); if (ray.intersectBox(e.box, at)) { const d = at.distanceToSquared(ray.origin); if (d < best) { best = d; id = k; } } }
       // Someone in front of a building has to be hit more exactly, or a crowd on the pavement would make it impossible to pick.
       let who = 0; if (id) near = Math.min(near, Math.max(5, this.view.unit * 0.09));
@@ -651,7 +665,7 @@ export class PaperScene {
       if (who) return { kind: 'person', id: who };
       if (id) return { kind: 'structure', id };
     }
-    const g = this.groundAt(px, py), c = Math.floor(g.x / PITCH), r = Math.floor(g.z / PITCH), x = index(s).grid.get(cell(c, r)), d = DISTRICTS.find((q) => q.dc === Math.floor(c / COLS) && q.dr === Math.floor(r / ROWS));
+    const g = hill?.point ?? this.groundAt(px, py), c = Math.floor(g.x / PITCH), r = Math.floor(g.z / PITCH), x = index(s).grid.get(cell(c, r)), d = DISTRICTS.find((q) => q.dc === Math.floor(c / COLS) && q.dr === Math.floor(r / ROWS));
     if (!d || !this.districts.has(d.id)) return null;
     if (!s.districts.includes(d.id)) return { kind: 'district', id: d.id };
     return x ? { kind: 'structure', id: x.id } : { kind: 'lot', c, r };
@@ -684,6 +698,7 @@ export class PaperScene {
       const low = this.low < 0.995 ? Math.max(this.low, Math.min(1, 1.1 / e.top)) : 1;
       e.group.scale.y = e.up * low; if (e.site && e.body) e.body.scale.y = this.progress(e.x);
     }
+    for (const q of this.districts.values()) if (q.hills) q.hills.scale.y = this.low;
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
     this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.flyBlimp(s, now, dt); this.highlight(s); this.light(s, dt);

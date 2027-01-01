@@ -435,5 +435,8 @@ export const FIRST_NAMES = 'Ada Bo Cleo Dov Edie Fitz Gus Hana Ines Jory Kit Lar
 export const LAST_NAMES = 'Applewhite Barrow Crumb Dapple Elmsworth Finch Gravel Hollis Inkwell Juniper Kettle Lumley Mossop Nettles Oakes Pocket Quimby Rook Sprocket Thistle Underhill Vole Wick Yarrow Zimmer Button Cobble Dumpling Fennel Goose Hatch Marrow Pickle Tumble Plum Biscuit'.split(' ');
 /** Enough for every road on the biggest map. None is also a resident's surname. */
 export const ROAD_NAMES = 'Maple Clover Bramble Foxglove Lantern Teapot Marigold Cider Buttermilk Pebble Willow Magpie Copper Orchard Sparrow Nutmeg Chestnut Lavender Harbor Gable Acorn Bluebell Hopscotch Tinker Rosehip Cinder Meadow Heron Sorrel Velvet Treacle Dandelion Sycamore Windmill Gingham Mulberry Kestrel Pepper Sundial Starling Cobbler Primrose Honeycomb Walnut Bellflower'.split(' ');
+/** Enough for every lake and mountain a map can have. */
+export const LAKE_NAMES = 'Loon Lake,Lake Dibble,Lake Wobbegong,Mirror Lake,Soggy Bottom,Duckweed Pond,Lake Gurgle,Lake Tiddler,Teaspoon Lake,Otter Lake,Lake Plop,Moonpuddle,Lake Hush,Big Splash'.split(',');
+export const MOUNTAIN_NAMES = 'Mount Crumpet,Mount Biggish,The Old Molar,Mount Grumble,Nosebleed Peak,Mount Wheeze,Bald Gerald,Mount Meringue,Goat Hill,Mount Pudding,Sleepy Giant,Mount Oof,The Pointy One,Mount Maybe'.split(',');
 export const FOREIGN_TOWNS = ['Oakvale', 'Port Mallow', 'Grimsby Flats', 'New Turnip', 'Saltmarsh', 'Lower Wobble', 'Fennimore'];
 export const FESTIVALS = { spring: 'Blossom Fair', summer: 'Lantern Night', autumn: 'Harvest Festival', winter: 'Frost Market' };

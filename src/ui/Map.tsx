@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, wildAt, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
 import { Dish } from './dishes';
 import { Icon } from './icons';
 import { pride } from './vessels';
-import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -64,11 +64,11 @@ function Lot({ c, r }: { c: number; r: number }) {
   const on = sel?.kind === 'lot' && sel.c === c && sel.r === r;
   const at = spot(c, r);
   if (!own) {
-    const buy = canBuyLand(s, c, r), pic = <pre aria-hidden="true">{WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
+    const w = wildAt(s, c, r), buy = !!w || canBuyLand(s, c, r), kind = w ? `${w.kind} ${seasonOf(s.time) === 'winter' ? 'frozen' : ''}` : '', name = w?.name ?? 'Forest', pic = <pre aria-hidden="true">{w ? LAND_ART[w.kind][(c + r) % 2] : WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
     if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
-      <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Forest to develop, column ${c + 1}, row ${r + 1}`}>
-        {pic}<span>${landCost(s).toLocaleString('en-US')}</span>
+      <button class={`lot wild buy ${kind} ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} title={w?.name} aria-label={`${name} to ${w ? 'clear' : 'develop'}, column ${c + 1}, row ${r + 1}`}>
+        {pic}{!w && <span>${landCost(s).toLocaleString('en-US')}</span>}
       </button>
     );
   }
