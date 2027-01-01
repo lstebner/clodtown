@@ -31,7 +31,7 @@ type Dye = { wall?: string; trim?: string };
 /** The colours a structure was given, and a name for them. Empty if it has the ones it came with. */
 const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
 const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
-interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
+interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[]; /** Smoke and embers, each rising from a point on the building. */ fx: { mesh: T.Mesh; x: number; y: number; z: number; smoke: boolean }[]; glow?: T.Mesh }
 interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string }
 /** Places where people stay in sight. */
 const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
@@ -278,25 +278,70 @@ export class PaperScene {
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
       const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
-      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [] };
+      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
       const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, dyeOf(x.paint));
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
       if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
-      if (x.fire > 0) e.flames = [0, 1].map((k) => this.mesh(this.fold(`fire${k}`, (m) => { for (const [a, b, h] of [[-1.8, 0.9, 3], [0.2, 1.3, 3.8], [1.9, 0.8, 2.8], [-0.7, -0.4, 4.6], [1.1, -0.6, 4.2]]) m.cut(k ? 'flame2' : 'flame', a, 0.4 + Math.max(0, -b) * 2, b, h, { glow: 0.9 }); m.cut('smoke', 0.6, 5, -1, 3.2, { sway: 0.4 }).cut('smoke', -0.8, 6.6, -1.2, 2.6, { sway: 0.5 }); }).cut, this.m.cutLit, e.group)!);
+      if (x.fire > 0) this.ignite(e);
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
       e.group.position.set((x.c + 0.5) * PITCH, 0, (x.r + 0.5) * PITCH);
       e.box.set(new T.Vector3(e.group.position.x - 3, 0, e.group.position.z - 3), new T.Vector3(e.group.position.x + 3, e.top, e.group.position.z + 2.2));
-      if (old) this.drop(old.group, false);
+      if (old) { this.burnt(old); this.drop(old.group, false); }
       this.scene.add(e.group); this.entries.set(x.id, e);
     }
-    for (const [id, e] of this.entries) if (!s.structures[id]) { this.drop(e.group, false); this.entries.delete(id); }
+    for (const [id, e] of this.entries) if (!s.structures[id]) { this.burnt(e); this.drop(e.group, false); this.entries.delete(id); }
     // Painted models are thrown away once nothing wears those colours, or trying out a few would pile them up.
     const worn = new Set([...this.entries.values()].map((e) => e.model));
     for (const [k, f] of this.folded) if (k.includes('~') && !worn.has(k)) { f.card?.dispose(); f.cut?.dispose(); this.folded.delete(k); }
     this.wake(900);
+  }
+  /** Sets a building alight: flames up the front and along the roof, wherever those happen to be, with smoke and embers above. */
+  private ignite(e: Entry) {
+    const body = e.body, ray = new T.Raycaster(), roll = dice(e.x.id + 3), hit = (from: T.Vector3, way: T.Vector3) => { ray.set(from, way); return body ? ray.intersectObject(body, false)[0]?.point : undefined; };
+    const roof = [[-1.9, 0.6], [-0.7, -0.5], [0.5, 0.9], [1.3, -0.7], [2.1, 0.5]].map(([x, z]) => ({ x, y: (hit(new T.Vector3(x, 90, z), new T.Vector3(0, -1, 0))?.y ?? 0.2) - 0.15, z: z + 0.1, h: 1.9 + roll() * 1.3 }));
+    // Two storeys' worth at most, so that a tower burns near the street and at the top.
+    const front = [[-1.8, 0.3], [-0.6, 1.5], [0.7, 0.4], [1.9, 1.3]].map(([x, y]) => ({ x, y, z: (hit(new T.Vector3(x, y + 0.5, 20), new T.Vector3(0, 0, -1))?.z ?? 1) + 0.18, h: 1.3 + roll() * 0.8 }));
+    e.flames = [0, 1].map((k) => { const m = new Model(this.m.sheet); [...roof, ...front].forEach((f, i) => m.cut((i + k) % 2 ? 'flame2' : 'flame', f.x, f.y, f.z, f.h * ((i + k) % 2 ? 1 : 0.82), { glow: 1.3 })); return this.mesh(m.done().cut, this.m.cutLit, e.group, false)!; });
+    const smoke = this.fold('puff', (m) => m.cut('smoke', 0, -0.7, 0, 1.4)).cut, ember = this.fold('ember', (m) => m.box(0, 0, 0, 0.16, 0.16, 0.04, '#ffa53a', { glow: 1.6, plain: true })).card;
+    for (let i = 0; i < 16; i++) { const at = roof[i % roof.length], puff = i < 6; e.fx.push({ mesh: this.mesh(puff ? smoke : ember, puff ? this.m.cut : this.m.lit, e.group, false)!, x: at.x, y: at.y + (puff ? 1.8 : 0.6), z: at.z, smoke: puff }); }
+    e.glow = this.mesh(new T.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), this.glowing(), e.group, false)!; e.glow.receiveShadow = false; e.glow.position.y = 0.2; e.glow.renderOrder = 2;
+  }
+  /** Flames are shaped to one building, so they are thrown away with it. */
+  private burnt(e: Entry) { for (const q of [...e.flames, ...(e.glow ? [e.glow] : [])]) q.geometry.dispose(); }
+  private glowMat?: T.MeshBasicMaterial;
+  /** Firelight on the ground: a soft orange disc. */
+  private glowing() {
+    if (this.glowMat) return this.glowMat;
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+    const g = canvas.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0.2, 'rgba(255,140,40,.9)'); r.addColorStop(1, 'rgba(255,110,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace;
+    return (this.glowMat = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  }
+  private drawFires(s: GameState, now: number) {
+    for (const e of this.entries.values()) {
+      if (!e.fx.length) continue;
+      e.flames.forEach((m, i) => { m.visible = Math.floor(now / 170) % 2 === i; });
+      e.fx.forEach((q, i) => {
+        // Each goes round and round on its own clock: up, drifting, and away to nothing.
+        const t = (now / (q.smoke ? 2600 : 1300) + i * 0.37) % 1, sway = Math.sin(now * 0.002 + i * 2);
+        q.mesh.position.set(q.x + sway * 0.3 + t * (q.smoke ? 1.2 : Math.sin(i * 5) * 1.6), q.y + t * (q.smoke ? 5 : 4), q.z); q.mesh.rotation.set(0, this.view.turn, q.smoke ? sway * 0.2 : t * 9 + i);
+        q.mesh.scale.setScalar(Math.max(0.01, q.smoke ? Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * 1.5 : 1.2 - t));
+      });
+      if (this.glowMat) this.glowMat.opacity = (0.2 + nightAmount(s.time) * 0.7) * (0.85 + Math.sin(now * 0.013) * Math.sin(now * 0.0071) * 0.15);
+    }
+    // Firefighters at work: an arc of water from the engine to the roof.
+    for (const v of Object.values(s.vehicles)) {
+      const e = v.kind === 'fire' && v.state === 'unloading' && v.target ? this.entries.get(v.target) : undefined, truck = this.movers.get(`v${v.id}`);
+      if (!e?.fx.length || !truck) continue;
+      for (let i = 0; i < 14; i++) {
+        const q = this.mover(`h${v.id}:${i}`), t = (now / 620 + i / 14) % 1, to = e.fx[i % 5], x = e.group.position.x + to.x, z = e.group.position.z + to.z, top = Math.min(to.y, 9);
+        q.mesh ??= this.mesh(this.fold('drop', (m) => m.box(0, 0, 0, 0.22, 0.22, 0.22, '#8fd3f0', { glow: 0.5, plain: true })).card, this.m.lit, this.scene, false)!;
+        q.mesh.position.set(truck.x + (x - truck.x) * t, 1.5 + (top - 1.5) * t + Math.sin(Math.PI * t) * 2.2, truck.z + (z - truck.z) * t); q.mesh.rotation.set(t * 5 + i, t * 4, 0);
+      }
+    }
   }
   topOf(id: number) { const e = this.entries.get(id); return e ? Math.max(1.2, e.top * (e.site ? this.progress(e.x) : 1) * this.low) : 1; }
   private progress(x: Structure) { return 0.12 + 0.88 * (1 - x.buildLeft / x.buildTotal); }
@@ -603,11 +648,10 @@ export class PaperScene {
       e.speed += ((1 - e.up) * 210 - e.speed * 15) * Math.min(dt, 0.03); e.up = Math.max(0.02, e.up + e.speed * Math.min(dt, 0.03));
       const low = this.low < 0.995 ? Math.max(this.low, Math.min(1, 1.1 / e.top)) : 1;
       e.group.scale.y = e.up * low; if (e.site && e.body) e.body.scale.y = this.progress(e.x);
-      e.flames.forEach((m, i) => { m.visible = Math.floor(now / 170) % 2 === i; });
     }
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.render();

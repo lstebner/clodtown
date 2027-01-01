@@ -280,6 +280,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 ## Things that happen
 - **Fires** never start before the town can build a fire station. A staffed station answers day and night. A fire
   nobody answers burns out, costs a repair bill, and closes the place for a while.
+  On the papercraft map, flames sit on the walls and roof (`ignite` in `paper-scene.ts`), with smoke, embers, a glow and
+  water from the engine.
 - **Litter** builds up where people go. It bothers visitors and neighbours, and garbage trucks collect it. It stays
   mild until the town can build a dump.
 - **Critics** visit top-level food places. A good review fills the town for a day. Litter or high prices spoil it.
