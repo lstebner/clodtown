@@ -10,6 +10,8 @@ describe('the game as an app', () => {
     expect(manifest.name).toBe(GAME.name);
     expect(readFileSync('index.html', 'utf8')).toContain(`<title>${GAME.name}</title>`);
     expect(manifest.display).toBe('fullscreen');
+    // It leaves an empty strip at the foot of an iPhone.
+    expect(readFileSync('index.html', 'utf8')).not.toContain('black-translucent');
     for (const { src, sizes } of manifest.icons) {
       expect(existsSync(`public/${src}`), src).toBe(true);
       const png = readFileSync(`public/${src}`);

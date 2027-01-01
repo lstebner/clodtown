@@ -588,7 +588,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - A new version is fetched whole, then waits. The title screen offers it, and otherwise it is used once every window is closed. Never swap it in
   by itself, because a town may be open.
 - Android opens the installed game full screen. Computers open it in a window, so there it fills the screen when a town is opened, until the player
-  turns that off. iPhones and iPads hide the browser but keep the clock and battery.
+  turns that off. iPhones and iPads hide the browser but keep the clock and battery, in a bar of their own. Don't draw the town behind
+  them (`black-translucent` in `index.html`): iOS then leaves a strip as tall as that bar empty at the foot of the screen, and nothing can be drawn there.
 - Anything at the edge of the screen has to keep clear of cameras and rounded corners: `--top`, `--foot`, `--left` and `--right` in `style.css`.
 - On an iPhone or iPad the installed game can't see towns played in the browser. Export and import moves them.
 
