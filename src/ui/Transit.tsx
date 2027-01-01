@@ -1,5 +1,5 @@
 /** The bus and subway maps: switching between them, and the panel for laying lines. */
-import { RIDE, TRANSIT, cornerName, crowds, footfall, headway, joinPrice, lineOf, lineRefund, lineStatus, linesAt, stopPrice, stopRefund, transitOpen, transitWord, type Line, type Stop, type TransitKind } from '../sim';
+import { RIDE, TRANSIT, cornerName, crowds, footfall, headway, joinPrice, lineOf, lineRefund, lineStatus, linesAt, loopPath, loopPrice, loopRefund, stopPrice, stopRefund, transitOpen, transitWord, type Line, type Stop, type TransitKind } from '../sim';
 import { LINE_COLOURS, RIDES } from './theme';
 import { isTouch, pickCorner, send, set, tap, ui, useUi, type Layer } from './store';
 import { lookAt } from './Map';
@@ -7,7 +7,7 @@ import { Confirm, NameField, Section, money, plural } from './Panel';
 
 const KINDS: TransitKind[] = ['bus', 'subway'];
 const st = () => ui.game.state;
-const go = (patch: Partial<Layer>) => set({ layer: { ...ui.layer!, spot: null, ...patch } });
+const go = (patch: Partial<Layer>) => set({ layer: { ...ui.layer!, spot: null, closing: false, ...patch } });
 export const openLayer = (kind: TransitKind, adding = false) => set({ layer: { kind, line: null, stop: null, adding, spot: null }, selection: null, placing: null, dialog: null });
 const Chip = ({ l }: { l: Line }) => <i class="chip" style={{ '--c': LINE_COLOURS[l.kind][l.colour] }} aria-hidden="true">{l.kind === 'bus' ? l.colour + 1 : 'ABCD'[l.colour]}</i>;
 const lineWord = (k: TransitKind) => transitWord[k].line.toLowerCase();
@@ -51,6 +51,19 @@ function Overview({ kind }: { kind: TransitKind }) {
     <Fare kind={kind} />
   </>;
 }
+/** Whether it goes there and back or round in a loop, with the new stretch shown on the map before it is paid for. */
+function Shape({ l }: { l: Line }) {
+  const s = st(), w = transitWord[l.kind], them = l.kind === 'bus' ? 'Buses' : 'Trains', cost = loopPrice(s, l), back = loopRefund(s, l), to = (loop: 1 | -1 | 0) => { if (send({ type: 'setLoop', id: l.id, loop }).ok) go({}); };
+  const name = (i: number) => cornerName(s, s.transit!.stops[l.stops.at(i)!]), loop = headway(s, l, true), line = headway(s, l, false);
+  if (l.stops.length < 3) return null;
+  return <Section title={l.loop ? 'Runs in a loop' : 'Runs there and back'}>
+    {l.loop ? <><p class="hint">{them} all go round the same way, as the arrows show.</p><div class="acts"><button onClick={() => to(l.loop === 1 ? -1 : 1)}>Reverse direction</button><button onClick={() => to(0)}>Undo the loop{back ? ` for ${money(back)} back` : ''}</button></div></>
+      : ui.layer!.closing ? <><p>The dashed stretch joins {name(-1)} to {name(0)}. {them} would all go round the same way, one every {loop} min{loop === line ? ', the same as now' : ` instead of ${line}`}.</p>
+        {loop >= line && <p class="status warn">That is no quicker. Loops work best when the ends are close together.</p>}
+        <div class="acts"><button class="main" aria-disabled={s.cash < cost} onClick={() => to(1)}>Join them{cost ? ` for ${money(cost)}` : ''}</button><button onClick={() => go({})}>Not now</button></div></>
+      : <><p class="hint">Each {w.car} goes to the last {w.stop}, then back the same way.</p><button onClick={() => { go({ closing: true, adding: false }); const p = loopPath(s, l); setTimeout(() => lookAt({ x: (p[0].x + p.at(-1)!.x) / 2, y: (p[0].y + p.at(-1)!.y) / 2 }), 60); }}>Make it a loop</button></>}
+  </Section>;
+}
 function LineView({ l }: { l: Line }) {
   const s = st(), w = transitWord[l.kind], cfg = TRANSIT[l.kind], q = lineStatus(s, l), cars = (n: number) => send({ type: 'setCars', id: l.id, cars: n });
   return <>
@@ -63,7 +76,8 @@ function LineView({ l }: { l: Line }) {
       <div class="step"><span>{l.stops.length > 1 ? `One every ${headway(s, l)} min` : 'On this line'}</span><button aria-label={`Fewer ${w.car}s`} disabled={l.cars <= 1} onClick={() => cars(l.cars - 1)}>-</button><b>{l.cars}</b><button aria-label={`More ${w.car}s`} disabled={l.cars >= cfg.most} onClick={() => cars(l.cars + 1)}>+</button></div>
       <p class="hint gap">Running {l.cars > 1 ? 'these' : 'this one'} costs {money(l.cars * cfg.run)} a day. Another {w.car} is {money(cfg.car)} to buy and carries {cfg.seats}. More of them means less waiting, so more people ride.</p>
     </Section>
-    <Section title={l.kind === 'bus' ? 'Stops' : 'Stations'}>{l.stops.map((id) => { const p = s.transit!.stops[id]; return <button key={id} class="line" onClick={() => { go({ stop: id }); lookAt(p); }}><span><b>{cornerName(s, p)}</b></span><em>{plural(Math.max(p.today, p.last), 'rider')}</em></button>; })}
+    <Shape l={l} />
+    <Section title={l.kind === 'bus' ? 'Stops' : 'Stations'}>{(l.loop === -1 ? [...l.stops].reverse() : l.stops).map((id) => { const p = s.transit!.stops[id]; return <button key={id} class="line" onClick={() => { go({ stop: id }); lookAt(p); }}><span><b>{cornerName(s, p)}</b></span><em>{plural(Math.max(p.today, p.last), 'rider')}</em></button>; })}
       {!l.stops.length && <p class="hint">None yet.</p>}</Section>
     <p><Confirm label={`Close this ${lineWord(l.kind)} for ${money(lineRefund(s, l))} back`} ask={`Demolish it and its ${w.stop}s?`} go={() => { send({ type: 'closeLine', id: l.id }); go({ line: null, adding: false }); }} /></p>
   </>;

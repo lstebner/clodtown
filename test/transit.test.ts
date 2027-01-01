@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, Game, RIDE, TRANSIT, WORLD, activityOf, cell, createState, crowds, footfall, headway, index, isKnown, lineOf, lineRefund, lineStatus, linesAt, PLAN, stopPrice, stopRefund, stopWait, type GameState, type Person, type TransitKind } from '../src/sim';
+import { DAY, Game, RIDE, TRANSIT, WORLD, activityOf, cell, createState, crowds, footfall, headway, index, isKnown, lineOf, lineRefund, lineStatus, linesAt, linePath, loopPrice, PLAN, stopPrice, stopRefund, stopWait, type GameState, type Person, type TransitKind } from '../src/sim';
 import { rideFor } from '../src/sim/transit';
 import { roadOpen } from '../src/sim/util';
 
@@ -156,11 +156,12 @@ describe('riding', () => {
     const { g, s } = commute(); let n = 7; const roll = (k: number) => (n = (n * 48271) % 2147483647) % k;
     for (let i = 0; i < 400; i++) {
       g.step(37); const t = s.transit!, l = t.lines[roll(t.lines.length || 1)], ids = Object.keys(t.stops), kind = (['bus', 'subway'] as const)[roll(2)];
-      const what = roll(7);
+      const what = roll(8);
       if (what < 3) g.dispatch({ type: 'buildStop', kind, line: l?.kind === kind && roll(4) ? l.id : null, x: roll(WORLD.cols + 1), y: WORLD.r0 + roll(WORLD.rows + 1) });
       else if (what === 3 && ids.length) g.dispatch({ type: 'demolishStop', id: +ids[roll(ids.length)] });
       else if (what === 4 && l) g.dispatch({ type: 'setCars', id: l.id, cars: 1 + roll(8) });
       else if (what === 5 && l && ids.length) g.dispatch({ type: 'joinLine', stop: +ids[roll(ids.length)], line: l.id });
+      else if (what === 7 && l) g.dispatch({ type: 'setLoop', id: l.id, loop: ([1, -1, 0] as const)[roll(3)] });
       else if (l && !roll(3)) g.dispatch({ type: 'closeLine', id: l.id });
       for (const q of [...t.lines]) if (!q.stops.length) g.dispatch({ type: 'closeLine', id: q.id });
       s.cash = 1e6; sound(s);
@@ -177,5 +178,58 @@ describe('riding', () => {
     const h = Game.load(g.save())!; g.step(900); h.step(900);
     expect(h.state.transit).toEqual(g.state.transit);
     expect(index(h.state).people.length).toBe(index(g.state).people.length);
+  });
+});
+
+describe('loops', () => {
+  const ring: [number, number][] = [[2, 2], [8, 2], [8, 5], [2, 5]];
+  const loop = (g: Game, id: number, way: 1 | -1 | 0) => g.dispatch({ type: 'setLoop', id, loop: way });
+  it('need three stops, are free for buses, and cost the last piece of tunnel for trains', () => {
+    const g = town(), s = g.state, two = lay(g, 'bus', [[12, 2], [16, 2]]), l = lay(g, 'bus', ring), m = lay(g, 'subway', ring);
+    expect(loop(g, two.id, 1)).toMatchObject({ ok: false, error: expect.stringContaining('three') });
+    let was = s.cash; expect(loop(g, l.id, 1).ok).toBe(true); expect(s.cash).toBe(was);
+    const price = loopPrice(s, m); expect(price).toBeGreaterThanOrEqual(3 * TRANSIT.subway.tunnel);
+    was = s.cash; expect(loop(g, m.id, 1).ok).toBe(true); expect(was - s.cash).toBe(price); expect(linePath(s, m).at(-1)).toEqual(linePath(s, m)[0]);
+    was = s.cash; expect(loop(g, m.id, -1).ok).toBe(true); expect(s.cash).toBe(was); // turning round is free
+    expect(loop(g, m.id, 0).ok).toBe(true); expect(s.cash - was).toBe(Math.round(price * 0.3)); expect(m.loop).toBeUndefined();
+    s.cash = price - 1; expect(loop(g, m.id, 1).ok).toBe(false); expect(m.loop).toBeUndefined();
+    sound(s);
+  });
+  it('never pay back more than they cost, however they are taken apart', () => {
+    for (const how of ['close', 'stops', 'undo'] as const) {
+      const g = town(), s = g.state, start = s.cash, m = lay(g, 'subway', ring); loop(g, m.id, 1); stop(g, 'subway', m.id, 11, 4);
+      const spent = start - s.cash, low = s.cash; if (how === 'undo') loop(g, m.id, 0);
+      if (how === 'stops') for (const id of [...m.stops]) { g.dispatch({ type: 'demolishStop', id }); sound(s); expect(!m.loop || m.stops.length > 2).toBe(true); } else g.dispatch({ type: 'closeLine', id: m.id });
+      expect(s.cash - low).toBeGreaterThan(spent * 0.25); expect(s.cash - low).toBeLessThan(spent * 0.31);
+    }
+  });
+  it('halve the wait on a ring, and send everything round the same way', () => {
+    const g = town(), s = g.state, l = lay(g, 'bus', ring), before = headway(s, l); g.dispatch({ type: 'setCars', id: l.id, cars: 3 });
+    expect(headway(s, l, true) * 3).toBeLessThan(before * 0.8);
+    for (const way of [1, -1] as const) {
+      loop(g, l.id, way); g.step(DAY); const steps = new Set<number>(), last = new Map<number, number>();
+      for (let m = 0; m < DAY; m++) { g.step(); for (const q of s.transit!.cars) { const at = l.stops.indexOf(q.to), old = last.get(q.id); if (old !== undefined && old !== at) steps.add((at - old + 4) % 4); last.set(q.id, at); } }
+      expect([...steps]).toEqual([way === 1 ? 1 : 3]); sound(s);
+      // Still spread out after going round all day.
+      expect(new Set(s.transit!.cars.map((q) => q.to)).size).toBeGreaterThan(1);
+    }
+  });
+  it('count the long way round, so people take the loop that goes their way', () => {
+    const g = town(), s = g.state, a = lay(g, 'bus', ring), p = Object.values(s.people)[0]; p.wallet = 1000; while (s.time % DAY < 600) g.step();
+    const ride = () => rideFor(s, p, { x: 2, y: 2 }, { x: 8, y: 2 }), from = a.stops.indexOf(s.transit!.stops[a.stops.find((id) => s.transit!.stops[id].x === 2 && s.transit!.stops[id].y === 2)!].id), to = a.stops.findIndex((id) => s.transit!.stops[id].x === 8 && s.transit!.stops[id].y === 2), fits = (to - from + 4) % 4 === 1 ? 1 : -1;
+    loop(g, a.id, fits); const short = ride()!.effort; loop(g, a.id, -fits as 1 | -1); const long = ride()?.effort ?? Infinity; expect(short).toBeLessThan(long);
+    // A second line the other way round, sharing every stop.
+    g.dispatch({ type: 'openLine', kind: 'bus' }); const b = s.transit!.lines.at(-1)!; for (const id of a.stops) expect(g.dispatch({ type: 'joinLine', stop: id, line: b.id }).ok).toBe(true);
+    const order = b.stops.indexOf(a.stops[to]) - b.stops.indexOf(a.stops[from]); loop(g, b.id, (order + 4) % 4 === 1 ? 1 : -1);
+    expect(ride()!.legs.map((q) => q.line)).toEqual([b.id]); expect(ride()!.effort).toBeCloseTo(short);
+  });
+  it('carry people and strand nobody, however they are switched about, and come back from a save the same', () => {
+    const { g, s, l } = commute(3, 3); stop(g, 'bus', l.id, 14, 6); stop(g, 'bus', l.id, 3, 6); loop(g, l.id, 1);
+    let rides = 0; for (let h = 0; h < 72; h++) { g.step(60); if (h % 7 === 3) loop(g, l.id, ([1, -1, 0] as const)[h % 3]); rides = Math.max(rides, l.today.rides); sound(s); }
+    expect(rides).toBeGreaterThan(10);
+    loop(g, l.id, -1); g.step(200);
+    // Loaded once first, which gives the town what its level should have unlocked.
+    const one = Game.load(g.save())!, two = Game.load(one.save())!; one.step(DAY); two.step(DAY); expect(two.save()).toBe(one.save()); expect(one.state.transit!.lines[0].loop).toBe(-1);
+    for (const p of Object.values(s.people)) if (p.ride) expect(s.time - p.ride.since).toBeLessThan(DAY / 2);
   });
 });

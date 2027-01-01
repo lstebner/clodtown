@@ -306,7 +306,7 @@ export function apply(s: GameState, cmd: Command): Result {
       log(s, `A $${l.amount} loan is paid off.`, 'good');
       return OK;
     }
-    case 'openLine': case 'buildStop': case 'joinLine': case 'leaveLine': case 'demolishStop': case 'closeLine': case 'renameLine': case 'setCars': case 'setFare':
+    case 'openLine': case 'buildStop': case 'joinLine': case 'leaveLine': case 'demolishStop': case 'closeLine': case 'renameLine': case 'setCars': case 'setLoop': case 'setFare':
       return applyTransit(s, cmd, (cost) => short(s, cost));
     case 'acceptOrder': { const o = s.orders.find((q) => q.id === cmd.id); if (!o) return no('That order has expired.'); o.accepted = true; return OK; }
     case 'declineOrder': s.orders = s.orders.filter((q) => q.id !== cmd.id); return OK;

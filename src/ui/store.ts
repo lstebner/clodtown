@@ -4,7 +4,7 @@ import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, SPEEDS, createState, minute
 export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 /** The bus or subway map, while it is open: the line and stop being looked at, whether clicks on corners build, and the corner tapped on a touch screen. */
-export interface Layer { kind: TransitKind; line: number | null; stop: number | null; adding: boolean; spot: Point | null }
+export interface Layer { kind: TransitKind; line: number | null; stop: number | null; adding: boolean; spot: Point | null; /** Showing what would close the line into a loop, before the player says yes. */ closing?: boolean }
 const KEY = 'modtown-save';
 const BACKUP = 'modtown-backup';
 /** Which map to draw: folded card in 3D, or the original ASCII tiles. Kept apart from the save, because it belongs to the device. */

@@ -28,15 +28,20 @@ export function legTrip(s: GameState, kind: TransitKind, a: Point, b: Point): Tr
   const len = dist(a, b);
   return { pts: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], len, d: 0, speed: speed * (len / Math.max(0.01, Math.hypot(a.x - b.x, a.y - b.y))) };
 }
+const pathOf = (s: GameState, l: Line, stops: number[]): Point[] => stops.flatMap((id, i) => { const q = s.transit!.stops[id]; return i ? legTrip(s, l.kind, s.transit!.stops[stops[i - 1]], q).pts.slice(1) : [{ x: q.x, y: q.y }]; });
 /** The whole way along a line, for drawing it. */
-export const linePath = (s: GameState, l: Line): Point[] => l.stops.flatMap((id, i) => { const q = s.transit!.stops[id]; return i ? legTrip(s, l.kind, s.transit!.stops[l.stops[i - 1]], q).pts.slice(1) : [{ x: q.x, y: q.y }]; });
+export const linePath = (s: GameState, l: Line) => pathOf(s, l, l.loop ? [...l.stops, l.stops[0]] : l.stops);
+/** The stretch that joins the last stop to the first, whether or not it has been built. */
+export const loopPath = (s: GameState, l: Line) => pathOf(s, l, [l.stops[l.stops.length - 1], l.stops[0]]);
+/** Two stops make no loop, so a line that shrinks to that runs there and back again. */
+const LOOP_STOPS = 3;
 const spots = (s: GameState, l: Line) => l.stops.map((id) => s.transit!.stops[id]);
-const lengthOf = (s: GameState, kind: TransitKind, pts: Point[]) => pts.reduce((n, p, i) => n + (i ? gapOf(s, kind, pts[i - 1], p) : 0), 0);
+const lengthOf = (s: GameState, l: Line, pts: Point[]) => pts.reduce((n, p, i) => n + (i ? gapOf(s, l.kind, pts[i - 1], p) : 0), l.loop && pts.length >= LOOP_STOPS ? gapOf(s, l.kind, pts[pts.length - 1], pts[0]) : 0);
 /** Where in the line a stop fits with the least extra distance, so stops can be added in any order. */
 function slotFor(s: GameState, l: Line, p: Point) {
-  const pts = spots(s, l), was = lengthOf(s, l.kind, pts);
+  const pts = spots(s, l), was = lengthOf(s, l, pts);
   let at = pts.length, extra = Infinity;
-  for (let i = pts.length; i >= 0; i--) { const n = lengthOf(s, l.kind, [...pts.slice(0, i), p, ...pts.slice(i)]) - was; if (n < extra - 1e-9) { extra = n; at = i; } }
+  for (let i = pts.length; i >= 0; i--) { const n = lengthOf(s, l, [...pts.slice(0, i), p, ...pts.slice(i)]) - was; if (n < extra - 1e-9) { extra = n; at = i; } }
   return { at, extra: Math.max(0, extra) };
 }
 const tunnel = (kind: TransitKind, blocks: number) => Math.round(blocks * TRANSIT[kind].tunnel);
@@ -56,17 +61,20 @@ export function stopPrice(s: GameState, kind: TransitKind, line: number | null, 
 }
 export const joinPrice = (s: GameState, stop: Stop, l: Line) => (l.stops.length ? tunnel(l.kind, slotFor(s, l, stop).extra) : 0);
 /** Tunnel that would no longer be needed if a line stopped calling somewhere. */
-function slack(s: GameState, l: Line, stop: number) { const pts = spots(s, l); return Math.max(0, lengthOf(s, l.kind, pts) - lengthOf(s, l.kind, pts.filter((q) => q.id !== stop))); }
+function slack(s: GameState, l: Line, stop: number) { const pts = spots(s, l); return Math.max(0, lengthOf(s, l, pts) - lengthOf(s, l, pts.filter((q) => q.id !== stop))); }
 export const stopRefund = (s: GameState, q: Stop) => Math.round((TRANSIT[q.kind].stop + linesAt(s, q.id).reduce((n, l) => n + tunnel(l.kind, slack(s, l, q.id)), 0)) * REFUND);
 export function lineRefund(s: GameState, l: Line) {
   const own = spots(s, l).filter((q) => linesAt(s, q.id).length === 1).length, { stop, car } = TRANSIT[l.kind];
-  return Math.round((own * stop + tunnel(l.kind, lengthOf(s, l.kind, spots(s, l))) + (l.cars - 1) * car) * REFUND);
+  return Math.round((own * stop + tunnel(l.kind, lengthOf(s, l, spots(s, l))) + (l.cars - 1) * car) * REFUND);
 }
+/** The tunnel that would close a line into a loop. Buses have the road already. */
+export const loopPrice = (s: GameState, l: Line) => { const pts = spots(s, l); return pts.length < LOOP_STOPS ? 0 : tunnel(l.kind, gapOf(s, l.kind, pts[pts.length - 1], pts[0])); };
+export const loopRefund = (s: GameState, l: Line) => Math.round(loopPrice(s, l) * REFUND);
 /** What a line costs to run for a day. */
 export const lineCost = (l: Line) => (l.stops.length > 1 ? l.cars * TRANSIT[l.kind].run : 0);
 
 const no = (error: string): Result => ({ ok: false, error });
-type TransitCommand = Extract<import('./types').Command, { type: 'openLine' | 'buildStop' | 'joinLine' | 'leaveLine' | 'demolishStop' | 'closeLine' | 'renameLine' | 'setCars' | 'setFare' }>;
+type TransitCommand = Extract<import('./types').Command, { type: 'openLine' | 'buildStop' | 'joinLine' | 'leaveLine' | 'demolishStop' | 'closeLine' | 'renameLine' | 'setCars' | 'setLoop' | 'setFare' }>;
 /** Carries out a transit command. `short` says how much money is missing. */
 export function applyTransit(s: GameState, cmd: TransitCommand, short: (cost: number) => Result): Result {
   const t = transitOf(s);
@@ -145,6 +153,17 @@ export function applyTransit(s: GameState, cmd: TransitCommand, short: (cost: nu
       l.cars = n; changed(s, l);
       return { ok: true };
     }
+    case 'setLoop': {
+      const l = lineOf(s, cmd.id);
+      if (!l) return no('That line is gone.');
+      if (cmd.loop && l.stops.length < LOOP_STOPS) return no(`A loop needs at least three ${word[l.kind].stop}s.`);
+      if (cmd.loop === (l.loop ?? 0)) return { ok: true };
+      if (cmd.loop && !l.loop) { const cost = loopPrice(s, l); if (s.cash < cost) return short(cost); if (cost) earn(s, -cost); }
+      if (!cmd.loop) { const back = loopRefund(s, l); if (back) earn(s, back); }
+      if (cmd.loop) l.loop = cmd.loop; else delete l.loop;
+      changed(s, l);
+      return { ok: true };
+    }
     case 'setFare': t.fares[cmd.kind] = clamp(Math.round(cmd.fare), 0, RIDE.most); return { ok: true };
   }
 }
@@ -160,8 +179,9 @@ function openLine(s: GameState, kind: TransitKind): Line | null {
 function changed(s: GameState, l: Line) {
   const t = s.transit!;
   t.rev++; s.rev++;
+  if (l.stops.length < LOOP_STOPS) delete l.loop;
   for (const p of Object.values(s.people)) if (p.ride?.legs.some((q) => q.line === l.id && !(l.stops.includes(q.from) && l.stops.includes(q.to)))) { stepOff(s, p); walkOn(s, p); }
-  const want = l.stops.length > 1 ? l.cars : 0, loop = 2 * (l.stops.length - 1);
+  const want = l.stops.length > 1 ? l.cars : 0, lap = l.loop ? l.stops.length : 2 * (l.stops.length - 1);
   let mine = t.cars.filter((q) => q.line === l.id);
   for (const q of mine.slice(want)) { for (const p of Object.values(s.people)) if (p.ride?.car === q.id) { stepOff(s, p); walkOn(s, p); } t.cars.splice(t.cars.indexOf(q), 1); }
   mine = mine.slice(0, want);
@@ -169,12 +189,13 @@ function changed(s: GameState, l: Line) {
     const to = spots(s, l).reduce((a, b) => (dist(b, q.pos) < dist(a, q.pos) ? b : a));
     q.to = to.id; q.trip = legTrip(s, l.kind, q.pos, to);
   }
+  if (l.loop) for (const q of mine) q.dir = l.loop;
   // New ones start as far from the others as they can, so that they don't all come at once.
-  const phase = (q: Car) => { const i = l.stops.indexOf(q.to); return q.dir > 0 ? i : (loop - i) % loop; };
+  const phase = (q: Car) => { const i = l.stops.indexOf(q.to); return l.loop || q.dir > 0 ? i : (lap - i) % lap; };
   while (mine.length < want) {
-    const taken = mine.map(phase), room = (k: number) => Math.min(loop, ...taken.map((q) => Math.min((k - q + loop) % loop, (q - k + loop) % loop)));
-    let at = 0; for (let k = 1; k < loop; k++) if (room(k) > room(at)) at = k;
-    const up = at < l.stops.length - 1, i = up ? at : loop - at, here = t.stops[l.stops[i]], car: Car = { id: s.nextId++, line: l.id, to: here.id, dir: up ? 1 : -1, pos: { x: here.x, y: here.y }, trip: null, until: s.time + 2 };
+    const taken = mine.map(phase), room = (k: number) => Math.min(lap, ...taken.map((q) => Math.min((k - q + lap) % lap, (q - k + lap) % lap)));
+    let at = 0; for (let k = 1; k < lap; k++) if (room(k) > room(at)) at = k;
+    const up = l.loop ? l.loop > 0 : at < l.stops.length - 1, i = up || l.loop ? at : lap - at, here = t.stops[l.stops[i]], car: Car = { id: s.nextId++, line: l.id, to: here.id, dir: up ? 1 : -1, pos: { x: here.x, y: here.y }, trip: null, until: s.time + 2 };
     mine.push(car); t.cars.push(car);
   }
 }
@@ -183,14 +204,15 @@ function changed(s: GameState, l: Line) {
 interface Way { /** Waiting and riding, as minutes of walking that would be just as tiring. */ effort: number; legs: Leg[] }
 interface Net { rev: number; land: number; stops: Stop[]; ways: (Way | null)[]; near: Map<string, { i: number; blocks: number }[]> }
 const nets = new WeakMap<GameState, Net>();
-/** Minutes from one end of a line to the other and back, and between two of its stops. */
-function timing(s: GameState, l: Line) {
+/** Minutes from the first stop to each of the others, and for a whole lap: there and back, or once round. */
+function timing(s: GameState, l: Line, loop: boolean) {
   const pts = spots(s, l), at = [0], { speed, dwell } = TRANSIT[l.kind];
   for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + gapOf(s, l.kind, pts[i - 1], pts[i]) / speed + dwell);
-  return { at, lap: 2 * at[at.length - 1] };
+  const end = at.length - 1;
+  return { at, lap: loop ? at[end] + gapOf(s, l.kind, pts[end], pts[0]) / speed + dwell : 2 * at[end] };
 }
-/** How many minutes apart its vehicles come, going one way. */
-export const headway = (s: GameState, l: Line) => (l.stops.length > 1 ? Math.round(timing(s, l).lap / l.cars) : 0);
+/** How many minutes apart its vehicles come, going one way. Can also say how it would be as a loop, or not as one. */
+export const headway = (s: GameState, l: Line, loop = !!l.loop) => (l.stops.length > 1 ? Math.round(timing(s, l, loop).lap / l.cars) : 0);
 /** The best way between every two stops, worked out again only when a line or the roads change. */
 function netOf(s: GameState): Net | null {
   const t = s.transit;
@@ -200,10 +222,10 @@ function netOf(s: GameState): Net | null {
   const stops = Object.values(t.stops), n = stops.length, one: (Way | null)[] = Array(n * n).fill(null), slot = new Map(stops.map((q, i) => [q.id, i]));
   for (const l of t.lines) {
     if (l.stops.length < 2) continue;
-    const { at, lap } = timing(s, l), wait = (lap / l.cars / 2) * RIDE.waiting + RIDE.boarding;
+    const { at, lap } = timing(s, l, !!l.loop), wait = (lap / l.cars / 2) * RIDE.waiting + RIDE.boarding;
     l.stops.forEach((a, i) => l.stops.forEach((b, j) => {
       if (i === j) return;
-      const k = slot.get(a)! * n + slot.get(b)!, effort = wait + Math.abs(at[j] - at[i]) * RIDE.riding;
+      const k = slot.get(a)! * n + slot.get(b)!, ride = l.loop ? ((at[j] - at[i]) * l.loop + lap) % lap : Math.abs(at[j] - at[i]), effort = wait + ride * RIDE.riding;
       if (!one[k] || effort < one[k]!.effort) one[k] = { effort, legs: [{ line: l.id, from: a, to: b }] };
     }));
   }
@@ -333,15 +355,15 @@ export function updateTransit(s: GameState, emit: Emit) {
     }
     if (!on || s.time < q.until) continue;
     const i = l.stops.indexOf(q.to);
-    if (!l.stops[i + q.dir]) q.dir = -q.dir as 1 | -1;
-    const next = l.stops[i + q.dir], gap = headway(s, l) * 0.6;
+    if (l.loop) q.dir = l.loop; else if (!l.stops[i + q.dir]) q.dir = -q.dir as 1 | -1;
+    const next = l.stops[(i + q.dir + l.stops.length) % l.stops.length], gap = headway(s, l) * 0.6;
     // Hang back from the one in front, or they would end up going round in a bunch.
     if (t.cars.some((o) => o !== q && o.line === l.id && o.trip && o.to === next && o.dir === q.dir && o.trip.d / o.trip.speed < gap)) continue;
     const here = t.stops[q.to], fare = t.fares[l.kind];
     let room = cfg.seats - riders.length, took = 0;
     for (const p of (waiting.get(here.id) ?? []).sort((a, b) => a.ride!.since - b.ride!.since)) {
       const leg = p.ride?.legs[0];
-      if (!leg || p.ride!.car !== undefined || leg.line !== l.id || Math.sign(l.stops.indexOf(leg.to) - i) !== q.dir || fare > p.wallet) continue;
+      if (!leg || p.ride!.car !== undefined || leg.line !== l.id || (!l.loop && Math.sign(l.stops.indexOf(leg.to) - i) !== q.dir) || fare > p.wallet) continue;
       if (room < 1) { if (!p.ride!.missed) { p.ride!.missed = true; l.today.left++; } continue; }
       room--; took++;
       p.ride!.car = q.id; p.wallet -= fare;

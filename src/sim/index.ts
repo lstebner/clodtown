@@ -12,7 +12,7 @@ export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { isKnown, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait } from './plans';
 export { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomRate, roomsOf, timesOf, venueOf, visitorNews } from './travel';
-export { cornerName, crowds, footfall, headway, inService, joinPrice, legTrip, lineCost, lineOf, linePath, linesAt, lineRefund, lineStatus, stopPrice, stopRefund, stopWait, transitOpen, transitWord } from './transit';
+export { cornerName, crowds, footfall, headway, inService, joinPrice, legTrip, lineCost, lineOf, linePath, linesAt, lineRefund, lineStatus, loopPath, loopPrice, loopRefund, stopPrice, stopRefund, stopWait, transitOpen, transitWord } from './transit';
 export { cashText, notables, type Notable } from './cards';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {

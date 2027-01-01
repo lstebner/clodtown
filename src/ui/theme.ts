@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -358,6 +358,21 @@ export const WEATHER: Record<Weather, { icon: string; label: string }> = {
 };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
 export const SHIRTS = ['#e4572e', '#1b998b', '#f6ae2d', '#5b5fc7', '#d6498f', '#2d9cdb', '#7a9e1f', '#a0522d'];
+/** Arrowheads along a path, every few blocks, for lines that only go one way. */
+export function arrowsAlong(pts: Point[], way: 1 | -1, every = 3): { x: number; y: number; turn: number }[] {
+  const out = []; let left = every / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], n = Math.hypot(b.x - a.x, b.y - a.y);
+    for (; left < n; left += every) out.push({ x: a.x + ((b.x - a.x) * left) / n, y: a.y + ((b.y - a.y) * left) / n, turn: Math.atan2((b.y - a.y) * way, (b.x - a.x) * way) });
+    left -= n;
+  }
+  return out;
+}
+/** Cuts a path into dashes, for a stretch that isn't there yet. */
+export const dashesAlong = (pts: Point[], on = 0.35, off = 0.3): [Point, Point][] => pts.slice(1).flatMap((b, i) => {
+  const a = pts[i], n = Math.hypot(b.x - a.x, b.y - a.y), at = (d: number) => ({ x: a.x + ((b.x - a.x) * d) / n, y: a.y + ((b.y - a.y) * d) / n });
+  return Array.from({ length: Math.ceil(n / (on + off)) }, (_, k): [Point, Point] => [at(k * (on + off)), at(Math.min(n, k * (on + off) + on))]);
+});
 export const shirt = (id: number) => SHIRTS[id % SHIRTS.length];
 
 /** 0 at midday, 1 in the dead of night. */

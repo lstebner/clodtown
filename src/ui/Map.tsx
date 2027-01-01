@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   SPEEDS,
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { isPhone, isTouch, onSim, pickCorner, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 import { Laying, LayerSwitch } from './Transit';
@@ -122,7 +122,9 @@ function Lines() {
   const corners: Point[] = [], trips = l.adding ? footfall(s) : new Map<string, number>(), most = Math.max(0, ...trips.values()), near = (p: Point) => trips.get(`${p.x},${p.y}`) ?? 0;
   if (l.adding) for (let y = Math.max(LAND.r0, view.r0); y <= Math.min(LAND.r1, view.r1); y++) for (let x = Math.max(LAND.c0, view.c0); x <= Math.min(LAND.c1, view.c1); x++) if (!stopWait(s, l.kind, x, y)) corners.push({ x, y });
   return <div class="lines">
-    <svg aria-hidden="true">{t.lines.filter((q) => q.kind === l.kind).map((q) => { const off = (q.colour - 2) * 0.022, pts = linePath(s, q).map((p) => px({ x: p.x + off, y: p.y + off })); return <polyline key={q.id} points={pts.map((p) => `${p.x},${p.y}`).join(' ')} stroke={LINE_COLOURS[q.kind][q.colour]} opacity={line && line !== q ? 0.3 : 1} />; })}</svg>
+    <svg aria-hidden="true">{t.lines.filter((q) => q.kind === l.kind).map((q) => { const off = (q.colour - 2) * 0.022, pts = linePath(s, q).map((p) => px({ x: p.x + off, y: p.y + off })); return <g key={q.id} opacity={line && line !== q ? 0.3 : 1}><polyline points={pts.map((p) => `${p.x},${p.y}`).join(' ')} stroke={LINE_COLOURS[q.kind][q.colour]} />
+      {q === line && l.closing && <polyline class="closing" points={loopPath(s, q).map((p) => px({ x: p.x + off, y: p.y + off })).map((p) => `${p.x},${p.y}`).join(' ')} />}
+      {q.loop && arrowsAlong(linePath(s, q), q.loop).map((a, i) => { const p = px({ x: a.x + off, y: a.y + off }); return <path key={i} d="M-5 -7L7 0L-5 7z" fill="#fff" stroke={LINE_COLOURS[q.kind][q.colour]} stroke-width="2" transform={`translate(${p.x} ${p.y}) rotate(${(a.turn * 180) / Math.PI})`} />; })}</g>; })}</svg>
     {corners.map((p) => <button key={`${p.x},${p.y}`} class={`corner b${busyness(near(p), most)} ${l.spot?.x === p.x && l.spot.y === p.y ? 'on' : ''}`} style={at(p)} title={`$${stopPrice(s, l.kind, l.line, p).toLocaleString('en-US')}, ${near(p)} trips a day nearby`} aria-label={`Build at ${cornerName(s, p)}, ${near(p)} trips a day nearby`} onClick={() => pickCorner(p.x, p.y)}>+</button>)}
     {stops.map((q) => q.kind === l.kind && <button key={q.id} class={`stopdot ${l.stop === q.id ? 'on' : ''}`} style={{ ...at(q), '--c': LINE_COLOURS[q.kind][linesAt(s, q.id)[0]?.colour ?? 0] }} title={cornerName(s, q)} aria-label={`${cornerName(s, q)}, ${waiting!.get(q.id) ?? 0} waiting`} onClick={() => pickCorner(q.x, q.y)}>{waiting!.get(q.id) || ''}</button>)}
   </div>;

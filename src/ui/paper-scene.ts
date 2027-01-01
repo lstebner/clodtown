@@ -2,10 +2,10 @@
 import * as T from 'three';
 import {
   BIKE_FROM, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
-  lineOf, linePath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
+  lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
@@ -371,7 +371,7 @@ export class PaperScene {
   get deck() { return ui.layer?.kind === 'subway' ? 1.5 : 0.25; }
   private syncLines(s: GameState) {
     // Lines are drawn wider from far away, in steps so that they aren't made again with every turn of the wheel.
-    const t = s.transit, y = ui.layer, far = 1.4 ** Math.max(0, Math.round(Math.log(64 / this.view.unit) / Math.log(1.4))), key = t && y ? `${far},${y.kind},${y.line},${y.stop},${t.rev},${this.owned}` : '';
+    const t = s.transit, y = ui.layer, far = 1.4 ** Math.max(0, Math.round(Math.log(64 / this.view.unit) / Math.log(1.4))), key = t && y ? `${far},${y.kind},${y.line},${y.stop},${y.closing},${t.rev},${this.owned}` : '';
     if (key === this.linesKey) return;
     this.linesKey = key; this.dots = []; for (const q of [...this.lines.children]) { this.drop(q, true); ((q as T.Mesh).material as T.Material).dispose(); }
     if (!t || !y) return;
@@ -380,14 +380,18 @@ export class PaperScene {
     for (const l of t.lines) {
       if (l.kind !== y.kind) continue;
       const off = (l.colour - 2) * 0.24 * far, pts = linePath(s, l), wide = (y.kind === 'bus' ? 0.5 : 0.85) * far, pos: number[] = [], on = !y.line || y.line === l.id;
-      pts.forEach((b, i) => {
-        if (!i) return;
+      const strip = (a: Point, b: Point, into = pos, w = wide) => {
         // Each stretch is a flat strip, a little too long so that corners meet.
-        const a = pts[i - 1], n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = ((b.x - a.x) / n) * (wide / 2), uz = ((b.y - a.y) / n) * (wide / 2), p = [[a, -1, -1], [b, 1, -1], [b, 1, 1], [a, -1, -1], [b, 1, 1], [a, -1, 1]] as const;
-        for (const [q, k, j] of p) pos.push(q.x * PITCH + off + ux * k - uz * j, 0, q.y * PITCH + off + uz * k + ux * j);
-      });
+        const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = ((b.x - a.x) / n) * (w / 2), uz = ((b.y - a.y) / n) * (w / 2), p = [[a, -1, -1], [b, 1, -1], [b, 1, 1], [a, -1, -1], [b, 1, 1], [a, -1, 1]] as const;
+        for (const [q, k, j] of p) into.push(q.x * PITCH + off + ux * k - uz * j, 0, q.y * PITCH + off + uz * k + ux * j);
+      };
+      pts.forEach((b, i) => { if (i) strip(pts[i - 1], b); });
       const q = add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), LINE_COLOURS[l.kind][l.colour], this.deck + (on ? 0.02 : 0), on ? 5 : 4, !on);
       (q.material as T.Material).side = T.DoubleSide;
+      const flat = (at: number[], color: string, h: number, order: number) => { (add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(at, 3)), color, this.deck + h, order, !on).material as T.Material).side = T.DoubleSide; };
+      if (y.closing && y.line === l.id) { const dashes: number[] = []; for (const [a, b] of dashesAlong(loopPath(s, l), 0.16 * far, 0.2 * far)) strip(a, b, dashes, wide * 1.3); flat(dashes, '#ffc629', 0.04, 5.5); }
+      // White heads with an edge in the line's own colour, wider than the line so that they can be told from far away.
+      if (l.loop) for (const [size, color, h] of [[1.35, LINE_COLOURS[l.kind][l.colour], 0.03], [0.85, '#ffffff', 0.05]] as const) { const heads: number[] = [], k = Math.max(wide, 0.6 * far) * size; for (const a of arrowsAlong(pts, l.loop)) { const cx = a.x * PITCH + off, cz = a.y * PITCH + off, c = Math.cos(a.turn) * k, d = Math.sin(a.turn) * k; heads.push(cx + c, 0, cz + d, cx - c - d * 0.9, 0, cz - d + c * 0.9, cx - c + d * 0.9, 0, cz - d - c * 0.9); } flat(heads, color, h, 5 + h * 10); }
     }
     for (const q of Object.values(t.stops)) {
       if (q.kind !== y.kind) continue;

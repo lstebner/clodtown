@@ -112,7 +112,7 @@ export type TransitKind = 'bus' | 'subway';
 export interface Stop { id: number; kind: TransitKind; x: number; y: number; today: number; last: number }
 /** rides: people who got on. in: their fares. out: what it cost to run, which is paid at midnight. left: people who gave up waiting or found no room. */
 export interface LineDay { rides: number; in: number; out: number; left: number }
-export interface Line { id: number; kind: TransitKind; colour: number; name: string; /** In the order they are called at. Every vehicle goes to the end and back. */ stops: number[]; /** Buses or trains. */ cars: number; today: LineDay; last: LineDay }
+export interface Line { id: number; kind: TransitKind; colour: number; name: string; /** In the order they are called at. Every vehicle goes to the end and back, unless it is a loop. */ stops: number[]; /** Joins the last stop to the first. Everything then goes round one way: 1 in the order of `stops`, -1 against it. */ loop?: 1 | -1; /** Buses or trains. */ cars: number; today: LineDay; last: LineDay }
 /** A bus or train. `to` is the stop it is heading for, or standing at. */
 export interface Car { id: number; line: number; to: number; dir: 1 | -1; pos: Point; trip: Trip | null; until: number; pace?: number }
 export interface Transit {
@@ -223,6 +223,7 @@ export type Command =
   | { type: 'closeLine'; id: number }
   | { type: 'renameLine'; id: number; name: string }
   | { type: 'setCars'; id: number; cars: number }
+  | { type: 'setLoop'; id: number; /** Which way round, or 0 to go there and back. */ loop: 1 | -1 | 0 }
   | { type: 'setFare'; kind: TransitKind; fare: number }
   | { type: 'acceptOrder'; id: number }
   | { type: 'declineOrder'; id: number };

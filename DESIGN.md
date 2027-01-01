@@ -188,6 +188,10 @@ The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `co
 - **Spacing:** bus stops are at least 2 blocks apart and stations at least 3.
 - **Buses keep to the roads** and brake for ducks. **Trains run straight** between stations, more than twice as fast, and
   are only seen on the subway map. Both run from 5:00 to midnight, along the line and back.
+- **Loops:** any line with three stops or more can be joined end to end, and undone again. Everything on it then goes round
+  one way, which the player can reverse. Going both ways would mean longer waits. Joining is free for buses. Trains need the
+  last stretch of tunnel, at the usual price and refund. On a ring of stops the wait is much shorter. On a straight street a
+  loop loses riders, because going one stop back means nearly a whole lap, and people count that when they choose.
 - **Choosing to ride:** people compare the whole trip, walking to the stop, waiting and riding, with walking or cycling
   all the way. Waiting is more tiring than riding, and rain and snow make walking worse. Trips under 3 blocks are always
   on foot. Each person puts their own value on the effort saved, and never spends more than a small part of their wallet
@@ -455,6 +459,7 @@ Settled with Luke. Ask before going against one.
 | How fast is normal speed? | A little slower than it first was, so that the player can see what is going on. The old normal is now Fast. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
 | Where will it be released? | iOS, Android, the web and desktop. |
+| Do buses and trains go in loops? | Only if the player joins a line up. There and back suits a straight street, and a loop suits a ring. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 
