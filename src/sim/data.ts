@@ -1,5 +1,5 @@
 import { BUILD_SCALE, WAGES } from './config';
-import type { Category, Good, ModKey, Season, Shift, Tag } from './types';
+import type { Category, Good, ModKey, Season, Shift, Tag, Paint } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
   strawberry: { name: 'strawberries', price: 5, food: true, fruit: true },
@@ -27,6 +27,8 @@ export const GOODS: Record<Good, { name: string; price: number; food?: boolean; 
   wine: { name: 'wine', price: 30 },
 };
 export const ALL_GOODS = Object.keys(GOODS) as Good[];
+/** Colours for walls and roofs. Only looks, so they are free and can be changed at any time. */
+export const PAINTS: Paint[] = ['white', 'cream', 'yellow', 'orange', 'brick', 'red', 'pink', 'plum', 'navy', 'blue', 'teal', 'green', 'sage', 'wood', 'slate'];
 const FOODS = ALL_GOODS.filter((g) => GOODS[g].food);
 const FRUIT = ALL_GOODS.filter((g) => GOODS[g].fruit);
 

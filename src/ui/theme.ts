@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, type Category, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -296,6 +296,17 @@ export const withTrim = (pic: string, cat: Category, level: number) =>
   level < 2 ? pic : [' ' + TRIM[cat].roof[level > 2 ? 1 : 0], ...pic.split('\n').slice(-4), ...(level > 2 ? [' ' + TRIM[cat].front] : [])].join('\n');
 
 /** Structures whose colour differs from their category. */
+/** Structures with no walls to paint, and those with no roof or trim. A test checks these against the models. */
+const NO_WALLS = ['camp', 'park', 'statue', 'monument', 'fairground', 'wind'], NO_TRIM = ['camp', 'park', 'statue', 'wind', 'mushroom'];
+/** What can be painted. A lake only has a boathouse from level 2, and the panels of a big solar farm leave no room for its shed. */
+export const paintable = (x: { def: string; level: number }): PaintPart[] => ((x.def === 'lake' && x.level < 2) || (x.def === 'solar' && x.level > 2) ? [] : [...(NO_WALLS.includes(x.def) ? [] : ['wall' as const]), ...(NO_TRIM.includes(x.def) ? [] : ['trim' as const])]);
+/** What the sim's colour names look like. */
+export const PAINT: Record<Paint, string> = {
+  white: '#fdfaf1', cream: '#f6e0b4', yellow: '#f3c553', orange: '#ee8d3c', brick: '#d4694a', red: '#c0443f', pink: '#eaa0ae',
+  plum: '#9674b0', navy: '#40527f', blue: '#5b90b8', teal: '#5bb3a4', green: '#4f9768', sage: '#a8c3a0', wood: '#b0845a', slate: '#7f8ba0',
+};
+/** The background of a structure's tile. Painted walls show on it, paled so that the writing stays readable. */
+export const tileColor = (x: Structure, frozen = false) => (x.paint?.wall ? `color-mix(in srgb, ${PAINT[x.paint.wall]} 62%, #fff)` : colorOf(x.def, STRUCTURES[x.def].category, frozen));
 export const colorOf = (def: string, cat: Category, frozen = false) => (def === 'camp' ? '#d8cfa8' : def === 'lake' ? (frozen ? '#e3f2f8' : '#86cdee') : CATEGORY[cat].color);
 /** Water that ripples, with an o for each swimmer and a line for each angler. */
 export function lakeArt(beat: number, people: ('swim' | 'fish' | 'skate')[], frozen: boolean): string {

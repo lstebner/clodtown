@@ -119,6 +119,9 @@ The panel warns before the only open depot is closed.
 **Neighbours.** A structure affects the blocks around it, diagonals included. Parks and lakes help, factories hurt.
 Looks affect where people choose to live and shop, how happy they are, and the rating.
 
+**Colours.** The player can repaint the walls, and the roof and trim, of anything that has them. It is free and instant, and
+changes nothing but the look. One button paints every other building of that type to match.
+
 **Combos** are hidden pairs that do better side by side. Both benefit. Finding one announces it.
 
 ## People
@@ -351,6 +354,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
   the same, and is left out where a road needs the room.
 - Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
+- Recipes ask the model for their wall and roof colours (`wall` and `trim` in `paper-kit.ts`), which is where paint replaces
+  them. `paintable` in `theme.ts` says which buildings have either.
 - The map loads separately, so the classic map never downloads the 3D library.
 - It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
   quality by itself, a step at a time.
@@ -429,8 +434,7 @@ In this order, agreed with Luke:
 **Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
 their own map layer that the player builds out.
 
-**Not yet placed in the order: customizing buildings.** The player can change how a building looks, with colour
-changes, skins, or both. How far this goes is still open.
+**Customizing buildings:** colours are done, see [Building](#building). Whether to add whole skins as well is still open.
 
 **On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
 

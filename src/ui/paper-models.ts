@@ -34,12 +34,12 @@ const bunting = (m: Model, y: number, z: number, w: number) => { const n = Math.
 function canopy(m: Model, a: string, b: string, h = 2.9) {
   const n = 7, w = 6, d = 3.3, z = -1.2, at = (i: number) => { const t = Math.PI * (0.12 + (0.76 * i) / n); return [-Math.cos(t) * (w / 2) / Math.cos(0.12 * Math.PI), Math.sin(t) * 1.5 - 0.55] as const; };
   for (const x of [-2.85, 2.85]) for (const q of [z - d / 2 + 0.2, z + d / 2 - 0.2]) m.box(x, Y, q, 0.18, h, 0.18, C.white);
-  for (let i = 0; i < n; i++) { const [x0, y0] = at(i), [x1, y1] = at(i + 1); m.box((x0 + x1) / 2, Y + h + (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0) + 0.06, 0.1, d, i % 2 ? b : a, { rz: Math.atan2(y1 - y0, x1 - x0) }); }
+  for (let i = 0; i < n; i++) { const [x0, y0] = at(i), [x1, y1] = at(i + 1); m.box((x0 + x1) / 2, Y + h + (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0) + 0.06, 0.1, d, i % 2 ? b : m.trim(a), { rz: Math.atan2(y1 - y0, x1 - x0) }); }
 }
 /** A name board above a shop front, with the front it belongs to. */
 function shop(m: Model, name: SignName, wall: string, trim: string, o: { w?: number; d?: number; h?: number; awning?: string; z?: number } = {}) {
   const w = o.w ?? 4.8, d = o.d ?? 3.7, h = o.h ?? 2.3, z = o.z ?? -0.7, front = z + d / 2;
-  m.walls(0, Y, z, w, h, d, wall).box(0, Y, z, w + 0.1, 0.5, d + 0.1, trim).parapet(0, Y + h, z, w, d, trim);
+  m.walls(0, Y, z, w, h, d, wall).box(0, Y, z, w + 0.1, 0.5, d + 0.1, m.trim(trim)).parapet(0, Y + h, z, w, d, trim);
   for (const q of [-1, 1]) m.win(q * w * 0.31, Y + 1.25, front, w * 0.29, 1.05, 0, { lit: true });
   m.win(w / 2, Y + 1.3, z, d * 0.45, 0.95, HALF, { lit: true }).win(-w / 2, Y + 1.3, z, d * 0.45, 0.95, -HALF, { lit: true });
   m.door(0, Y, front, trim);
@@ -51,7 +51,7 @@ function shop(m: Model, name: SignName, wall: string, trim: string, o: { w?: num
 function works(m: Model, name: SignName, wall: string, roof: string, level: number, o: { stacks?: number; door?: string } = {}) {
   const teeth = Math.min(4, level + 1), w = 5.4;
   m.walls(0, Y, -0.9, w, 2.4, 3.8, wall);
-  for (let i = 0; i < teeth; i++) { const x = ((i + 0.5) / teeth - 0.5) * w, a = w / teeth; m.shape([[-a / 2, 0], [a / 2, 0], [a / 2, 1.05]], x, Y + 2.4, -0.9, 3.9, roof).win(x + a / 2 - 0.02, Y + 2.88, -0.9, 3, 0.6, HALF, { lit: true, bars: false }); }
+  for (let i = 0; i < teeth; i++) { const x = ((i + 0.5) / teeth - 0.5) * w, a = w / teeth; m.shape([[-a / 2, 0], [a / 2, 0], [a / 2, 1.05]], x, Y + 2.4, -0.9, 3.9, m.trim(roof)).win(x + a / 2 - 0.02, Y + 2.88, -0.9, 3, 0.6, HALF, { lit: true, bars: false }); }
   m.box(-1.3, Y, 1.02, 1.7, 1.8, 0.14, o.door ?? C.yellow).box(-1.3, Y, 1.08, 1.4, 1.6, 0.12, C.white);
   for (const x of [0.7, 1.9]) m.win(x, Y + 1.2, 1, 0.85, 0.85);
   m.facade(0, -0.9, w, 3.8, Y + 1.2, 0, 0.8, 0.8, { sides: 2 });
@@ -119,13 +119,13 @@ const RECIPES: Record<string, Recipe> = {
   },
   treefarm(m, lv) { m.walls(-1.9, Y, -2.2, 1.9, 1.5, 1.5, C.wood).gable(-1.9, Y + 1.5, -2.2, 2.3, 0.9, 1.9, C.wood, C.green).door(-1.9, Y, -1.45, C.white, 0.7, 1.1); for (let i = 0; i < 3 + lv; i++) m.cyl(0.3 + (i % 3) * 0.5 + (i > 2 ? 0.25 : 0), Y + (i > 2 ? 0.4 : 0), -2.2, 0.24, 0.24, 1.5, C.wood, { rx: HALF, seg: 8 }); if (lv > 2) m.tree(2.5, -2.2, 3.2, 'pine'); },
   mushroom(m, lv) {
-    for (let i = 0; i < Math.min(3, lv + 1); i++) { const x = -2 + i * 2; m.cyl(x, Y - 0.75, -1.9, 0.85, 0.85, 2.1, pick(i, C.sage, C.kraft, C.sage), { rx: HALF, glow: MARK.lantern }).cyl(x, Y - 0.05, -0.82, 0.38, 0.38, 0.06, C.dark, { rx: HALF }); }
+    for (let i = 0; i < Math.min(3, lv + 1); i++) { const x = -2 + i * 2; m.cyl(x, Y - 0.75, -1.9, 0.85, 0.85, 2.1, m.wall(pick(i, C.sage, C.kraft, C.sage)), { rx: HALF, glow: MARK.lantern }).cyl(x, Y - 0.05, -0.82, 0.38, 0.38, 0.06, C.dark, { rx: HALF }); }
     m.cut('mushroom', 2.4, Y, -1.8, 1.5 + lv * 0.4);
   },
   pasture(m, lv) { m.walls(-1.7, Y, -2.2, 2.3, 1.4, 1.5, C.white).gable(-1.7, Y + 1.4, -2.2, 2.7, 1, 1.9, C.white, C.red).box(-1.7, Y, -1.42, 1, 1, 0.1, C.red); fence(m, -2.9, 2.9, 2.85, C.wood); for (let i = 0; i < lv + 1; i++) m.cyl(0.6 + i * 0.75, Y, -2.2, 0.4, 0.4, 0.7, C.yellow, { rz: HALF, seg: 10 }); if (lv > 2) m.tree(2.4, -1.6, 2.4); },
   greenhouse(m, lv) {
-    const h = 2 + lv * 0.25, w = 5.8, rib = C.white;
-    m.box(0, Y, -0.1, w, 0.35, 5.4, C.brick);
+    const h = 2 + lv * 0.25, w = 5.8, rib = m.trim(C.white);
+    m.box(0, Y, -0.1, w, 0.35, 5.4, m.wall(C.brick));
     for (let i = 0; i <= 4; i++) { const x = (i / 4 - 0.5) * w; for (const z of [-2.75, 2.55]) m.box(x, Y, z, 0.12, h, 0.12, rib); for (const q of [-1, 1]) m.box(x, Y + h + 0.6, -0.1 + q * 1.33, 0.1, 0.1, 2.95, rib, { rx: q * 0.44 }); }
     for (const [y, z] of [[h, -2.75], [h, 2.55], [h + 1.25, -0.1], [h * 0.55, -2.75]]) m.box(0, Y + y, z, w, 0.12, 0.12, rib);
     m.box(0, Y + 0.3, -2.8, w, h - 0.3, 0.06, C.glass, { glow: 0.5 });
@@ -144,7 +144,7 @@ const RECIPES: Record<string, Recipe> = {
   // ---- food and shops
   stand(m, lv) {
     const w = 3 + lv * 0.7; for (const x of [-w / 2, w / 2]) for (const z of [-1.2, 0.5]) m.box(x, Y, z, 0.14, 2, 0.14, C.white);
-    m.awning(0, Y + 2, -1.3, w + 0.5, C.green, C.white, 2.4).box(0, Y, 0.5, w, 0.85, 0.7, C.wood).box(0, Y, -1.25, w, 1.9, 0.1, C.cream, { glow: MARK.lantern });
+    m.awning(0, Y + 2, -1.3, w + 0.5, C.green, C.white, 2.4).box(0, Y, 0.5, w, 0.85, 0.7, m.wall(C.wood)).box(0, Y, -1.25, w, 1.9, 0.1, C.cream, { glow: MARK.lantern });
     ['strawberry', 'corn', 'pumpkin', 'carrot', 'melon'].slice(0, 3 + (lv > 1 ? 2 : 0)).forEach((g, i, a) => m.ball(((i + 0.5) / a.length - 0.5) * (w - 0.3), Y + 0.92, 0.5, 0.24, GOOD_COLOR[g as Good]).ball(((i + 0.5) / a.length - 0.5) * (w - 0.3) + 0.24, Y + 0.9, 0.68, 0.18, GOOD_COLOR[g as Good]));
     m.sign('stand', 0, Y + 2.25, -0.2, 0.95); crates(m, -2.7, 1.9, 1 + lv); m.cut('flowers', 2.2, Y, 2.2, 0.7); if (lv > 2) m.cut('pumpkin', 2.5, Y, -1, 2);
   },
@@ -164,10 +164,10 @@ const RECIPES: Record<string, Recipe> = {
     crates(m, -2.7, 2.2, 1 + lv); m.cut('wheat', 1.9, Y, 2.4, 0.9).cut('wheat', 2.5, Y, 2.3, 0.8); if (lv > 2) parasol(m, 1.1, 2.6, C.orange);
   },
   skatepark(m, lv) {
-    const ramp = (x: number, z: number, d: number, q: number, h: number) => { const arc = Array.from({ length: 7 }, (_, i): [number, number] => { const a = (i / 6) * HALF; return [q * (0.35 + 1.25 * (1 - Math.sin(a))), h * (1 - Math.cos(a))]; }); m.shape([[0, 0], ...arc, [0, h]], x, Y + 0.06, z, d, C.metal).box(x + q * 0.36, Y + 0.02 + h, z, 0.1, 0.08, d, C.red, { plain: true }); };
+    const ramp = (x: number, z: number, d: number, q: number, h: number) => { const arc = Array.from({ length: 7 }, (_, i): [number, number] => { const a = (i / 6) * HALF; return [q * (0.35 + 1.25 * (1 - Math.sin(a))), h * (1 - Math.cos(a))]; }); m.shape([[0, 0], ...arc, [0, h]], x, Y + 0.06, z, d, C.metal).box(x + q * 0.36, Y + 0.02 + h, z, 0.1, 0.08, d, m.trim(C.red), { plain: true }); };
     m.box(0, Y, 0, 6, 0.06, 5.8, '#d5dae0'); ramp(-2.9, 0.2, 3.4, 1, 1.25 + lv * 0.15); ramp(2.9, 0.2, 3.4, -1, 1.25 + lv * 0.15);
     m.shape([[-1, 0], [-0.45, 0.5], [0.45, 0.5], [1, 0]], 0, Y + 0.06, 0.1, 1.3, C.teal).box(0, Y + 0.45, 1.9, 1.7, 0.08, 0.08, C.yellow, { plain: true }); for (const x of [-0.7, 0.7]) m.box(x, Y, 1.9, 0.08, 0.5, 0.08, C.dark);
-    m.box(0, Y, -2.6, 5.2, 1.5, 0.2, C.plum).sign('skatepark', 0, Y + 1.5, -2.5, 1); [C.yellow, C.teal, C.pink, C.orange].forEach((c, i) => m.ball(-1.9 + i * 1.25, Y + 0.75, -2.5, 0.32, c)); m.cut('star', 0, Y + 0.3, -2.42, 0.9);
+    m.box(0, Y, -2.6, 5.2, 1.5, 0.2, m.wall(C.plum)).sign('skatepark', 0, Y + 1.5, -2.5, 1); [C.yellow, C.teal, C.pink, C.orange].forEach((c, i) => m.ball(-1.9 + i * 1.25, Y + 0.75, -2.5, 0.32, c)); m.cut('star', 0, Y + 0.3, -2.42, 0.9);
     if (lv > 1) { ramp(-2.4, -1.95, 0.8, 1, 0.9); ramp(2.4, -1.95, 0.8, -1, 0.9); m.box(-2.2, Y, 2.6, 1.1, 0.4, 0.4, C.wood); m.box(2.2, Y, 2.6, 1.1, 0.4, 0.4, C.wood); }
     if (lv > 2) canopy(m, C.plum, C.white, 3.1);
   },
@@ -272,7 +272,7 @@ const RECIPES: Record<string, Recipe> = {
     else { m.box(1.6, Y, -1.7, 2.9, 0.4, 2.5, C.white).box(1.6, Y + 0.4, -1.7, 2.7, 2.1, 2.3, C.glass, { glow: 0.5 }).gable(1.6, Y + 2.5, -1.7, 2.9, 0.8, 2.6, C.glass, C.white, true); for (const x of [0.25, 1.15, 2.05, 2.95]) m.box(x, Y + 0.4, -0.53, 0.08, 2.1, 0.06, C.white); m.cut('giraffe', 1.5, Y + 0.15, -0.44, 2.35).cut('bush', 2.5, Y + 0.1, -0.42, 0.7); }
     if (lv > 1) { pen(-2, 0.75, 1.8, 1.2, '#dff0f6'); m.sheetAt(-2.3, Y + 0.1, 0.75, 0.9, 0.8, '#ffffff', MARK.water); for (const [x, z, h] of [[-1.7, 0.6, 0.75], [-1.35, 0.85, 0.65], [-2.5, 0.45, 0.6]]) m.cut('penguin', x, Y + 0.08, z, h); pen(2, 0.75, 1.8, 1.2, '#e3c98a'); m.cut('lion', 2, Y + 0.08, 0.7, 1.05); }
     else { m.cut('bush', -2.3, Y, 0.8, 0.8).cut('bush', 2.3, Y, 0.8, 0.8).cut('flowers', -1.5, Y, 1, 0.5); }
-    for (const x of [-1.25, 1.25]) m.box(x, Y, 2.65, 0.45, 2.1, 0.45, C.brick).box(x, Y + 2.1, 2.65, 0.6, 0.14, 0.6, C.cream); m.box(0, Y + 1.85, 2.65, 2.2, 0.2, 0.25, C.wood).sign('zoo', 0, Y + 1.95, 2.8, 1); fence(m, -2.9, -1.6, 2.75, C.wood); fence(m, 1.6, 2.9, 2.75, C.wood);
+    for (const x of [-1.25, 1.25]) m.box(x, Y, 2.65, 0.45, 2.1, 0.45, m.wall(C.brick)).box(x, Y + 2.1, 2.65, 0.6, 0.14, 0.6, m.trim(C.cream)); m.box(0, Y + 1.85, 2.65, 2.2, 0.2, 0.25, C.wood).sign('zoo', 0, Y + 1.95, 2.8, 1); fence(m, -2.9, -1.6, 2.75, C.wood); fence(m, 1.6, 2.9, 2.75, C.wood);
   },
   sweets(m, lv) {
     const s = shop(m, 'sweets', C.pink, C.white, { w: 4.4, awning: C.plum });
@@ -313,7 +313,7 @@ const RECIPES: Record<string, Recipe> = {
     if (lv > 2) for (const x of [-2.4, 2.4]) m.cyl(x, Y + h + 0.38, 0.6, 0.35, 0.2, 0.5, C.dark).cyl(x, Y + h + 0.85, 0.6, 0.3, 0.3, 0.1, '#fff2c4', { glow: 1 });
   },
   sports(m, lv) {
-    const R = 2.9; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; if (Math.sin(a) > 0.8) continue; for (let t = 0; t < 1 + lv; t++) m.box(Math.cos(a) * (R - 0.35 + t * 0.12), Y + t * 0.75, -0.3 + Math.sin(a) * (R - 0.55 + t * 0.12), 0.7, 0.75, 1.25, pick(i + t, C.blue, C.white, C.red), { ry: -a }); }
+    const R = 2.9; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; if (Math.sin(a) > 0.8) continue; for (let t = 0; t < 1 + lv; t++) m.box(Math.cos(a) * (R - 0.35 + t * 0.12), Y + t * 0.75, -0.3 + Math.sin(a) * (R - 0.55 + t * 0.12), 0.7, 0.75, 1.25, pick(i + t, m.wall(C.blue), C.white, m.trim(C.red)), { ry: -a }); }
     m.cyl(0, Y, -0.3, 2.05, 2.05, 0.08, '#93c06a', { seg: 20 }).box(0, Y + 0.08, -0.3, 3, 0.03, 0.08, C.white).cyl(0, Y + 0.08, -0.3, 0.6, 0.6, 0.02, C.white, { seg: 16 });
     for (const [x, z] of [[-2.7, -2.7], [2.7, -2.7]]) m.box(x, Y, z, 0.16, 4.2 + lv * 0.4, 0.16, C.dark).box(x, Y + 4.1 + lv * 0.4, z + 0.1, 1.2, 0.7, 0.2, '#fff2c4', { glow: 1.1 });
     m.sign('sports', 0, Y + 0.7, 2.75, 1);
@@ -330,8 +330,8 @@ const RECIPES: Record<string, Recipe> = {
   themepark(m, lv) {
     const R = 2, cy = Y + 2.9; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; m.box(-1.3 + Math.cos(a) * R, cy + Math.sin(a) * R - 0.06, -1.9, 1.1, 0.12, 0.16, C.white, { rz: a + HALF, plain: true }); if (i % 2) m.box(-1.3 + Math.cos(a) * R, cy + Math.sin(a) * R - 0.65, -1.9, 0.55, 0.5, 0.55, pick(i >> 1, C.red, C.yellow, C.teal, C.plum), { glow: 0.4 }); if (i < 6) m.box(-1.3, cy - 0.04, -1.9, R * 2, 0.08, 0.08, C.metal, { rz: a, plain: true }); }
     for (const q of [-1, 1]) m.box(-1.3 + q * 0.7, Y, -1.6, 0.16, 3, 0.16, C.dark, { rz: q * 0.24, plain: true }); m.ball(-1.3, cy, -1.7, 0.25, C.yellow, 1);
-    const track = Array.from({ length: 15 }, (_, i) => [0.2 + i * 0.2, 1 + Math.abs(Math.sin(i * 0.62)) * (1.5 + lv * 0.5)]); track.forEach(([x, h], i) => { m.box(x, Y, -2.5 + (i % 2) * 0.02, 0.07, h, 0.07, C.white, { plain: true }); if (i) { const [a, b] = track[i - 1]; m.box((x + a) / 2, Y + (h + b) / 2, -2.5, Math.hypot(x - a, h - b) + 0.05, 0.12, 0.5, C.red, { rz: Math.atan2(h - b, x - a), plain: true }); } });
-    m.cyl(1.5, Y, 0.6, 1.2, 1.2, 1.2, C.white, { seg: 10, glow: MARK.lantern }).cyl(1.5, Y + 1.2, 0.6, 0.04, 1.5, 1.2, C.red, { seg: 10 }).shape([[0, 0], [0.7, -0.22], [0, -0.44]], 1.5, Y + 2.9, 0.6, 0.04, C.yellow);
+    const track = Array.from({ length: 15 }, (_, i) => [0.2 + i * 0.2, 1 + Math.abs(Math.sin(i * 0.62)) * (1.5 + lv * 0.5)]); track.forEach(([x, h], i) => { m.box(x, Y, -2.5 + (i % 2) * 0.02, 0.07, h, 0.07, C.white, { plain: true }); if (i) { const [a, b] = track[i - 1]; m.box((x + a) / 2, Y + (h + b) / 2, -2.5, Math.hypot(x - a, h - b) + 0.05, 0.12, 0.5, m.trim(C.red), { rz: Math.atan2(h - b, x - a), plain: true }); } });
+    m.cyl(1.5, Y, 0.6, 1.2, 1.2, 1.2, m.wall(C.white), { seg: 10, glow: MARK.lantern }).cyl(1.5, Y + 1.2, 0.6, 0.04, 1.5, 1.2, m.trim(C.red), { seg: 10 }).shape([[0, 0], [0.7, -0.22], [0, -0.44]], 1.5, Y + 2.9, 0.6, 0.04, C.yellow);
     for (const x of [-1.9, 1.9]) m.box(x, Y, 2.6, 0.5, 2, 0.5, pick(x + 2, C.yellow, C.teal)); m.sign('themepark', 0, Y + 1.75, 2.7, 1.05); bunting(m, 1.85, 2.5, 3.2); if (lv > 1) parasol(m, -2, 1, C.plum); if (lv > 2) m.cut('balloon', -2.4, Y + 1.6, 0.9, 2.6, { sway: 0.1 });
   },
 
@@ -366,7 +366,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   // The variant is 0 for an open field, or 1 to 4 for the fair of each season from spring.
   fairground(m, lv, v) {
-    fence(m, -2.9, -1.3, 2.85); fence(m, 1.3, 2.9, 2.85); for (const x of [-1.05, 1.05]) m.box(x, Y, 2.75, 0.3, 2.3, 0.3, C.red); m.box(0, Y + 2.2, 2.75, 2.5, 0.16, 0.3, C.white).sign('fairground', 0, Y + 2.3, 2.85, 0.95);
+    fence(m, -2.9, -1.3, 2.85); fence(m, 1.3, 2.9, 2.85); for (const x of [-1.05, 1.05]) m.box(x, Y, 2.75, 0.3, 2.3, 0.3, m.trim(C.red)); m.box(0, Y + 2.2, 2.75, 2.5, 0.16, 0.3, C.white).sign('fairground', 0, Y + 2.3, 2.85, 0.95);
     if (!v) { m.tree(-2.6, -2.5, 2.8).tree(2.6, -2.6, 3, 'tree2'); for (const [x, z] of [[-1.4, -1], [1.1, -0.2], [0, -2.3], [2.2, 1], [-2.2, 1.1]]) m.cut('flowers', x, Y, z, 0.55); return; }
     const colours = [[C.pink, C.green, C.cream], [C.red, C.yellow, C.blue], [C.orange, C.brick, C.kraft], [C.navy, C.teal, C.white]][v - 1];
     const tent = (x: number, z: number, r: number, i: number) => { const c = colours[i % 3]; m.cyl(x, Y, z, r, r, 1.15, C.white, { seg: 10, glow: MARK.lantern }).cyl(x, Y + 1.15, z, 0.05, r * 1.25, r * 0.95, c, { seg: 10 }).shape([[0, 0], [0.6, -0.18], [0, -0.36]], x, Y + 1.6 + r * 0.95, z, 0.04, colours[(i + 1) % 3]).box(x, Y + 1, z, 0.05, 0.65 + r * 0.95, 0.05, C.dark); };
@@ -423,7 +423,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   dump(m, lv) {
     for (const [i, [x, z, r]] of ([[-1.6, -1.6, 1.4], [0.6, -2, 1.1], [1.9, -1, 0.9]] as const).entries()) m.cyl(x, Y, z, 0.15, r, r * (lv > 2 ? 0.7 : 1.05), pick(i, '#8b8468', '#9a8f72', '#7d7a5f'), { seg: 7 });
-    m.cut('trash', -1.3, Y + 0.3, -0.3, 1).cut('trash', 0.8, Y, -0.7, 0.9).walls(-1.9, Y, 1.2, 1.7, 1.4, 1.3, C.sage).box(-1.9, Y + 1.4, 1.2, 2, 0.14, 1.6, C.green).door(-1.9, Y, 1.86, C.dark, 0.6, 1.05).sign('dump', 0.4, Y + 1.1, 2.6, 0.8).box(0.4, Y, 2.55, 0.12, 1.2, 0.12, C.dark);
+    m.cut('trash', -1.3, Y + 0.3, -0.3, 1).cut('trash', 0.8, Y, -0.7, 0.9).walls(-1.9, Y, 1.2, 1.7, 1.4, 1.3, C.sage).box(-1.9, Y + 1.4, 1.2, 2, 0.14, 1.6, m.trim(C.green)).door(-1.9, Y, 1.86, C.dark, 0.6, 1.05).sign('dump', 0.4, Y + 1.1, 2.6, 0.8).box(0.4, Y, 2.55, 0.12, 1.2, 0.12, C.dark);
     for (let i = 0; i < lv; i++) m.box(1.6 + (i % 2) * 0.95, Y, 1 + (i > 1 ? 1 : 0), 0.8, 0.9, 0.8, pick(i, C.green, C.blue, C.yellow)); if (lv > 2) m.cut('tree', 2.6, Y, -2.4, 2.4, { season: true });
   },
 };

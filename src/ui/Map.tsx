@@ -3,7 +3,7 @@ import {
   BIKE_FROM, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, colorOf, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { isPhone, isTouch, onSim, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -35,7 +35,7 @@ function Tile({ x }: { x: Structure }) {
   return (
     <button
       class={`tile l${Math.min(3, x.level)} ${st.tone} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
-      style={{ ...spot(x.c, x.r), '--c': colorOf(x.def, d.category, seasonOf(s.time) === 'winter') }}
+      style={{ ...spot(x.c, x.r), '--c': tileColor(x, seasonOf(s.time) === 'winter') }}
       aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} title={`${x.name}${isCamp(x) ? '' : `, level ${x.level}${x.level >= topLevel(x) ? ' (top level)' : ''}`}. ${st.long}`}
       onClick={() => set({ selection: { kind: 'structure', id: x.id }, placing: null })}
     >

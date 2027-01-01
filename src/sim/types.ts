@@ -22,6 +22,11 @@ export interface Trip { pts: Point[]; len: number; d: number; speed: number }
 
 /** goods is the value of goods sent out minus goods received: bookkeeping, not cash. */
 export interface Ledger { in: number; out: number; goods: number; visits: number }
+export type Paint =
+  | 'white' | 'cream' | 'yellow' | 'orange' | 'brick' | 'red' | 'pink'
+  | 'plum' | 'navy' | 'blue' | 'teal' | 'green' | 'sage' | 'wood' | 'slate';
+export type PaintPart = 'wall' | 'trim';
+export type Coat = Partial<Record<PaintPart, Paint>>;
 export type FarmPhase = 'till' | 'plant' | 'grow' | 'harvest';
 export interface Farm { crop: Good; phase: FarmPhase; progress: number; harvests: number; compost: boolean }
 
@@ -51,6 +56,8 @@ export interface Structure {
   waits?: boolean;
   /** What an advertising agency is running. */
   campaign?: string;
+  /** Colours the player chose, instead of the ones it came with. */
+  paint?: Coat;
   /** What a camp is being turned into. */
   becomes?: string;
   today: Ledger; last: Ledger; total: number;
@@ -162,6 +169,8 @@ export type Command =
   | { type: 'setCrop'; id: number; crop: Good }
   | { type: 'setCampaign'; id: number; campaign: string | null }
   | { type: 'rename'; id: number; name: string }
+  | { type: 'paint'; id: number; part: PaintPart; /** Null goes back to what it came with. */ colour: Paint | null }
+  | { type: 'paintAll'; id: number; /** Gives every other structure of this type the same colours. */ }
   | { type: 'renameTown'; name: string }
   | { type: 'meet'; person: number }
   | { type: 'endGuide' }

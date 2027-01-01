@@ -2,7 +2,7 @@ import { blockOf, campWithRoom, isCamp } from './camp';
 import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
-import { ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
+import { ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
@@ -211,6 +211,18 @@ export function apply(s: GameState, cmd: Command): Result {
       return OK;
     }
     case 'rename': if (!x) return no('That structure is gone.'); x.name = cmd.name.trim().slice(0, 24) || defOf(x).name; return OK;
+    case 'paint': {
+      if (!x) return no('That structure is gone.');
+      if (cmd.colour && !PAINTS.includes(cmd.colour)) return no('There is no such colour.');
+      const coat = { ...x.paint, [cmd.part]: cmd.colour ?? undefined };
+      x.paint = coat.wall || coat.trim ? coat : undefined;
+      return OK;
+    }
+    case 'paintAll': {
+      if (!x) return no('That structure is gone.');
+      for (const q of index(s).structures) if (q.def === x.def) q.paint = x.paint && { ...x.paint };
+      return OK;
+    }
     case 'meet': if (p && s.guide) s.guide.met = true; return OK;
     case 'endGuide': s.guide = undefined; return OK;
     case 'renameTown': s.town = cmd.name.trim().slice(0, 24) || 'Modtown'; return OK;

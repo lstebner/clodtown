@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  addressOf, auraOf, LEVEL_SIZE, BRANCHES, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
+  addressOf, auraOf, LEVEL_SIZE, BRANCHES, PAINTS, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
-import { ART, CATEGORY, colorOf, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
+import { ART, CATEGORY, PAINT, colorOf, paintable, tileColor, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
 import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { lakePicture, lookAt } from './Map';
 import { Picture } from './Paper';
@@ -254,6 +254,19 @@ function FairSection() {
     <p class="hint">Every season brings a different fair in its middle month. While one is on, {Math.round((fair.draw - 1) * 100)}% more people visit the town.</p>
   </Section>;
 }
+/** Swatches for the walls and the roof. Painting is free, so it happens at a touch. */
+function Colours({ x }: { x: Structure }) {
+  const parts = paintable(x), same = index(st()).structures.filter((q) => q.def === x.def && q !== x && (q.paint?.wall !== x.paint?.wall || q.paint?.trim !== x.paint?.trim)).length;
+  if (!parts.length) return null;
+  return <Section title="Colours">
+    {parts.map((part) => { const label = part === 'wall' ? 'Walls' : 'Roof and trim', now = x.paint?.[part];
+      return <div class="paints" key={part} role="group" aria-label={label}><span>{label}</span>
+        <button class="swatch none" aria-pressed={!now} aria-label="As it came" title="As it came" onClick={() => send({ type: 'paint', id: x.id, part, colour: null })} />
+        {PAINTS.map((c) => <button key={c} class="swatch" style={{ '--c': PAINT[c] }} aria-pressed={now === c} aria-label={cap(c)} title={cap(c)} onClick={() => send({ type: 'paint', id: x.id, part, colour: c })} />)}
+      </div>; })}
+    {same > 0 && <p><button onClick={() => send({ type: 'paintAll', id: x.id })}>{same === 1 ? `Paint the other ${defOf(x).name} to match` : `Paint the other ${same} of this type to match`}</button></p>}
+  </Section>;
+}
 function StructurePanel({ x }: { x: Structure }) {
   const s = st(), d = defOf(x), ix = index(s), status = statusOf(s, x), staff = ix.staff.get(x.id) ?? [], homes = ix.homes.get(x.id) ?? [];
   const looks = Math.round(appealAt(s, x.c, x.r)), combo = COMBOS.find((c) => c.id === comboOf(s, x));
@@ -264,7 +277,7 @@ function StructurePanel({ x }: { x: Structure }) {
   const camp = isCamp(x), priced = (!!d.beds && !camp) || (!!d.venue && !d.venue.free) || !!d.rooms;
   return <>
     <NameField value={x.name} label="Structure name" save={(name) => send({ type: 'rename', id: x.id, name })} />
-    <div class="plate" style={{ '--c': colorOf(x.def, d.category) }}><Picture def={x.def} level={x.level} crop={x.farm?.crop}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></Picture></div>
+    <div class="plate" style={{ '--c': tileColor(x) }}><Picture def={x.def} level={x.level} crop={x.farm?.crop} coat={x.paint}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></Picture></div>
     <p class={`status ${status.tone}`}>{status.long}</p>
     {!isBuilt(x) && <p><SiteButtons x={x} /></p>}
     <p class="hint">{addressOf(s, x)}. {d.name}{isCamp(x) ? '' : `, level ${x.level}`}. {d.blurb}</p>
@@ -307,6 +320,7 @@ function StructurePanel({ x }: { x: Structure }) {
       <Section title="Neighbourhood">
         <p>{looks > 3 ? 'A lovely spot' : looks >= 0 ? 'A decent spot' : 'Not a pretty spot'}, looks {looks > 0 ? '+' : ''}{looks}. {combo ? `${combo.name} combo: 20% better.` : 'No combo here.'}</p>
       </Section>
+      <Colours x={x} />
       {isTop(x) && <Section title={special.name}><p>{special.text}</p></Section>}
       {camp && !x.upgrading && <Section title="Turn the camp into homes"><p>Build homes elsewhere and they will move out. Or build here for less than new, because the campers pitch in.</p>
         {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}, {timeText(upgradeTime(x, o.id))} to build</span></button>; })}

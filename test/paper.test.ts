@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRUCTURE_LIST, type Farm, type Good } from '../src/sim';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
+import { paintable } from '../src/ui/theme';
 import { foldField, foldSite, foldStructure, foldVehicle, hasRecipe, rowsOf } from '../src/ui/paper-models';
 
 // Drawing the real sheet of cut-outs needs a browser. Here every cut-out is a plain square.
@@ -25,6 +26,20 @@ describe('papercraft', () => {
   });
   it('folds every structure at every level, inside its block', () => {
     for (const d of STRUCTURE_LIST) for (let level = 1; level <= (d.levels ?? 3); level++) for (const variant of d.fair ? [0, 1, 2, 3, 4] : [0, 1, 2]) check(`${d.id} ${level}`, fold((m) => foldStructure(m, d.id, level, variant)));
+  });
+  it('knows which parts of each structure can be painted', () => {
+    for (const d of STRUCTURE_LIST) for (let level = 1; level <= (d.levels ?? 3); level++) {
+      const m = new Model(sheet, dice(4)); foldStructure(m, d.id, level, 0);
+      expect([...m.parts].sort(), `${d.id} ${level}`).toEqual(paintable({ def: d.id, level }).sort());
+    }
+  });
+  it('paints walls and roofs, and leaves everything else alone', () => {
+    const colours = (dye?: { wall?: string; trim?: string }) => { const m = new Model(sheet, dice(4), dye); foldStructure(m, 'diner', 1, 0); return [...m.done().card!.attributes.color.array]; };
+    const plain = colours(), wall = colours({ wall: '#123456' }), both = colours({ wall: '#123456', trim: '#654321' }), differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
+    expect(wall.length).toBe(plain.length);
+    expect(differ(plain, wall)).toBeGreaterThan(0);
+    expect(differ(plain, both)).toBeGreaterThan(differ(plain, wall));
+    expect(differ(plain, both)).toBeLessThan(plain.length * 0.8);
   });
   it('folds something for a structure it has never heard of', () => {
     check('unknown', fold((m) => foldStructure(m, 'aquadome', 1, 0)));

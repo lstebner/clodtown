@@ -235,7 +235,20 @@ export class Model {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private uv: number[] = []; private fold: number[] = []; private glow: number[] = [];
   private cpos: number[] = []; private cnor: number[] = []; private cuv: number[] = []; private ccut: number[] = [];
   top = 0.2;
-  constructor(private sheet: Sheet, public roll = dice(1)) {}
+  /** Which parts this model has that can be painted. */
+  parts = new Set<'wall' | 'trim'>();
+  private base?: Colour;
+  /** `dye` replaces the colours a recipe asks for on its walls and its roof. */
+  constructor(private sheet: Sheet, public roll = dice(1), private dye: { wall?: Colour; trim?: Colour } = {}) {}
+  /** The colour for a wall. Walls that came in different colours stay a little different once painted. */
+  wall(c: Colour): Colour {
+    this.parts.add('wall'); this.base ??= c;
+    if (!this.dye.wall || c === this.base) return this.dye.wall ?? c;
+    const light = (q: Colour) => new T.Color(q).getHSL({ h: 0, s: 0, l: 0 }).l, by = (light(c) - light(this.base)) * 0.6;
+    return tint(this.dye.wall, Math.sign(by || 1) * Math.min(0.09, Math.max(0.035, Math.abs(by))));
+  }
+  /** The colour for a roof, a ledge, an awning or a door. */
+  trim(c: Colour): Colour { this.parts.add('trim'); return this.dye.trim ?? c; }
 
   /** Adds any shape. `sizes` gives each face's width and height, for the pale edge. */
   put(g: T.BufferGeometry, c: Colour, glow = 0, sizes?: (i: number) => [number, number, number, number]) {
@@ -262,7 +275,7 @@ export class Model {
     return this.put(g, c, o.glow ?? 0, (i) => edges[i]);
   }
   /** Outside walls, which let a little light through at night like a paper lantern. */
-  walls(x: number, y: number, z: number, w: number, h: number, d: number, c: Colour, ry = 0) { return this.box(x, y, z, w, h, d, c, { glow: MARK.lantern, ry }); }
+  walls(x: number, y: number, z: number, w: number, h: number, d: number, c: Colour, ry = 0) { return this.box(x, y, z, w, h, d, this.wall(c), { glow: MARK.lantern, ry }); }
   cyl(x: number, y: number, z: number, top: number, bottom: number, h: number, c: Colour, o: { seg?: number; rx?: number; rz?: number; glow?: number } = {}) {
     const g = new T.CylinderGeometry(top, bottom, h, o.seg ?? 14);
     if (o.rx) g.rotateX(o.rx); if (o.rz) g.rotateZ(o.rz);
@@ -279,12 +292,12 @@ export class Model {
   /** Two sheets of card leaning together over a pointed wall. The ridge runs front to back, or side to side if `across`. */
   gable(x: number, y: number, z: number, w: number, h: number, d: number, wall: Colour, roof: Colour, across = false) {
     const ry = across ? Math.PI / 2 : 0, [a, b] = across ? [d, w] : [w, d], lean = Math.atan2(h, a / 2), side = Math.hypot(a / 2, h) + 0.15;
-    this.shape([[-a / 2 + 0.3, 0], [0, h - 0.1], [a / 2 - 0.3, 0]], x, y, z, b - 0.6, wall, { ry, glow: MARK.lantern });
+    this.shape([[-a / 2 + 0.3, 0], [0, h - 0.1], [a / 2 - 0.3, 0]], x, y, z, b - 0.6, this.wall(wall), { ry, glow: MARK.lantern });
     for (const q of [-1, 1]) {
       const g = new T.BoxGeometry(side, 0.1, b).toNonIndexed(), u = g.attributes.uv, n = g.attributes.normal;
       const edges = Array.from({ length: u.count }, (_, i): [number, number, number, number] => (Math.abs(n.getY(i)) > 0.5 ? [u.getX(i) * side, u.getY(i) * b, side, b] : [50, 50, 100, 100]));
       g.rotateZ(-q * lean); g.translate((q * a) / 4, h / 2, 0); g.rotateY(ry); g.translate(x, y, z);
-      this.put(g, roof, 0, (i) => edges[i]);
+      this.put(g, this.trim(roof), 0, (i) => edges[i]);
     }
     return this;
   }
@@ -318,13 +331,13 @@ export class Model {
     }
     return this;
   }
-  door(x: number, y: number, z: number, c: Colour, w = 0.9, h = 1.5) { this.box(x, y, z + 0.05, w, h, 0.12, c); return this.plane(x, y + h * 0.66, z, w * 0.5, h * 0.3, 0, 0.125, '#92c3d4', 1); }
+  door(x: number, y: number, z: number, c: Colour, w = 0.9, h = 1.5) { this.box(x, y, z + 0.05, w, h, 0.12, this.trim(c)); return this.plane(x, y + h * 0.66, z, w * 0.5, h * 0.3, 0, 0.125, '#92c3d4', 1); }
   awning(x: number, y: number, z: number, w: number, a: Colour, b: Colour = PAPER.white, depth = 0.95) {
     const n = Math.max(3, Math.round(w / 0.6)) | 1;
-    for (let i = 0; i < n; i++) this.box(x + ((i + 0.5) / n - 0.5) * w, y, z + depth / 2, w / n, 0.1, depth, i % 2 ? b : a, { rx: 0.35, plain: true });
+    for (let i = 0; i < n; i++) this.box(x + ((i + 0.5) / n - 0.5) * w, y, z + depth / 2, w / n, 0.1, depth, i % 2 ? b : this.trim(a), { rx: 0.35, plain: true });
     return this;
   }
-  parapet(x: number, y: number, z: number, w: number, d: number, c: Colour) { return this.box(x, y, z, w + 0.4, 0.38, d + 0.4, c); }
+  parapet(x: number, y: number, z: number, w: number, d: number, c: Colour) { return this.box(x, y, z, w + 0.4, 0.38, d + 0.4, this.trim(c)); }
   bulbs(x: number, y: number, z: number, w: number, n: number) { for (let i = 0; i < n; i++) this.ball(x + ((i + 0.5) / n - 0.5) * w, y, z, 0.1, '#fff2c4', 1.2); return this; }
 
   /** A cut-out standing on y. `h` is its height. */

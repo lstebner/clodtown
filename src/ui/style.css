@@ -143,6 +143,9 @@ ul { list-style: none; margin: 0; padding: 0; } li { padding: 5px 0; border-bott
 .figures { display: flex; gap: 22px; margin-bottom: 10px; } .figures b { display: block; font-size: 21px; line-height: 1.15; } .figures small { color: var(--soft); font-size: 13px; }
 .seg { display: flex; } .seg button { flex: 1; border-radius: 0; margin-left: -1px; } .seg [aria-pressed=true] { background: var(--sign); color: #fff; }
 .gap { margin-top: 8px; }
+.paints { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; } .paints span { flex: 0 0 100%; font-size: 14px; }
+.body .swatch { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid #0004; background: var(--c); } .body .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--sign); }
+.swatch.none { --c: linear-gradient(135deg, #fff 46%, var(--bad) 46% 54%, #fff 54%); }
 .loan { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; margin-bottom: 7px; text-align: left; } .loan b { font-size: 18px; } .loan span { font-size: 13px; }
 .campaign { flex-direction: column; align-items: flex-start; gap: 2px; } .campaign[aria-pressed=true] { background: var(--sign); color: #fff; }
 .step { display: flex; align-items: center; gap: 10px; padding-top: 8px; } .step span { flex: 1; } .step button { width: 38px; font-weight: 800; }
@@ -243,7 +246,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
   /* An open sheet needs the room more than the guide does; the sheet marks what is next. */
   main:has(.panel.half) .guide, .panel.half .plate { display: none; }
   .panel.half { height: 54%; } .panel.full { height: 100%; } .panel.closed .body, .panel.closed .grip { display: none; }
-  .body button:not(.link):not(.who):not(.option):not(.loan), .loan, .who { min-height: 44px; } .body .link { padding: 6px 0; } .back { margin: 0; } .step button { width: 48px; } .row { min-height: 36px; }
+  .body button:not(.link):not(.who):not(.option):not(.loan):not(.swatch), .loan, .who { min-height: 44px; } .body .swatch { width: 38px; height: 38px; } .body .link { padding: 6px 0; } .back { margin: 0; } .step button { width: 48px; } .row { min-height: 36px; }
 
   dialog { padding: 20px 18px; max-height: calc(100dvh - 24px); width: calc(100vw - 24px); } dialog.cards { width: calc(100vw - 24px); } dialog button { min-height: 44px; } dialog .check { min-height: 44px; } dialog input[type=checkbox] { width: 22px; height: 22px; flex: none; }
   .card .pic { grid-row: 1 / 4; grid-column: 1; height: 88px; }

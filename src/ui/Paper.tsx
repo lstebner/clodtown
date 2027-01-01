@@ -1,7 +1,7 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Point } from '../sim';
+import { COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Coat, type Point } from '../sim';
 import { districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, PaperScene } from './paper-scene';
@@ -35,7 +35,7 @@ export const paper = {
     if (scene.frame() || fresh) { fresh = false; place(tags); place(floats); }
   },
   /** A picture of a building for the panels, once the paper is ready. */
-  picture: (def: string, level?: number, crop?: string) => (ui.look === 'paper' && scene ? scene.picture(def, level, crop) : null),
+  picture: (def: string, level?: number, crop?: string, coat?: Coat) => (ui.look === 'paper' && scene ? scene.picture(def, level, crop, coat) : null),
 };
 /** Keeps the selected person on screen, unless the player has just moved the map. */
 function follow() {
@@ -179,8 +179,8 @@ export function PaperMap() {
   </div>;
 }
 /** A building's picture, or the ASCII one given as its child when there is no papercraft to photograph. */
-export function Picture({ def, level, crop, children }: { def: string; level?: number; crop?: string; children: ComponentChildren }) {
-  const src = paper.picture(def, level, crop);
+export function Picture({ def, level, crop, coat, children }: { def: string; level?: number; crop?: string; coat?: Coat; children: ComponentChildren }) {
+  const src = paper.picture(def, level, crop, coat);
   return src ? <img class="pic" src={src} alt="" /> : <>{children}</>;
 }
 /** Choosing the look, for the town menu. */

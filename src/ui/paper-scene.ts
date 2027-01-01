@@ -2,10 +2,10 @@
 import * as T from 'three';
 import {
   BIKE_FROM, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
-  type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
+  type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { GOOD_COLOR, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { KART, TURBINES, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
@@ -27,7 +27,11 @@ const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, rain: 0.42, 
 /** Picture quality, best first. It steps down by itself if the device can't keep up. */
 const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
 
-interface Entry { x: Structure; key: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
+type Dye = { wall?: string; trim?: string };
+/** The colours a structure was given, and a name for them. Empty if it has the ones it came with. */
+const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
+const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
+interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[] }
 interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string }
 /** Places where people stay in sight. */
 const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
@@ -112,9 +116,9 @@ export class PaperScene {
     const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3;
     return mesh;
   }
-  private fold(key: string, make: (m: Model) => unknown, seed = 1): Folded {
+  private fold(key: string, make: (m: Model) => unknown, seed = 1, dye?: Dye): Folded {
     let f = this.folded.get(key);
-    if (!f) { const m = new Model(this.m.sheet, dice(seed)); make(m); this.folded.set(key, (f = m.done())); }
+    if (!f) { const m = new Model(this.m.sheet, dice(seed), dye); make(m); this.folded.set(key, (f = m.done())); }
     return f;
   }
   private mesh(g: T.BufferGeometry | null, m: T.Material, into: T.Object3D, shadow = true) {
@@ -271,11 +275,11 @@ export class PaperScene {
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
-      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo, variantOf(s, x)].join('|'), old = this.entries.get(x.id);
+      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
-      const e: Entry = { x, key, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [] };
+      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
-      const v = variantOf(s, x), f = this.fold(`b${x.def}:${x.level}:${v}`, (m) => foldStructure(m, x.def, x.level, v), v + 11);
+      const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, dyeOf(x.paint));
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
       if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
@@ -288,6 +292,9 @@ export class PaperScene {
       this.scene.add(e.group); this.entries.set(x.id, e);
     }
     for (const [id, e] of this.entries) if (!s.structures[id]) { this.drop(e.group, false); this.entries.delete(id); }
+    // Painted models are thrown away once nothing wears those colours, or trying out a few would pile them up.
+    const worn = new Set([...this.entries.values()].map((e) => e.model));
+    for (const [k, f] of this.folded) if (k.includes('~') && !worn.has(k)) { f.card?.dispose(); f.cut?.dispose(); this.folded.delete(k); }
     this.wake(900);
   }
   topOf(id: number) { const e = this.entries.get(id); return e ? Math.max(1.2, e.top * (e.site ? this.progress(e.x) : 1) * this.low) : 1; }
@@ -533,11 +540,11 @@ export class PaperScene {
   // ---- pictures for the panels
   private studio: { scene: T.Scene; camera: T.PerspectiveCamera } | null = null;
   /** A picture of a building, as a data URL. */
-  picture(def: string, level = 1, crop?: string): string {
-    const key = `${def}:${level}:${crop ?? ''}`, known = this.pictures.get(key);
+  picture(def: string, level = 1, crop?: string, coat?: Coat): string {
+    const key = `${def}:${level}:${crop ?? ''}${coatKey(coat)}`, known = this.pictures.get(key);
     if (known) return known;
     if (!this.studio) { const scene = new T.Scene(), sun = new T.DirectionalLight(LIGHTS.day.sun, 3); sun.position.set(-4, 8, 6); scene.add(sun, new T.HemisphereLight(LIGHTS.day.sky, LIGHTS.day.ground, 1.9)); this.studio = { scene, camera: new T.PerspectiveCamera(FOV, 1.25, 1, 300) }; }
-    const { scene, camera } = this.studio, group = new T.Group(), v = def === 'fairground' ? 2 : 0, f = this.fold(`b${def}:${level}:${v}`, (m) => foldStructure(m, def, level, v), 11 + v), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
+    const { scene, camera } = this.studio, group = new T.Group(), v = def === 'fairground' ? 2 : 0, f = this.fold(`b${def}:${level}:${v}${coatKey(coat)}`, (m) => foldStructure(m, def, level, v), 11 + v, dyeOf(coat)), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
     this.mesh(f.card, this.m.card, group); this.mesh(f.cut, this.m.cut, group); this.mesh(pad.card, this.m.card, group);
     if (farm) { const c = (crop ?? farm[0]) as (typeof farm)[number], q = this.fold(`f${def}:${c}:3`, (m) => foldField(m, def, c, Array(def === 'mushroom' || def === 'pasture' ? 3 : 4).fill(3)), 5); this.mesh(q.card, this.m.card, group); this.mesh(q.cut, this.m.cut, group); }
     scene.add(group);
