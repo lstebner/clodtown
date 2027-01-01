@@ -29,6 +29,7 @@ const PATHS = {
   diary: 'M8 3h24v34H8zM13 10v3h14v-3zM13 17v3h14v-3zM13 24v3h9v-3z',
   left: 'M26 4l6 6-10 10 10 10-6 6-16-16z',
   right: 'M14 4l-6 6 10 10L8 30l6 6 16-16z',
+  talk: 'M8 4h24a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H19l-10 9v-9H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5zM10 14v5h5v-5zM17.500 14v5h5v-5zM25 14v5h5v-5z',
   town: 'M3 6h34v17H3zM9 23h5v14H9zM26 23h5v14h-5z',
   bus: 'M5 6h30v24h-3v5h-6v-5H14v5H8v-5H5zM9 11v8h22v-8zM10 23v3h5v-3zM25 23v3h5v-3z',
   subway: 'M9 4h22l3 6v18l-5 4 4 5h-6l-3-4h-8l-3 4H7l4-5-5-4V10zM11 10v9h18v-9zM11 23v4h5v-4zM24 23v4h5v-4z',

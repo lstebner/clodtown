@@ -134,7 +134,7 @@ function About({ back }: { back: () => void }) {
     <p>{GAME.name} is a {STUDIO.name} game.</p>
     <h3>More from the herd</h3>
     <div class="games">{STUDIO.games.map((g, i) => <a key={g.url} class="strip" href={g.url} target="_blank" rel="noopener noreferrer" data-row={i} data-col={0}><b>{g.name}</b><small>{g.text}</small></a>)}</div>
-    <div class="foot"><Strip row={9} first kind="small" go={back}>Back</Strip></div>
+    <div class="foot"><Strip row={9} first kind="small" go={back}>Back</Strip><a class="strip small" href={STUDIO.discord} target="_blank" rel="noopener noreferrer" data-row={9} data-col={1}><Icon of="talk" size={20} /> Join our Discord</a></div>
   </section>;
 }
 

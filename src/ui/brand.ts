@@ -16,4 +16,6 @@ export const STUDIO = {
     { name: 'Farmhand', text: 'The original Farmhand experience', url: 'https://www.farmhand.life' },
     { name: 'Farmhand Go!', text: 'A fast-paced farming game', url: 'https://rainbowcow-studio.itch.io/farmhand-go' },
   ],
+  /** An invite that doesn't run out. Farmhand uses the same one. */
+  discord: 'https://discord.gg/6cHEZ9H',
 };

@@ -416,7 +416,7 @@ carries on with the last town played.
   becomes a town again in any empty lot. Nothing ever takes the place of a town, so with three the player has to delete one first.
 - **The name** on it is Farmhand: Sprawling Acres, which Luke is trying out. The ModTown logo is kept in `Logo.tsx`, and one word in `brand.ts` brings
   it back. The code, the saves and the repository still say modtown.
-- **About Rainbow Cow** says who made the game and links to their others. The cow is their logo, redrawn in card from the pixel art in Farmhand.
+- **About Rainbow Cow** says who made the game and links to their others and to their Discord. The cow is their logo, redrawn in card from the pixel art in Farmhand.
 - **Going in and out** has no loading screen. The menu slides away and the camera glides to where the game begins. The town menu
   leads back to the title screen, and won't if the town can't be saved.
 
