@@ -3,7 +3,7 @@ import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type Structur
 import { comboOf, makePerson } from './people';
 import { landmarkDraw } from './utilities';
 import type { Emit, GameState, Person, Point, Structure, Tag } from './types';
-import { appealAt, dayOf, defOf, dist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, think } from './util';
+import { appealAt, dayOf, defOf, roadDist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, think } from './util';
 
 const staffed = (s: GameState, x: Structure) => (index(s).staff.get(x.id)?.length ?? 0) > 0;
 const onDuty = (s: GameState, x: Structure) => (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
@@ -107,7 +107,7 @@ export function bookRoom(s: GameState, p: Person): Structure | null {
     const rate = roomRate(s, x);
     if (rate > p.wallet) continue;
     // Those who can afford better like better.
-    const score = (p.wallet > rate * 2.5 ? rate * 0.12 : -rate * 0.05) - dist(p.pos, doorOf(x)) * 0.5 + appealAt(s, x.c, x.r) * 0.3 + rand(s) * 4;
+    const score = (p.wallet > rate * 2.5 ? rate * 0.12 : -rate * 0.05) - roadDist(s, p.pos, doorOf(x)) * 0.5 + appealAt(s, x.c, x.r) * 0.3 + rand(s) * 4;
     if (score > top) { top = score; best = x; }
   }
   if (!best) return null;
@@ -177,8 +177,8 @@ export function updateTravel(s: GameState, emit: Emit) {
 }
 /** Where a depot's exports leave town: the gate, or a train station if that is nearer. Place 0 is the gate. */
 export function exitFor(s: GameState, from: Point): number {
-  let best = 0, near = dist(from, GATE);
-  for (const x of index(s).structures) if (x.def === 'station' && !lineWait(s, x)) { const d = dist(from, doorOf(x)); if (d < near) { near = d; best = x.id; } }
+  let best = 0, near = roadDist(s, from, GATE);
+  for (const x of index(s).structures) if (x.def === 'station' && !lineWait(s, x)) { const d = roadDist(s, from, doorOf(x)); if (d < near) { near = d; best = x.id; } }
   return best;
 }
 export const hasStation = (s: GameState) => index(s).structures.some((x) => x.def === 'station' && !lineWait(s, x));

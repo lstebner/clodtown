@@ -46,6 +46,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     return st('alert', 'on fire!', cover ? 'On fire. A crew is on the way.' : 'On fire, and there is no staffed fire station.');
   }
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
+  if (isShut(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', `Closed partway through its upgrade, ${workDone(x)}% done. ${crewNews(s)}`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
   if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. From level ${MAX_LEVEL} it stays open all year.`); }
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;

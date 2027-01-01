@@ -96,21 +96,45 @@ const crossing = (p: Point) => (p.y - WORLD.r0) * WIDE + p.x - WORLD.c0;
 const crossingAt = (i: number): Point => ({ x: (i % WIDE) + WORLD.c0, y: Math.floor(i / WIDE) + WORLD.r0 });
 /** Whether road leaves an intersection in one of the four directions. */
 const leads = (s: GameState, p: Point, way: number) => (way === 0 ? hasStreet(s, p.x, p.y) : way === 1 ? hasAvenue(s, p.x, p.y) : way === 2 ? hasStreet(s, p.x - 1, p.y) : hasAvenue(s, p.x, p.y - 1));
+/** Steps from one intersection to every other, going outwards. Those no road reaches are -1. */
+function stepsFrom(s: GameState, from: Point) {
+  const steps = new Int16Array(WIDE * (WORLD.rows + 1)).fill(-1), order = [crossing(from)];
+  steps[order[0]] = 0;
+  for (let i = 0; i < order.length; i++) {
+    const p = crossingAt(order[i]);
+    for (let w = 0; w < 4; w++) {
+      if (!leads(s, p, w)) continue;
+      const n = crossing({ x: p.x + WAYS[w][0], y: p.y + WAYS[w][1] });
+      if (steps[n] < 0) { steps[n] = steps[order[i]] + 1; order.push(n); }
+    }
+  }
+  return { steps, order };
+}
+/** Kept until the town develops more land, because that is all that changes its roads. */
+const walks = new WeakMap<GameState, { rev: number; land: number; from: Map<number, Int16Array> }>();
+/** How many blocks apart two places are by road. In a straight line if no road joins them. */
+export function roadDist(s: GameState, a: Point, b: Point): number {
+  if (straight(s, a, b)) return dist(a, b);
+  let known = walks.get(s);
+  if (!known || known.rev !== s.rev) {
+    const land = s.owned.reduce((n, o) => n + +o, 0);
+    if (known?.land === land) known.rev = s.rev; else walks.set(s, (known = { rev: s.rev, land, from: new Map() }));
+  }
+  let best = Infinity;
+  const ends = cornersOf(s, b);
+  for (const p of cornersOf(s, a)) {
+    let steps = known.from.get(crossing(p));
+    if (!steps) known.from.set(crossing(p), (steps = stepsFrom(s, p).steps));
+    for (const q of ends) { const n = steps[crossing(q)]; if (n >= 0) best = Math.min(best, dist(a, p) + n + dist(q, b)); }
+  }
+  return best < Infinity ? best : dist(a, b);
+}
 /** The shortest way round by road, with as few turns as possible. Null if no road joins the two. */
 function findRoute(s: GameState, a: Point, b: Point): Point[] | null {
   const ends = cornersOf(s, b);
   let best: { len: number; end: Point; steps: Int16Array; order: number[]; from: Point } | null = null;
   for (const from of cornersOf(s, a)) {
-    const steps = new Int16Array(WIDE * (WORLD.rows + 1)).fill(-1), order = [crossing(from)];
-    steps[order[0]] = 0;
-    for (let i = 0; i < order.length; i++) {
-      const p = crossingAt(order[i]);
-      for (let w = 0; w < 4; w++) {
-        if (!leads(s, p, w)) continue;
-        const n = crossing({ x: p.x + WAYS[w][0], y: p.y + WAYS[w][1] });
-        if (steps[n] < 0) { steps[n] = steps[order[i]] + 1; order.push(n); }
-      }
-    }
+    const { steps, order } = stepsFrom(s, from);
     for (const end of ends) {
       const n = steps[crossing(end)], len = dist(a, from) + n + dist(end, b);
       if (n >= 0 && (!best || len < best.len)) best = { len, end, steps, order, from };

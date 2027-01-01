@@ -5,7 +5,7 @@ import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
 import {
-  advance, appealAt, bedsOf, clamp, dayOf, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
+  advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
   maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf } from './util';
 
 /** Nobody misses these until the town can build them. */
@@ -101,7 +101,7 @@ export function jobHunt(s: GameState) {
     for (const x of open) {
       const n = staff.get(x.id) ?? 0;
       const cat = defOf(x).category;
-      const score = (cat === p.jobLike ? 6 : cat === p.jobDislike ? -6 : 0) - n * 8 + (n === 0 && isDepot(x) ? 10 : 0) - dist(doorOf(x), doorById(s, p.home ?? 0)) * 0.5;
+      const score = (cat === p.jobLike ? 6 : cat === p.jobDislike ? -6 : 0) - n * 8 + (n === 0 && isDepot(x) ? 10 : 0) - roadDist(s, doorOf(x), doorById(s, p.home ?? 0)) * 0.5;
       if (score > top) { top = score; best = x; }
     }
     if (best) {
@@ -228,7 +228,7 @@ function choose(s: GameState, p: Person, ok: (x: Structure) => boolean): Structu
     if (!ok(x) || !venueOpen(s, x)) continue;
     const price = priceAt(s, x);
     if (price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) continue;
-    const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - dist(p.pos, doorOf(x)) * 0.5
+    const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - roadDist(s, p.pos, doorOf(x)) * 0.5
       + appealAt(s, x.c, x.r) * 0.2 - (x.price - 1) * 8 - (x.trash > 60 ? 2 : 0) + (x.level - 1) * LEVEL_PULL * 0.5 + (defOf(x).lift && p.kind === 'resident' && !lifted(s, p) ? LIFT_PULL : 0) + rand(s) * 5;
     if (score > top) { top = score; best = x; }
   }
@@ -241,7 +241,7 @@ function decide(s: GameState, p: Person, emit: Emit) {
   const job = p.job ? s.structures[p.job] : undefined;
   const open = !!job && isUsable(job) && !offSeason(s, job);
   if (job && open) {
-    const lead = dist(p.pos, doorOf(job)) / walkSpeed(s) + 10 + (p.id % 5) * 6;
+    const lead = roadDist(s, p.pos, doorOf(job)) / walkSpeed(s) + 10 + (p.id % 5) * 6;
     if (m >= sh.start - lead && m < sh.end - 45) return go(s, p, job.id, 'work');
   }
   payUp(s, p, emit);

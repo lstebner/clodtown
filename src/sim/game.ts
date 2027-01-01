@@ -76,7 +76,8 @@ export const buildWait = (s: GameState, def: string) => (STRUCTURES[def].only &&
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
-export const upgradeQuote = (s: GameState, x: Structure, to = 'apartment') => split(s, Math.round(isCamp(x) ? STRUCTURES[to].cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]), x);
+const upgradePrice = (x: Structure, to = 'apartment') => Math.round(isCamp(x) ? STRUCTURES[to].cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]);
+export const upgradeQuote = (s: GameState, x: Structure, to?: string) => split(s, upgradePrice(x, to), x);
 /** What developing a block costs. The price climbs with every block already developed in its district. */
 export function landCost(s: GameState, c: number, r: number) {
   const home = districtAt(c, r)?.id === 'home', { first, step } = home ? DEVELOP.home : DEVELOP.district, c0 = Math.floor(c / COLS) * COLS, r0 = Math.floor(r / ROWS) * ROWS;
@@ -101,10 +102,11 @@ export function districtState(s: GameState, id: string): 'open' | 'sale' | 'late
 }
 /** Whether a block can be developed: the town has the rights to it, and a road can be continued to it. */
 export const canBuyLand = (s: GameState, c: number, r: number) => isOpen(s, c, r) && !isDeveloped(s, c, r) && touchesRoad(s, c, r);
-/** Unfinished sites give back most of their cash; lumber still on the road is refunded too. */
+/** Unfinished sites and upgrades give back most of their cash; lumber still on the road is refunded too. */
 export function refundOf(s: GameState, x: Structure) {
   const full = defOf(x).cost, onRoad = Object.values(s.vehicles).reduce((n, v) => n + (v.target === x.id ? v.value ?? 0 : 0), 0);
-  return Math.round((isBuilt(x) ? full * REFUND : full * (1 - LUMBER_SHARE) * 0.9) + onRoad * 0.9);
+  const work = x.upgrading ? upgradePrice(x, x.becomes) * (1 - LUMBER_SHARE) * 0.9 : 0;
+  return Math.round(work + (isBuilt(x) ? full * REFUND : full * (1 - LUMBER_SHARE) * 0.9) + onRoad * 0.9);
 }
 const short = (s: GameState, cost: number) => {
   const need = Math.ceil(cost - s.cash);

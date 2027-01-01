@@ -89,7 +89,7 @@ and land.
 
 ## Building
 **Placing.** One structure per block. The listed price is part cash, part lumber. Demolishing pays back a share of
-the price of building new, whatever the level. Unfinished sites give back more, so a mistake is cheap, but never
+the price of building new, whatever the level. Unfinished sites and upgrades give back more, so a mistake is cheap, but never
 a profit.
 
 **A site goes through three stages,** and its status names the one it is in:
@@ -130,7 +130,7 @@ are also tallied across the town into "Word on the street" on the Town tab. That
 build next.
 
 **A resident's day.** Work comes first, then sleep, food and fun. With nothing to do, they stroll or go home.
-They choose between venues by taste, distance, looks, price, litter and level, with some chance.
+They choose between venues by taste, distance by road, looks, price, litter and level, with some chance.
 Someone who finds nowhere open to eat has toast at home, so nobody starves.
 
 **Jobs.** Residents without work apply by themselves, weighing preference, distance and how few staff a place has.
@@ -412,16 +412,13 @@ several towns, and whether to rename the game Clodtown, like its repository.
 - **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
   desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
-- **People judge distance in a straight line,** not by road. In a town with long arms, someone may pick a place that is
-  a long walk round.
 - **Late growth is fast.** With a perk every level, bot towns are about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Big towns pile up money.** Bot towns end up with several hundred thousand dollars or more unspent by day 60. Part of
   that is the bot, which can only work on a few sites at once. Look at this again after more playtesting.
-- **Money spent on upgrades isn't refunded** on demolition, even if the upgrade is unfinished. Goods stored there are
-  lost too.
+- **Goods are lost on demolition,** and so is the money spent on finished upgrades.
 - **If a Construction Co loses all its staff,** some sites that had started may stop. A business that had closed for its
-  upgrade then stays closed until a crew is free, and its status doesn't say so.
+  upgrade then stays closed until a crew is free, which its status says.
 
 ## Roadmap
 In this order, agreed with Luke:

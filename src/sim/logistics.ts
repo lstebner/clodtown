@@ -4,7 +4,7 @@ import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Structure, Vehicle } from './types';
 import {
-  advance, along, clamp, defOf, dist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -60,7 +60,7 @@ export function requestJobs(s: GameState) {
       const n = Math.min(cap, limit - have, free(from, g));
       if (n < Math.min(6, limit / 2)) continue;
       // Prefer variety on the shelf, then nearby goods.
-      const score = n * 0.3 - (x.stock[g] ?? 0) - dist(doorOf(from), doorOf(x)) * 2;
+      const score = n * 0.3 - (x.stock[g] ?? 0) - roadDist(s, doorOf(from), doorOf(x)) * 2;
       if (score > top) { top = score; best = { g, from, n }; }
     }
     if (best) add('deliver', best.from.id, x.id, best.g, best.n);
@@ -73,7 +73,7 @@ export function requestJobs(s: GameState) {
     if (n < 12) continue;
     const to = houses
       .filter((w) => stockTotal(w) + (due.get(`${w.id}`) ?? 0) + 12 < storageOf(w))
-      .sort((a, b) => dist(doorOf(a), doorOf(x)) - dist(doorOf(b), doorOf(x)))[0];
+      .sort((a, b) => roadDist(s, doorOf(a), doorOf(x)) - roadDist(s, doorOf(b), doorOf(x)))[0];
     if (to) add('pickup', x.id, to.id, g, Math.min(cap, n, storageOf(to) - stockTotal(to) - (due.get(`${to.id}`) ?? 0)));
   }
   // Whatever is above the keep level goes abroad.
@@ -116,7 +116,7 @@ function dispatchTrucks(s: GameState) {
   for (const j of queue) {
     const at = doorById(s, j.from);
     const v = free.filter((t) => t.state === 'idle' && s.structures[t.home] && isUsable(s.structures[t.home]) && crews.get(t.home)!.length)
-      .sort((a, b) => dist(a.pos, at) - dist(b.pos, at))[0];
+      .sort((a, b) => roadDist(s, a.pos, at) - roadDist(s, b.pos, at))[0];
     if (!v) return;
     const crew = crews.get(v.home)!;
     const idleTrucks = free.filter((t) => t.home === v.home && t.state === 'idle').length;
@@ -269,7 +269,7 @@ export function sendSupplier(s: GameState, to: Structure, qty: number) {
 }
 /** Gets lumber moving to a site: the town's own first, then bought from outside. */
 export function supplySite(s: GameState, x: Structure, qty: number) {
-  for (const from of lumberSources(s, x).sort((a, b) => dist(doorOf(a), doorOf(x)) - dist(doorOf(b), doorOf(x)))) {
+  for (const from of lumberSources(s, x).sort((a, b) => roadDist(s, doorOf(a), doorOf(x)) - roadDist(s, doorOf(b), doorOf(x)))) {
     for (;;) {
       const n = Math.min(truckCap(s), qty, available(s, from, 'lumber'));
       // A waiting site doesn't send trucks for a plank at a time.
