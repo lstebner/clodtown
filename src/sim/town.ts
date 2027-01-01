@@ -186,6 +186,7 @@ function daily(s: GameState, emit: Emit) {
   const ix = index(s);
   for (const x of ix.structures) {
     if (!isBuilt(x)) continue;
+    if (x.ruined) continue; // nothing to run, and no rent for living in it
     earn(s, -defOf(x).upkeep * x.level, x);
     for (const p of ix.homes.get(x.id) ?? []) {
       const rent = Math.min(Math.floor(p.wallet), rentOf(x));

@@ -288,7 +288,7 @@ export const defOf = (x: Structure): StructureDef => STRUCTURES[x.def];
 export const isBuilt = (x: Structure) => x.buildLeft <= 0;
 /** Businesses shut while a crew upgrades them. People stay in their homes. */
 export const isShut = (x: Structure) => !!x.begun && !!x.workLeft && !defOf(x).beds;
-export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !isShut(x);
+export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !x.ruined && !isShut(x);
 const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
 /** Open-air places close for the winter, until they are given a roof. */
 export const offSeason = (s: GameState, x: Structure) => !!defOf(x).outdoor && !isTop(x) && seasonOf(s.time) === 'winter';
@@ -300,7 +300,7 @@ export const isTop = (x: Structure) => x.level >= MAX_LEVEL;
 const rank = (x: Structure) => Math.min(x.level, MAX_LEVEL) - 1;
 export const rentOf = (x: Structure) => Math.round((defOf(x).rent ?? 0) * x.price * (1 + LEVEL_RENT * rank(x)));
 /** How a structure affects its neighbours' looks. */
-export const auraOf = (x: Structure) => (x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? rank(x) * LEVEL_AURA : rank(x) * (defOf(x).auraUp ?? 0)));
+export const auraOf = (x: Structure) => (x.ruined ? Math.min(0, defOf(x).aura) : x.def === 'dump' && isTop(x) ? 0 : defOf(x).aura + (defOf(x).beds ? rank(x) * LEVEL_AURA : rank(x) * (defOf(x).auraUp ?? 0)));
 /** Depots have a driver for every truck on both shifts. */
 export const maxJobs = (x: Structure) => (isDepot(x) ? trucksOf(x) * 2 : defOf(x).jobs ? defOf(x).jobs + x.level - 1 : 0);
 export const bedsAt = (x: Structure, level: number) => Math.floor((defOf(x).beds ?? 0) * LEVEL_SIZE[level - 1]);

@@ -278,10 +278,14 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 - **Records:** lifetime totals, the best day, and charts of money and population over the years.
 
 ## Things that happen
-- **Fires** never start before the town can build a fire station. A staffed station answers day and night. A fire
-  nobody answers burns out, costs a repair bill, and closes the place for a while.
-  On the papercraft map, flames sit on the walls and roof (`ignite` in `paper-scene.ts`), with smoke, embers, a glow and
-  water from the engine.
+- **Fires** never start before the town can build a fire station. A staffed station answers day and night, and can save
+  itself. A fire starts small and spreads, at half speed in the rain. The further it has spread, the longer it takes to
+  put out: 30 to 90 minutes. Once the crew is there, the place is safe.
+- **A fire nobody reaches within 240 minutes wrecks the place,** but never destroys it. It stays closed, at no daily
+  cost, until the player pays for repairs: 15% of its price, plus 5% for each upgrade. That takes a day, and it comes back
+  at the level it had. People stay in a wrecked home, rent-free and unhappy. Demolishing a wreck gives back only 10%.
+- On the papercraft map, flames sit on the walls and roof (`ignite` in `paper-scene.ts`), with smoke, embers, a glow and
+  water from the engine. There are more of them as the fire spreads. A wreck is black and smoulders.
 - **Litter** builds up where people go. It bothers visitors and neighbours, and garbage trucks collect it. It stays
   mild until the town can build a dump.
 - **Critics** visit top-level food places. A good review fills the town for a day. Litter or high prices spoil it.
@@ -428,6 +432,7 @@ Settled with Luke. Ask before going against one.
 | How high is pay? | Closer to real life, and different for each kind of work. An earlier version was too high. |
 | What if a Construction Co loses all its staff? | Sites that had started may stop until a crew is free, and their status says so. That makes sense, so leave it. |
 | How much does demolishing pay back? | 30% of the building's price, plus 10% for each upgrade. |
+| Can a fire destroy a building? | No. It wrecks it, and the player pays to get it back at the same level, or demolishes it for 10%. |
 | Do places close for upgrades? | Businesses do. Homes don't. |
 | How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Each level gives one of each. |

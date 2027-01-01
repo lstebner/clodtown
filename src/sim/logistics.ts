@@ -1,5 +1,5 @@
 import { isCamp } from './camp';
-import { CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
+import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
@@ -232,7 +232,9 @@ function updateFireTruck(s: GameState, v: Vehicle, emit: Emit) {
   const staffed = (index(s).staff.get(v.home)?.length ?? 0) > 0;
   const x = v.target ? s.structures[v.target] : undefined;
   if (v.state === 'idle') {
-    if (!staffed || !isUsable(s.structures[v.home])) return;
+    // A station on fire can still save itself.
+    const home = s.structures[v.home];
+    if (!staffed || (!isUsable(home) && !home?.fire)) return;
     const taken = new Set(Object.values(s.vehicles).filter((q) => q.kind === 'fire').map((q) => q.target));
     const fire = index(s).structures.find((q) => q.fire > 0 && !taken.has(q.id));
     if (fire) { v.target = fire.id; v.trip = makeTrip(s, v.pos, doorOf(fire), DRIVE_SPEED * 1.7); v.state = 'toDest'; }
@@ -240,7 +242,8 @@ function updateFireTruck(s: GameState, v: Vehicle, emit: Emit) {
   }
   if (v.state === 'toHome') { if (advance(v)) v.state = 'idle'; return; }
   if (!x || x.fire === 0) { v.target = null; send(s, v, v.home, 'toHome'); return; }
-  if (v.state === 'toDest') { if (advance(v)) { v.state = 'unloading'; v.timer = 25; } return; }
+  if (v.state === 'toDest') { if (advance(v)) { v.state = 'unloading'; v.timer = Math.round(HOSE_TIME[0] + (HOSE_TIME[1] - HOSE_TIME[0]) * Math.min(1, x.fire / BURN_TIME)); } return; }
+  x.fire *= (v.timer - 1) / v.timer;
   if (--v.timer <= 0) {
     x.fire = 0;
     log(s, `Firefighters saved ${x.name}.`, 'good');

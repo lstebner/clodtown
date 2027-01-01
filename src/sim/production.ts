@@ -1,12 +1,12 @@
 import { isCamp } from './camp';
 import { finishUpgrade } from './logistics';
-import { CREWS, CREWS_PER_COMPANY, DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, MAX_PLANTING_TIME, TILL_TIME } from './config';
+import { BURN_TIME, REPAIR, REPAIR_STEP, CREWS, CREWS_PER_COMPANY, DAY, GROW_AMOUNT, GROW_EVERY, HARVEST_TIME, MAX_PLANTING_TIME, TILL_TIME } from './config';
 import { CROPS, GOODS } from './data';
 import { comboOf, productivity } from './people';
 import type { Emit, GameState, Structure } from './types';
 import { sellPower, waterSupply } from './utilities';
 import {
-  clamp, defOf, doorOf, earn, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
+  clamp, defOf, doorOf, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
 
 /** Work done here this minute: the sum of everyone on duty. */
 export function labour(s: GameState, x: Structure): number {
@@ -76,8 +76,7 @@ function updateFactory(s: GameState, x: Structure) {
   x.stock[r.out] = (x.stock[r.out] ?? 0) + r.outQty;
 }
 
-export const BURN_TIME = 240;
-export function repairCost(x: Structure) { return Math.round(defOf(x).cost * 0.15); }
+export const repairCost = (x: Structure) => Math.round(defOf(x).cost * (REPAIR + REPAIR_STEP * (x.level - 1)));
 
 export function buildSpeed(s: GameState): number {
   const crew = index(s).structures.filter((x) => x.def === 'builders').reduce((n, x) => n + (index(s).onDuty.get(x.id)?.length ?? 0) * (isTop(x) ? 2 : 1), 0);
@@ -86,12 +85,12 @@ export function buildSpeed(s: GameState): number {
 
 /** Sites and upgrades that have their lumber, in the order they will get a crew. */
 function readySites(s: GameState) {
-  return index(s).structures.filter((x) => !x.lumberDue && (!isBuilt(x) || (x.workLeft && !x.fire && !x.repairLeft)))
+  return index(s).structures.filter((x) => !x.lumberDue && (!isBuilt(x) || (x.workLeft && !x.fire && !x.ruined && !x.repairLeft)))
     .sort((a, b) => +!!b.begun - +!!a.begun || (a.turn ?? 0) - (b.turn ?? 0) || a.id - b.id);
 }
 /** How many sites can be worked on at once, and which are being worked on now. */
 export function crews(s: GameState) {
-  const ix = index(s), limit = ix.structures.reduce((n, x) => n + (x.def === 'builders' && isBuilt(x) && ix.staff.get(x.id)?.length ? CREWS_PER_COMPANY + x.level : 0), CREWS);
+  const ix = index(s), limit = ix.structures.reduce((n, x) => n + (x.def === 'builders' && isBuilt(x) && !x.ruined && ix.staff.get(x.id)?.length ? CREWS_PER_COMPANY + x.level : 0), CREWS);
   const ready = readySites(s);
   return { limit, active: ready.slice(0, limit), waiting: ready.slice(limit) };
 }
@@ -105,7 +104,8 @@ function begin(s: GameState, x: Structure) {
 export function updateStructures(s: GameState, emit: Emit) {
   const ix = index(s), speed = buildSpeed(s), busy = new Set(crews(s).active);
   const canBurn = s.unlocked.includes('fire') && ix.structures.length > 6;
-  const safe = ix.structures.filter((x) => x.def === 'fire' && isTop(x));
+  const safe = ix.structures.filter((x) => x.def === 'fire' && isTop(x) && !x.ruined);
+  const hosed = new Set(Object.values(s.vehicles).filter((v) => v.kind === 'fire' && v.state === 'unloading').map((v) => v.target));
   for (const x of ix.structures) {
     if (!isBuilt(x)) {
       if (!busy.has(x)) continue;
@@ -119,16 +119,17 @@ export function updateStructures(s: GameState, emit: Emit) {
       continue;
     }
     if (x.fire > 0) {
-      x.fire += 1;
-      if (s.weather === 'rain' || s.weather === 'storm') x.fire += 1;
+      // Once a crew is at work the fire only shrinks, which is up to them.
+      if (hosed.has(x.id)) continue;
+      x.fire += s.weather === 'rain' || s.weather === 'storm' ? 0.5 : 1;
       if (x.fire >= BURN_TIME) {
-        x.fire = 0; x.repairLeft = DAY;
-        earn(s, -repairCost(x), x);
-        log(s, `${x.name} was damaged by fire. Repairs cost $${repairCost(x)}.`, 'bad');
-        emit({ type: 'toast', text: `${x.name} needs a day of repairs`, mood: 'bad' });
+        x.fire = 0; x.ruined = true; s.rev++;
+        log(s, `Fire wrecked ${x.name}. It stays closed until you repair it for $${repairCost(x)}.`, 'bad');
+        emit({ type: 'toast', text: `${x.name} is wrecked and needs repairs`, mood: 'bad' });
       }
       continue;
     }
+    if (x.ruined) continue;
     if (x.repairLeft > 0) { x.repairLeft = Math.max(0, x.repairLeft - speed); continue; }
     if (x.workLeft && busy.has(x)) {
       if (!x.begun) begin(s, x);

@@ -3,7 +3,7 @@ import {
   BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { FLAMES, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { isPhone, isTouch, onSim, pickCorner, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 import { Laying, LayerSwitch } from './Transit';
@@ -27,6 +27,12 @@ export function lakePicture(x: Structure) {
   return lakeArt(Math.floor(s.time / 12), people, frozen);
 }
 
+/** Flames climb the picture from the bottom as a fire spreads, until they cover it. */
+function alight(x: Structure, t: number, pic: string) {
+  const n = flamesOf(x), fire = FLAMES[Math.floor(t / 4) % 2].split('\n');
+  if (!n) return pic;
+  return n > 7 ? fire.join('\n') : [...pic.split('\n').slice(0, -Math.ceil(n / 2.4)), ...fire.slice(-Math.ceil(n / 2.4))].join('\n');
+}
 function Tile({ x }: { x: Structure }) {
   const s = ui.game.state, st = statusOf(s, x), d = defOf(x);
   const lit = isLit(s, x, st.tone);
@@ -35,12 +41,12 @@ function Tile({ x }: { x: Structure }) {
   const watched = sel?.kind === 'person' && s.people[sel.id]?.at === x.id;
   return (
     <button
-      class={`tile l${Math.min(3, x.level)} ${st.tone} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
+      class={`tile l${Math.min(3, x.level)} ${st.tone} ${x.ruined ? 'ruined' : ''} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
       style={{ ...spot(x.c, x.r), '--c': tileColor(x, seasonOf(s.time) === 'winter') }}
       aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} title={`${x.name}${isCamp(x) ? '' : `, level ${x.level}${x.level >= topLevel(x) ? ' (top level)' : ''}`}. ${st.long}`}
       onClick={() => set({ selection: { kind: 'structure', id: x.id }, placing: null })}
     >
-      <pre aria-hidden="true">{x.fire ? FLAMES[Math.floor(s.time / 4) % 2] : withTrim(x.def === 'lake' && x.buildLeft <= 0 ? lakePicture(x) : artOf(x), d.category, x.level)}</pre>
+      <pre aria-hidden="true">{alight(x, s.time, withTrim(x.def === 'lake' && x.buildLeft <= 0 ? lakePicture(x) : artOf(x), d.category, x.level))}</pre>
       <b>{x.name}</b>
       <span>{st.short}</span>
       {x.level > 1 && <i class={`lvl ${x.level >= topLevel(x) ? 'top' : ''}`} aria-hidden="true">{x.level >= topLevel(x) ? '★' : x.level}</i>}

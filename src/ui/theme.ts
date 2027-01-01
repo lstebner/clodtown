@@ -367,10 +367,12 @@ export function nightAmount(t: number) {
 }
 /** The same in steps, so CSS doesn't change on every redraw. */
 export const nightness = (t: number) => Math.round(nightAmount(t) * 20) / 20;
+/** How many flames to draw, from 2 for a new fire to 9 when the whole place is alight. */
+export const flamesOf = (x: Structure) => (x.fire ? Math.min(9, 2 + Math.floor(x.fire / 16)) : 0);
 /** Whether anyone has the lights on, once it is dark. */
 export function isLit(s: GameState, x: Structure, tone: Tone) {
   const d = defOf(x);
-  if (nightAmount(s.time) <= 0.42 || x.repairLeft || x.buildLeft > 0) return false;
+  if (nightAmount(s.time) <= 0.42 || x.ruined || x.repairLeft || x.buildLeft > 0) return false;
   return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
 }
 

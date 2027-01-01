@@ -69,6 +69,7 @@ export function botTurn(g: Game, upgrades = true) {
   // A bakery needs wheat, so one farm for each grows it, as long as another still grows something else.
   const farms = ix.structures.filter((x) => x.def === 'farm' && isBuilt(x)), ovens = ix.structures.filter((x) => x.def === 'bakery' && isBuilt(x)).length;
   if (s.crops.includes('wheat') && farms.filter((x) => x.farm!.crop === 'wheat').length < Math.min(ovens, farms.length - 1)) g.dispatch({ type: 'setCrop', id: farms.filter((x) => x.farm!.crop !== 'wheat').at(-1)!.id, crop: 'wheat' });
+  for (const x of ix.structures) if (x.ruined) g.dispatch({ type: 'repair', id: x.id });
   layLine(g);
   // No use starting more than the crews can get to.
   const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;

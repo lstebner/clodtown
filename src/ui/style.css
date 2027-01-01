@@ -57,6 +57,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .tile span { font-size: max(9.5px, calc(var(--u) * .084)); line-height: 1.15; white-space: nowrap; }
 .tile.warn span, .tile.alert span { background: var(--line); color: #1b1a22; border-radius: 3px; padding: 0 4px; font-weight: 700; }
 .tile.alert { background: #e2401f; color: #fff3b0; border-color: #8e1f0c; }
+.tile.ruined { background: #57504b; color: #d9cfc4; border-color: #2e2926; }
 .tile.build { background: repeating-linear-gradient(45deg, #e9d9a8 0 8px, #dccb95 8px 16px); }
 .night .tile { color: #cfd6f5; } .night .tile.build { filter: brightness(.55); color: #1b1a22; }
 .night .tile.lit { --dark: calc(var(--n) * .16); color: #1b1a22; box-shadow: 0 0 calc(var(--u) * .16) #ffd97acc; }

@@ -231,6 +231,7 @@ export function makeMaterials(shirts: string[]): Materials {
 export interface Folded { card: T.BufferGeometry | null; cut: T.BufferGeometry | null; /** Height of the tallest part. */ top: number }
 interface BoxOptions { ry?: number; rz?: number; rx?: number; glow?: number; /** Leaves off the pale edge. */ plain?: boolean }
 const colour = new T.Color();
+const SOOT = new T.Color('#2b2624');
 export class Model {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private uv: number[] = []; private fold: number[] = []; private glow: number[] = [];
   private cpos: number[] = []; private cnor: number[] = []; private cuv: number[] = []; private ccut: number[] = [];
@@ -239,7 +240,7 @@ export class Model {
   parts = new Set<'wall' | 'trim'>();
   private base?: Colour;
   /** `dye` replaces the colours a recipe asks for on its walls and its roof. */
-  constructor(private sheet: Sheet, public roll = dice(1), private dye: { wall?: Colour; trim?: Colour } = {}) {}
+  constructor(private sheet: Sheet, public roll = dice(1), private dye: { wall?: Colour; trim?: Colour; /** Blackened by fire. */ burnt?: boolean } = {}) {}
   /** The colour for a wall. Walls that came in different colours stay a little different once painted. */
   wall(c: Colour): Colour {
     this.parts.add('wall'); this.base ??= c;
@@ -253,7 +254,7 @@ export class Model {
   /** Adds any shape. `sizes` gives each face's width and height, for the pale edge. */
   put(g: T.BufferGeometry, c: Colour, glow = 0, sizes?: (i: number) => [number, number, number, number]) {
     const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal;
-    colour.set(c);
+    colour.set(c); if (this.dye.burnt) colour.lerp(SOOT, 0.8);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(colour.r, colour.g, colour.b);

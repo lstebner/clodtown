@@ -71,6 +71,15 @@ export const CAMP_CHANCE = 0.25;
 /** Share of the building price given back on demolition, and how much that goes up with each level after the first. */
 export const REFUND = 0.3;
 export const REFUND_STEP = 0.1;
+/** The same for a place wrecked by fire, whatever its level. */
+export const RUIN_REFUND = 0.1;
+/** What mending a wrecked place costs, as a share of its building price, and how much that goes up with each level after the first. */
+export const REPAIR = 0.15;
+export const REPAIR_STEP = 0.05;
+/** Minutes a fire burns before it wrecks a place. Rain slows it to half speed. */
+export const BURN_TIME = 240;
+/** Minutes a crew needs to put out a fire it reaches at once, and one it only just reaches in time. */
+export const HOSE_TIME = [30, 90];
 export const COMBO_BONUS = 1.2;
 /** How much happier clean water makes a resident, when there is enough for everyone. */
 export const CLEAN_WATER = 5;

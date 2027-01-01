@@ -2,7 +2,7 @@ import { isCamp } from './camp';
 import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
 import { inputsOf, lumberGap } from './logistics';
 import { lakeActivity, venueOpen } from './people';
-import { crews, growthFactor } from './production';
+import { buildSpeed, crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
@@ -43,10 +43,11 @@ export function statusOf(s: GameState, x: Structure): Status {
   if (!isBuilt(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', crewNews(s));
   if (!isBuilt(x)) { const p = Math.floor((1 - x.buildLeft / x.buildTotal) * 100); return st('build', `building ${p}%`, `Under construction, ${p}% done`); }
   if (x.fire) {
-    const cover = ix.structures.some((q) => q.def === 'fire' && isBuilt(q) && ix.staff.get(q.id)?.length);
-    return st('alert', 'on fire!', cover ? 'On fire. A crew is on the way.' : 'On fire, and there is no staffed fire station.');
+    const crew = Object.values(s.vehicles).find((v) => v.kind === 'fire' && v.target === x.id), cover = ix.structures.some((q) => q.def === 'fire' && (isUsable(q) || q.fire) && ix.staff.get(q.id)?.length);
+    return st('alert', 'on fire!', crew?.state === 'unloading' ? 'On fire, but safe now. Firefighters are putting it out.' : crew ? 'On fire. A crew is on the way.' : cover ? 'On fire. The fire crew is busy, and will come here next.' : 'On fire, and there is no open fire station with staff to put it out.');
   }
-  if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / 60)} hours left`);
+  if (x.ruined) return st('warn', 'burnt out', `Wrecked by fire. ${d.beds ? 'People still live here, but pay no rent and are unhappy about it' : 'It stays closed'} until it is repaired.`);
+  if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / buildSpeed(s) / 60)} hours left`);
   if (isShut(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', `Closed partway through its upgrade, ${workDone(x)}% done. ${crewNews(s)}`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
   if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. From level ${MAX_LEVEL} it stays open all year.`); }

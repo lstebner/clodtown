@@ -93,7 +93,7 @@ export function assignShift(s: GameState, p: Person, x: Structure) {
 /** Unemployed residents apply for whatever suits them best. */
 export function jobHunt(s: GameState) {
   const ix = index(s), staff = tally(ix.people, 'job');
-  let open = ix.structures.filter((x) => isBuilt(x) && !offSeason(s, x) && (staff.get(x.id) ?? 0) < Math.min(x.slots, maxJobs(x)));
+  let open = ix.structures.filter((x) => isBuilt(x) && !x.ruined && !offSeason(s, x) && (staff.get(x.id) ?? 0) < Math.min(x.slots, maxJobs(x)));
   for (const p of ix.people) {
     // Those with the winter off may take other work meanwhile.
     const job = p.job ? s.structures[p.job] : undefined;
@@ -116,7 +116,7 @@ export function jobHunt(s: GameState) {
 /** If somewhere has nobody at all, one person moves over from the best-staffed place. */
 export function coverGaps(s: GameState) {
   const ix = index(s), count = tally(ix.people, 'job');
-  const gap = ix.structures.find((x) => isBuilt(x) && !offSeason(s, x) && Math.min(x.slots, maxJobs(x)) > 0 && !count.get(x.id));
+  const gap = ix.structures.find((x) => isBuilt(x) && !x.ruined && !offSeason(s, x) && Math.min(x.slots, maxJobs(x)) > 0 && !count.get(x.id));
   if (!gap) return;
   const x = ix.structures.reduce((a, b) => ((count.get(b.id) ?? 0) > (count.get(a.id) ?? 0) ? b : a));
   if ((count.get(x.id) ?? 0) < 2) return;
@@ -127,7 +127,7 @@ export function coverGaps(s: GameState) {
 }
 /** Whether the town is short of homes or of work, and what to do about it. */
 export function homesAndJobs(s: GameState) {
-  const ix = index(s), sum = (f: (x: Structure) => number) => ix.structures.reduce((n, x) => n + (isBuilt(x) ? f(x) : 0), 0);
+  const ix = index(s), sum = (f: (x: Structure) => number) => ix.structures.reduce((n, x) => n + (isBuilt(x) && !x.ruined ? f(x) : 0), 0);
   const beds = sum((x) => (isCamp(x) ? 0 : Math.max(0, bedsOf(x) - (ix.homes.get(x.id)?.length ?? 0))));
   const jobs = sum((x) => (offSeason(s, x) ? 0 : Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0))));
   const tents = sum((x) => (isCamp(x) ? ix.homes.get(x.id)?.length ?? 0 : 0));
@@ -146,7 +146,7 @@ export function homesAndJobs(s: GameState) {
 /** Free beds and open positions attract people looking for work. */
 export function jobSeekers(s: GameState, emit: Emit) {
   const ix = index(s);
-  const open = ix.structures.reduce((n, x) => n + (isBuilt(x) && !offSeason(s, x) ? Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)) : 0), 0);
+  const open = ix.structures.reduce((n, x) => n + (isBuilt(x) && !x.ruined && !offSeason(s, x) ? Math.max(0, x.slots - (ix.staff.get(x.id)?.length ?? 0)) : 0), 0);
   if (!open || rand(s) > 0.06 + s.rating / 500) return;
   // Work is worth a few nights in a tent, if there is land to spare.
   const home = vacancy(s) ?? (open > 1 && rand(s) < CAMP_CHANCE ? campWithRoom(s, 3) : undefined);
@@ -447,6 +447,7 @@ export function happinessTarget(s: GameState, p: Person): { label: string; value
   else add('Out of work', -12);
   if (home && isCamp(home)) add('Living in a tent', -12);
   else if (home) { const a = appealAt(s, home.c, home.r); add(a >= 0 ? 'Nice neighbourhood' : 'Unpleasant neighbours', a * 0.9); if (isTop(home)) add('Roof garden', 7); }
+  if (home?.ruined) add('Fire damage at home', -8);
   add('Friends', Math.min(3, p.friends.length) * 3);
   const lift = lifted(s, p) ? STRUCTURES[p.lift!.def]?.lift : undefined;
   if (lift) add(lift.label, lift.value);

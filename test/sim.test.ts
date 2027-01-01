@@ -83,7 +83,7 @@ describe('simulation', () => {
     expect(index(g.state).people.filter((p) => p.kind === 'resident')).toHaveLength(0);
   });
 
-  it('puts out fires with a crew, and closes for repairs without one', () => {
+  it('puts out fires with a crew, and is wrecked without one', () => {
     for (const staffed of [true, false]) {
       const g = play(1, 12), s = g.state;
       const station = index(s).structures.find((x) => x.def === 'fire')!;
@@ -94,7 +94,7 @@ describe('simulation', () => {
       x.fire = 1; s.weather = 'clear'; s.weatherUntil = s.time + 1000;
       g.step(260);
       expect(x.fire).toBe(0);
-      expect(x.repairLeft > 0).toBe(!staffed);
+      expect(!!x.ruined).toBe(!staffed);
     }
   });
 });

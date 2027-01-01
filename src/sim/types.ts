@@ -40,8 +40,10 @@ export interface Structure {
   farm?: Farm;
   progress: number;
   trash: number;
-  /** Minutes this has been burning; 0 means no fire. */
+  /** How far a fire has spread, in minutes of burning in dry weather; 0 means no fire. A crew at work brings it back down. */
   fire: number;
+  /** Wrecked by fire, and closed until the player pays for repairs. */
+  ruined?: boolean;
   repairLeft: number;
   /** Lumber still to arrive before building or upgrading can go ahead. */
   lumberDue: number;
@@ -184,6 +186,7 @@ export type Command =
   | { type: 'buyLand'; c: number; r: number }
   | { type: 'buyDistrict'; id: string }
   | { type: 'demolish'; id: number }
+  | { type: 'repair'; id: number }
   | { type: 'upgrade'; id: number; /** What to turn a camp into. */ to?: string }
   | { type: 'setWaitLumber'; wait: boolean }
   | { type: 'importLumber'; id: number }

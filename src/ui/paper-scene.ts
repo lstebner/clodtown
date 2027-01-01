@@ -5,7 +5,7 @@ import {
   lineOf, linePath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { LINE_COLOURS, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { KART, TURBINES, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
@@ -27,7 +27,7 @@ const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, rain: 0.42, 
 /** Picture quality, best first. It steps down by itself if the device can't keep up. */
 const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
 
-type Dye = { wall?: string; trim?: string };
+type Dye = { wall?: string; trim?: string; burnt?: boolean };
 /** The colours a structure was given, and a name for them. Empty if it has the ones it came with. */
 const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
 const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
@@ -276,15 +276,15 @@ export class PaperScene {
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
-      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, x.fire > 0, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
+      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, flamesOf(x), x.ruined, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
-      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
+      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
-      const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, dyeOf(x.paint));
+      const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, { ...dyeOf(x.paint), burnt: x.ruined });
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
       if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
-      if (x.fire > 0) this.ignite(e);
+      if (x.fire > 0 || x.ruined) this.ignite(e, flamesOf(x));
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
       e.group.position.set((x.c + 0.5) * PITCH, 0, (x.r + 0.5) * PITCH);
@@ -298,16 +298,19 @@ export class PaperScene {
     for (const [k, f] of this.folded) if (k.includes('~') && !worn.has(k)) { f.card?.dispose(); f.cut?.dispose(); this.folded.delete(k); }
     this.wake(900);
   }
-  /** Sets a building alight: flames up the front and along the roof, wherever those happen to be, with smoke and embers above. */
-  private ignite(e: Entry) {
+  /** Sets a building alight: `n` flames up the front and along the roof, wherever those happen to be, with smoke and embers above. None leaves it smouldering. */
+  private ignite(e: Entry, n: number) {
     const body = e.body, ray = new T.Raycaster(), roll = dice(e.x.id + 3), hit = (from: T.Vector3, way: T.Vector3) => { ray.set(from, way); return body ? ray.intersectObject(body, false)[0]?.point : undefined; };
     const roof = [[-1.9, 0.6], [-0.7, -0.5], [0.5, 0.9], [1.3, -0.7], [2.1, 0.5]].map(([x, z]) => ({ x, y: (hit(new T.Vector3(x, 90, z), new T.Vector3(0, -1, 0))?.y ?? 0.2) - 0.15, z: z + 0.1, h: 1.9 + roll() * 1.3 }));
     // Two storeys' worth at most, so that a tower burns near the street and at the top.
     const front = [[-1.8, 0.3], [-0.6, 1.5], [0.7, 0.4], [1.9, 1.3]].map(([x, y]) => ({ x, y, z: (hit(new T.Vector3(x, y + 0.5, 20), new T.Vector3(0, 0, -1))?.z ?? 1) + 0.18, h: 1.3 + roll() * 0.8 }));
-    e.flames = [0, 1].map((k) => { const m = new Model(this.m.sheet); [...roof, ...front].forEach((f, i) => m.cut((i + k) % 2 ? 'flame2' : 'flame', f.x, f.y, f.z, f.h * ((i + k) % 2 ? 1 : 0.82), { glow: 1.3 })); return this.mesh(m.done().cut, this.m.cutLit, e.group, false)!; });
+    const all = [front[2], roof[1], roof[2], front[1], roof[0], front[0], roof[4], front[3], roof[3]].slice(0, n), from = n ? all : roof.slice(1, 3);
+    if (n) e.flames = [0, 1].map((k) => { const m = new Model(this.m.sheet); all.forEach((f, i) => m.cut((i + k) % 2 ? 'flame2' : 'flame', f.x, f.y, f.z, f.h * ((i + k) % 2 ? 1 : 0.82), { glow: 1.3 })); return this.mesh(m.done().cut, this.m.cutLit, e.group, false)!; });
     const smoke = this.fold('puff', (m) => m.cut('smoke', 0, -0.7, 0, 1.4)).cut, ember = this.fold('ember', (m) => m.box(0, 0, 0, 0.16, 0.16, 0.04, '#ffa53a', { glow: 1.6, plain: true })).card;
-    for (let i = 0; i < 16; i++) { const at = roof[i % roof.length], puff = i < 6; e.fx.push({ mesh: this.mesh(puff ? smoke : ember, puff ? this.m.cut : this.m.lit, e.group, false)!, x: at.x, y: at.y + (puff ? 1.8 : 0.6), z: at.z, smoke: puff }); }
-    e.glow = this.mesh(new T.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), this.glowing(), e.group, false)!; e.glow.receiveShadow = false; e.glow.position.y = 0.2; e.glow.renderOrder = 2;
+    const puffs = n ? 1 + Math.ceil(n / 2) : 2;
+    for (let i = 0; i < puffs + n; i++) { const at = from[i % from.length], puff = i < puffs; e.fx.push({ mesh: this.mesh(puff ? smoke : ember, puff ? this.m.cut : this.m.lit, e.group, false)!, x: at.x, y: at.y + (puff ? 1.8 : 0.6), z: at.z, smoke: puff }); }
+    if (!n) return;
+    e.glow = this.mesh(new T.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), this.glowing(), e.group, false)!; e.glow.receiveShadow = false; e.glow.position.y = 0.2; e.glow.renderOrder = 2; e.glow.scale.setScalar(0.45 + n * 0.06);
   }
   /** Flames are shaped to one building, so they are thrown away with it. */
   private burnt(e: Entry) { for (const q of [...e.flames, ...(e.glow ? [e.glow] : [])]) q.geometry.dispose(); }
@@ -337,7 +340,7 @@ export class PaperScene {
       const e = v.kind === 'fire' && v.state === 'unloading' && v.target ? this.entries.get(v.target) : undefined, truck = this.movers.get(`v${v.id}`);
       if (!e?.fx.length || !truck) continue;
       for (let i = 0; i < 14; i++) {
-        const q = this.mover(`h${v.id}:${i}`), t = (now / 620 + i / 14) % 1, to = e.fx[i % 5], x = e.group.position.x + to.x, z = e.group.position.z + to.z, top = Math.min(to.y, 9);
+        const q = this.mover(`h${v.id}:${i}`), t = (now / 620 + i / 14) % 1, to = e.fx[i % Math.min(5, e.fx.length)], x = e.group.position.x + to.x, z = e.group.position.z + to.z, top = Math.min(to.y, 9);
         q.mesh ??= this.mesh(this.fold('drop', (m) => m.box(0, 0, 0, 0.22, 0.22, 0.22, '#8fd3f0', { glow: 0.5, plain: true })).card, this.m.lit, this.scene, false)!;
         q.mesh.position.set(truck.x + (x - truck.x) * t, 1.5 + (top - 1.5) * t + Math.sin(Math.PI * t) * 2.2, truck.z + (z - truck.z) * t); q.mesh.rotation.set(t * 5 + i, t * 4, 0);
       }

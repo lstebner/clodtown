@@ -7,7 +7,7 @@ export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone 
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { salvage, exportPrice, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
-export { buildSpeed, crews } from './production';
+export { buildSpeed, crews, repairCost } from './production';
 export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { isKnown, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait } from './plans';

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
+  repairCost, DAY,
   addressOf, auraOf, LEVEL_SIZE, BRANCHES, PAINTS, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, salvage, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
@@ -283,6 +284,7 @@ function StructurePanel({ x }: { x: Structure }) {
     <div class="plate" style={{ '--c': tileColor(x) }}><Picture def={x.def} level={x.level} crop={x.farm?.crop} coat={x.paint}><pre aria-hidden="true">{withTrim(x.def === 'lake' && isBuilt(x) ? lakePicture(x) : artOf(x), d.category, x.level)}</pre></Picture></div>
     <p class={`status ${status.tone}`}>{status.long}</p>
     {!isBuilt(x) && <p><SiteButtons x={x} /></p>}
+    {x.ruined && <><button class="main" aria-disabled={s.cash < repairCost(x)} onClick={() => send({ type: 'repair', id: x.id })}>Repair for {money(repairCost(x))}</button><p class="hint">Takes {timeText(DAY)}. It comes back just as it was{x.level > 1 ? `, still at level ${x.level}` : ''}.</p></>}
     <p class="hint">{addressOf(s, x)}. {d.name}{isCamp(x) ? '' : `, level ${x.level}`}. {d.blurb}</p>
     {isBuilt(x) && <>
       <div class="figures">
@@ -328,13 +330,13 @@ function StructurePanel({ x }: { x: Structure }) {
       {camp && !x.upgrading && <Section title="Turn the camp into homes"><p>Build homes elsewhere and they will move out. Or build here for less than new, because the campers pitch in.</p>
         {campOptions(s).map((o) => { const q = upgradeQuote(s, x, o.id); return <button key={o.id} class="loan" aria-disabled={s.cash < q.cost} onClick={() => send({ type: 'upgrade', id: x.id, to: o.id })}><b>{o.name}</b><span>{o.beds} beds, {money(q.cost)}. {lumberText(q)}, {timeText(upgradeTime(x, o.id))} to build</span></button>; })}
       </Section>}
-      {up && !camp && !x.upgrading && <Section title={`What level ${x.level + 1} would add`}><ul class="gains">
+      {up && !camp && !x.upgrading && !x.ruined && <Section title={`What level ${x.level + 1} would add`}><ul class="gains">
         <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${d.only ? 'flight' : 'train'}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
         {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent, and it lifts the blocks around it</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%, and people come from further away</li> : d.venue ? <li>People come from further away and leave happier</li> : d.rooms ? <li>Rooms cost {Math.round(LEVEL_PRICE * 100)}% more a night, and guests sleep better</li> : null}
         {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
         {x.level + 1 < topLevel(x) && topLevel(x) > MAX_LEVEL && <li>It can grow to {bedsAt(x, topLevel(x))} beds at level {topLevel(x)}</li>}
       </ul></Section>}
-      {x.upgrading ? <><p class="status warn">{upgradeNews(s, x)}</p>{!!x.workTotal && <Bar v={x.workTotal - (x.workLeft ?? 0)} max={x.workTotal} />}<p class="gap"><SiteButtons x={x} /></p></> : up && !camp && <><LumberChoice /><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}. Takes {timeText(upgradeTime(x))}. {d.beds ? 'People stay in their homes meanwhile.' : `It closes once the crew arrives${d.jobs || isDepot(x) ? ", and staff aren't paid until it reopens" : ''}.${isDepot(x) && index(s).structures.filter((q) => isDepot(q) && isUsable(q)).length < 2 ? ' This is your only open warehouse, so deliveries will stop.' : ''}`}</p></>}
+      {x.ruined ? null : x.upgrading ? <><p class="status warn">{upgradeNews(s, x)}</p>{!!x.workTotal && <Bar v={x.workTotal - (x.workLeft ?? 0)} max={x.workTotal} />}<p class="gap"><SiteButtons x={x} /></p></> : up && !camp && <><LumberChoice /><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}. Takes {timeText(upgradeTime(x))}. {d.beds ? 'People stay in their homes meanwhile.' : `It closes once the crew arrives${d.jobs || isDepot(x) ? ", and staff aren't paid until it reopens" : ''}.${isDepot(x) && index(s).structures.filter((q) => isDepot(q) && isUsable(q)).length < 2 ? ' This is your only open warehouse, so deliveries will stop.' : ''}`}</p></>}
     </>}
     <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : `${goodsNews(x)}Demolish it for good?`} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
   </>;
@@ -348,7 +350,7 @@ function goodsNews(x: Structure) {
 function PersonPanel({ p }: { p: Person }) {
   useEffect(() => { if (st().guide?.met === false) send({ type: 'meet', person: p.id }); }, [p.id]);
   const s = st(), res = p.kind === 'resident', job = p.job ? s.structures[p.job] : null;
-  const jobs = index(s).structures.filter((x) => isBuilt(x) && defOf(x).jobs && (x.id === p.job || (index(s).staff.get(x.id)?.length ?? 0) < x.slots));
+  const jobs = index(s).structures.filter((x) => isBuilt(x) && !x.ruined && defOf(x).jobs && (x.id === p.job || (index(s).staff.get(x.id)?.length ?? 0) < x.slots));
   return <>
     <h2><Face p={p} /> {p.name}</h2>
     <p class="status good">{activityOf(s, p)}</p>
