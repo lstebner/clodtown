@@ -138,19 +138,25 @@ export class PaperScene {
   // ---- the ground, folded again only when land or buildings change
   /** Trees, rocks and fallen logs on a block nobody has developed. The same block always looks the same, and keeps clear of any road beside it. */
   private woods(m: Model, s: GameState, c: number, r: number, thick: number) {
-    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, inside = c >= WORLD.c0 && c < WORLD.c0 + WORLD.cols && r >= WORLD.r0 && r < WORLD.r0 + WORLD.rows, gate = c < 0 && !inside;
-    m.roll = roll;
-    const road = { w: inside && hasAvenue(s, c, r), e: inside && hasAvenue(s, c + 1, r), n: gate ? r === GATE.y : inside && hasStreet(s, c, r), s: gate ? r === GATE.y - 1 : inside && hasStreet(s, c, r + 1) };
+    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, gate = c < WORLD.c0;
+    // Blocks past the edge of the map are checked too, because a road can run along the edge.
+    const road = { w: hasAvenue(s, c, r), e: hasAvenue(s, c + 1, r), n: gate ? r === GATE.y : hasStreet(s, c, r), s: gate ? r === GATE.y - 1 : hasStreet(s, c, r + 1) };
     for (let i = 0; i < thick + 2; i++) {
       const u = roll() * PITCH, v = roll() * PITCH, k = roll(), size = roll(), near = 2.3, x = c * PITCH + u, z = r * PITCH + v;
       const turn = roll(), w = u < near, e = u > PITCH - near, n = v < near, f = v > PITCH - near;
-      if ((w && road.w) || (e && road.e) || (n && road.n) || (f && road.s) || (inside && (w || e) && (n || f) && roadOpen(s, c + +e, r + +f))) continue;
+      if ((w && road.w) || (e && road.e) || (n && road.n) || (f && road.s) || ((w || e) && (n || f) && roadOpen(s, c + +e, r + +f))) continue;
+      // A tree hides the ground behind it, so the nearer it is to a road, the shorter it has to be. The camera looks north, so that matters most south of a street.
+      const beside = (gap: number) => (gap - 1.1) / 0.62, below = (v - 1.1) / 1.1, high = Math.min(2.6 + size * 1.5,
+        road.w ? beside(u) : 9, road.e ? beside(PITCH - u) : 9, road.n ? below : 9,
+        roadOpen(s, c, r) ? Math.max(beside(u), below) : 9, roadOpen(s, c + 1, r) ? Math.max(beside(PITCH - u), below) : 9);
+      // Leaving one tree out must not change the rest, so each uses only its own rolls.
+      m.roll = () => turn;
       if (i >= thick) {
         // Rubble: a rock with a smaller one leaning on it, or a log.
         if (k < 0.65) m.cyl(x, -0.12, z, 0.25 + size * 0.3, 0.5 + size * 0.45, 0.4 + size * 0.5, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }).cyl(x + 0.75, -0.12, z + 0.3, 0.14, 0.32, 0.3, '#c3bdb2', { seg: 5 });
         else m.cyl(x, 0.1, z, 0.22, 0.24, 1.7, C.wood, turn < 0.5 ? { rx: Math.PI / 2, seg: 7 } : { rz: Math.PI / 2, seg: 7 });
-      } else if (k < 0.12) m.cut('bush', x, -0.1, z, 0.9);
-      else m.tree(x, z, 2.6 + size * 1.5, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
+      } else if (k < 0.12 || high < 1.6) m.cut('bush', x, -0.1, z, 0.9);
+      else m.tree(x, z, high, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
     }
     m.roll = keep;
   }
@@ -205,7 +211,9 @@ export class PaperScene {
       this.mesh(f.card, this.m.lit, group); this.mesh(f.cut, this.m.cut, group); this.scene.add(group); this.districts.set(d.id, { key, group });
     }
     const own = s.owned.map((o) => +o).join(''), key = [own, s.town, s.streets.join()].join();
-    if (this.landKey !== season) { this.landKey = season; this.makeLand(s); }
+    // Roads along the edge of the map take trees from the forest beyond it.
+    const rim = s.owned.map((o, i) => { const { c, r } = cellPos(i); return o && (c === WORLD.c0 || c === WORLD.c0 + WORLD.cols - 1 || r === WORLD.r0 || r === WORLD.r0 + WORLD.rows - 1) ? i : ''; }).join(), land = season + rim;
+    if (this.landKey !== land) { this.landKey = land; this.makeLand(s); }
     if (key === this.townKey) return;
     this.townKey = key; this.owned = own;
     for (const q of [...this.town.children]) this.drop(q, true);
@@ -223,7 +231,7 @@ export class PaperScene {
       const mesh = this.mesh(m.done().cut, this.m.cut, this.scene); if (mesh) this.felled.push({ mesh, up: 1 });
     });
   }
-  /** Everything around the town that never changes shape: the board, the forest beyond the edge, and the hills. */
+  /** Everything around the town, folded again only with the seasons or when a road reaches the edge of the map: the board, the forest beyond the edge, and the hills. */
   private makeLand(s: GameState) {
     for (const q of [...this.land.children]) this.drop(q, true);
     const { c0, r0, cols, rows } = WORLD, season = seasonOf(s.time), x0 = c0 * PITCH, x1 = (c0 + cols) * PITCH, z0 = r0 * PITCH, z1 = (r0 + rows) * PITCH, e = EDGE * PITCH, gate = GATE.y * PITCH, m = new Model(this.m.sheet);

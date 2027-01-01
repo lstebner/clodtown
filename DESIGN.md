@@ -451,7 +451,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - Everything is made in code. There are no model or image files. Each building is one mesh of card and one of cut-outs,
   folded once for each type, level and variant, then shared.
 - The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
-  the same, and is left out where a road needs the room.
+  the same, apart from beside a road, where trees are left out or kept short enough not to hide it. That includes the
+  forest past the edge of the map, which is folded again when a road reaches the edge.
 - Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
 - Recipes ask the model for their wall and roof colours (`wall` and `trim` in `paper-kit.ts`), which is where paint replaces
   them. `paintable` in `theme.ts` says which buildings have either.
