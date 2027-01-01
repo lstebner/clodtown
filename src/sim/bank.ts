@@ -60,7 +60,7 @@ export function bankNight(s: GameState, emit: Emit) {
   if (left > 0) return;
   // Said once, on the first midnight after the date.
   if (left > -1) {
-    log(s, 'The bank wanted its money back by now. The credit score drops every day until it has it.', 'bad');
+    log(s, 'The bank wanted its money back by now!', 'bad');
     emit({ type: 'toast', text: 'Your loan is overdue', mood: 'bad' });
   }
   b.credit = clamp(b.credit - BANK.slip, 0, 100);

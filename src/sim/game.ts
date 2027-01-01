@@ -302,7 +302,7 @@ export function apply(s: GameState, cmd: Command): Result {
     case 'borrow': {
       if (isBehind(s)) return no('Pay off what is overdue first.');
       if (!(cmd.amount >= 100)) return no('The smallest loan is $100.');
-      if (cmd.amount > canBorrow(s)) return no("That is over the town's limit. It grows with your credit score and population.");
+      if (cmd.amount > canBorrow(s)) return no("That is over the town's limit.");
       borrow(s, Math.round(cmd.amount));
       return OK;
     }

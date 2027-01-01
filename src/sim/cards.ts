@@ -27,8 +27,8 @@ const dollars = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 /** What a money card says, in a pack worth `cash`. */
 export function cashText(c: CardDef, cash: number): string {
   const { low, high, days } = c.cash!;
-  if (days) return `${dollars((cash * low) / days)} every midnight for ${days} days. That is ${dollars(cash * low)} in all.`;
-  return low === high ? `${dollars(cash * low)}, right away.` : `Anything from ${dollars(cash * low)} to ${dollars(cash * high)}. Take it to find out.`;
+  if (days) return `${dollars((cash * low) / days)} every midnight for ${days} days, ${dollars(cash * low)} in all.`;
+  return low === high ? `${dollars(cash * low)}, right away.` : `Anything from ${dollars(cash * low)} to ${dollars(cash * high)}.`;
 }
 export function takeCard(s: GameState, id: string, cash = 0) {
   const c = CARD[id];

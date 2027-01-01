@@ -106,7 +106,7 @@ describe('cards', () => {
     const g = town(10), s = g.state, take = (card: string) => { const was = s.cash; s.offers = [{ id: 901, reason: 'x', cards: [card], cash: 1500 }]; expect(g.dispatch({ type: 'pickCard', offer: 901, card }).ok).toBe(true); return s.cash - was; };
     expect(take('m-grant')).toBe(1500);
     for (let i = 0; i < 50; i++) { const won = take('m-envelope'); expect(won).toBeGreaterThanOrEqual(750); expect(won).toBeLessThanOrEqual(3000); }
-    expect(take('m-sponsor')).toBe(0); expect(cashText(CARD['m-sponsor'], 1500)).toBe('$300 every midnight for 8 days. That is $2,400 in all.');
+    expect(take('m-sponsor')).toBe(0); expect(cashText(CARD['m-sponsor'], 1500)).toBe('$300 every midnight for 8 days, $2,400 in all.');
     expect(s.sponsors).toEqual([{ daily: 300, days: 8 }]);
     for (let day = 7; day >= 0; day--) { const before = s.stats.earned; while (s.time % DAY !== DAY - 1) g.step(); g.step(); expect(s.stats.earned - before).toBeGreaterThanOrEqual(300); expect(s.sponsors).toEqual(day ? [{ daily: 300, days: day }] : []); }
     expect(s.taken).toEqual([]); expect(s.perks).toEqual([]);

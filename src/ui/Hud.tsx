@@ -35,7 +35,7 @@ export function Guide() {
   return <div class="guide" role="status">
     <p><b>{now.title}</b>{!end && <i>{at + 1} of {steps.length}</i>}</p>
     <ol aria-hidden="true">{steps.map((q, i) => <li key={q.id} class={`${q.state} ${i === at ? 'now' : ''}`} />)}</ol>
-    <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'Demolishing something gives money back, or the county will help tomorrow.'}` : now.note ?? now.text}</p>
+    <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'The county will help tomorrow.'}` : now.note ?? now.text}</p>
     <div class="acts">{now.short && now.loan && <button class="main" onClick={() => set({ board: 'bank' })}>Open the bank</button>}
       {def && !now.short && <button class="main" onClick={() => showCard(def)}>Show me the card</button>}
       <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button></div>

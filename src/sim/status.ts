@@ -6,7 +6,6 @@ import { buildSpeed, crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
-import { MAX_LEVEL } from './config';
 import { cornerName, lineOf, transitWord } from './transit';
 import { landmarkDraw, powerPay, waterSupply } from './utilities';
 import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings } from './util';
@@ -18,10 +17,10 @@ const st = (tone: Tone, short: string, long = short): Status => ({ tone, short, 
 const workDone = (x: Structure) => Math.floor((1 - (x.workLeft ?? 0) / (x.workTotal || 1)) * 100);
 const lumberNews = (s: GameState, x: Structure) => {
   const gap = lumberGap(s, x).qty;
-  if (!gap) return `Waiting for ${x.lumberDue} lumber. It is on its way by truck.`;
-  return `Waiting for ${gap} more of the town's own lumber. ${index(s).structures.some((q) => q.def === 'mill') ? 'It comes as the mill makes it.' : 'The town has no Lumber Mill, so import it or build one.'}`;
+  if (!gap) return `Waiting for ${x.lumberDue} lumber, on its way by truck.`;
+  return `Waiting for ${gap} more of the town's own lumber.${index(s).structures.some((q) => q.def === 'mill') ? '' : ' There is no Lumber Mill, so import it or build one.'}`;
 };
-const crewNews = (s: GameState) => `Waiting for a crew. The town can work on ${crews(s).limit} sites at once, and a Construction Co with staff adds more.`;
+const crewNews = (s: GameState) => `Waiting for a crew, and ${crews(s).limit === 1 ? 'the only one is' : `all ${crews(s).limit} are`} busy. A Construction Co adds more.`;
 /** How an upgrade is getting on, from lumber to finished. */
 export function upgradeNews(s: GameState, x: Structure): string {
   const what = isCamp(x) ? `Turning into ${STRUCTURES[x.becomes ?? 'apartment'].name}` : `Upgrading to level ${x.level + 1}`;
@@ -33,8 +32,8 @@ const noRoom = (x: Structure) => stockTotal(x) + 12 >= storageOf(x);
 function whyNoTruck(s: GameState): string {
   const depots = index(s).structures.filter((x) => isDepot(x) && isUsable(x)), waiting = s.jobs.filter((j) => j.vehicle === null).length;
   if (!depots.some((x) => index(s).staff.get(x.id)?.length)) return 'It needs a truck from a staffed warehouse.';
-  if (depots.every(noRoom)) return 'Every warehouse is full too. Sell some from the Trade board, or build another.';
-  return waiting > 6 ? `Trucks are behind, with ${waiting} deliveries waiting. More drivers or another warehouse would help.` : 'A truck should collect it soon.';
+  if (depots.every(noRoom)) return 'Every warehouse is full too. Sell some, or build another.';
+  return waiting > 6 ? `Trucks are running behind, with ${waiting} deliveries waiting. Hire drivers, or build another warehouse.` : 'A truck should collect it soon.';
 }
 /** Says what a structure is doing and, if it is stuck, why. */
 export function statusOf(s: GameState, x: Structure): Status {
@@ -44,22 +43,22 @@ export function statusOf(s: GameState, x: Structure): Status {
   if (!isBuilt(x)) { const p = Math.floor((1 - x.buildLeft / x.buildTotal) * 100); return st('build', `building ${p}%`, `Under construction, ${p}% done`); }
   if (x.fire) {
     const crew = Object.values(s.vehicles).find((v) => v.kind === 'fire' && v.target === x.id), cover = ix.structures.some((q) => q.def === 'fire' && (isUsable(q) || q.fire) && ix.staff.get(q.id)?.length);
-    return st('alert', 'on fire!', crew?.state === 'unloading' ? 'On fire, but safe now. Firefighters are putting it out.' : crew ? 'On fire. A crew is on the way.' : cover ? 'On fire. The fire crew is busy, and will come here next.' : 'On fire, and there is no open fire station with staff to put it out.');
+    return st('alert', 'on fire!', crew?.state === 'unloading' ? 'On fire, but safe now. Firefighters are putting it out.' : crew ? 'On fire. A crew is on the way.' : cover ? 'On fire. The fire crew is busy, and will come here next.' : 'On fire, and there is no fire crew to put it out!');
   }
-  if (x.ruined) return st('warn', 'burnt out', `Wrecked by fire. ${d.beds ? 'People still live here, but pay no rent and are unhappy about it' : 'It stays closed'} until it is repaired.`);
+  if (x.ruined) return st('warn', 'burnt out', `Wrecked by fire. ${d.beds ? 'No rent' : 'Closed'} until it is repaired.`);
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / buildSpeed(s) / 60)} hours left`);
   if (isShut(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', `Closed partway through its upgrade, ${workDone(x)}% done. ${crewNews(s)}`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
-  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}. From level ${MAX_LEVEL} it stays open all year.`); }
+  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}.`); }
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
-  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They will move as soon as a bed is free.`); }
+  if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They need homes.`); }
   if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', x.begun ? `upgrade ${workDone(x)}%` : `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
-  if (d.jobs && !staff) return x.slots ? st('warn', 'needs staff', 'Nobody works here. Every resident may already have a job: add housing.') : st('idle', 'no positions', 'You have closed all positions here.');
+  if (d.jobs && !staff) return x.slots ? st('warn', 'needs staff', 'Nobody works here. More homes would bring more workers.') : st('idle', 'no positions', 'You have closed all positions here.');
   if (x.farm) {
     const f = x.farm, name = GOODS[f.crop].name, pc = `${Math.floor(f.progress)}%`;
     if (f.phase === 'grow') {
       const g = growthFactor(s, x);
-      return st('good', `growing ${pc}`, `Growing ${name}, ${pc}. ${g === 0 ? 'Nothing grows in snow.' : g < 0.5 ? 'Slow right now.' : g > 1.35 ? 'Growing fast!' : 'Growing steadily.'}`);
+      return st('good', `growing ${pc}`, `Growing ${name}, ${pc}.${g === 0 ? ' Nothing grows in snow.' : g < 0.5 ? ' Slow right now.' : g > 1.35 ? ' Racing along!' : ''}`);
     }
     if (f.phase === 'harvest' && f.progress >= 100 && storageOf(x) - (x.stock[f.crop] ?? 0) < CROPS[f.crop]!.min * 0.5) return st('warn', 'barn full', `The barn is full. ${whyNoTruck(s)}`);
     const verb = { till: 'tilling', plant: 'planting', harvest: 'harvesting' }[f.phase];
@@ -97,12 +96,12 @@ export function statusOf(s: GameState, x: Structure): Status {
     const pay = powerPay(s, x), sun = d.power.from === 'sun';
     return st(pay ? 'good' : 'idle', pay ? `$${pay} an hour` : 'dark', pay ? `Selling $${pay} of power an hour` : sun ? 'No sun, so no power until morning' : 'Not a breath of wind');
   }
-  if (d.water) { const w = waterSupply(s); return st(w.share < 1 ? 'warn' : 'good', `${Math.round(w.share * 100)}% served`, w.share < 1 ? `The town can clean water for ${w.served} of its ${w.needed} residents. An upgrade or another works would reach the rest.` : `Clean water for all ${w.needed} residents, and enough for ${w.served}`); }
+  if (d.water) { const w = waterSupply(s); return st(w.share < 1 ? 'warn' : 'good', `${Math.round(w.share * 100)}% served`, w.share < 1 ? `Clean water for ${w.served} of ${w.needed} residents. Upgrade, or build another.` : `Clean water for all ${w.needed} residents`); }
   if (d.landmark) return st('good', 'famous', `Bringing ${Math.round((landmarkDraw(x) - 1) * 100)}% more visitors to town`);
   if (x.def === 'statue') return st('good', 'admired', 'Making the neighbourhood look better');
   const queue = s.jobs.filter((j) => j.vehicle === null).length;
-  if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} driving jobs are filled here, so some trucks sit idle.` : 'An upgrade or another warehouse would add trucks.'}`);
-  if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items, so it can't collect more. Sell some from the Trade board, or build another.`);
+  if (isDepot(x) && duty && queue > 6) return st('warn', `${queue} jobs wait`, `${queue} deliveries are waiting. ${staff < maxJobs(x) ? `Only ${staff} of ${maxJobs(x)} drivers hired.` : 'Upgrade, or build another warehouse.'}`);
+  if (isDepot(x) && noRoom(x)) return st('warn', `${stockTotal(x)}/${storageOf(x)}`, `Nearly full, holding ${stockTotal(x)} of ${storageOf(x)} items. Sell some, or build another.`);
   if (isDepot(x)) return st(duty ? 'good' : 'idle', `${stockTotal(x)}/${storageOf(x)}`, `${duty ? 'Open' : 'Closed until the next shift'}, holding ${stockTotal(x)} of ${storageOf(x)} items`);
   if (x.def === 'fire') return st('good', 'on call', 'Crew on call, day and night');
   return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? 'Crew at work' : 'Closed until the next shift');

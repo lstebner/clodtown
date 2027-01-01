@@ -124,7 +124,7 @@ export function updateStructures(s: GameState, emit: Emit) {
       x.fire += s.weather === 'rain' || s.weather === 'storm' ? 0.5 : 1;
       if (x.fire >= BURN_TIME) {
         x.fire = 0; x.ruined = true; s.rev++;
-        log(s, `Fire wrecked ${x.name}. It stays closed until you repair it for $${repairCost(x)}.`, 'bad');
+        log(s, `Fire wrecked ${x.name}. Repairs cost $${repairCost(x)}.`, 'bad');
         emit({ type: 'toast', text: `${x.name} is wrecked and needs repairs`, mood: 'bad' });
       }
       continue;

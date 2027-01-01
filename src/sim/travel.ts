@@ -1,4 +1,4 @@
-import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, GATE, LEVEL_PRICE, LEVEL_SIZE, MAX_LEVEL, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
+import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, GATE, LEVEL_PRICE, LEVEL_SIZE, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
 import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type StructureDef } from './data';
 import { comboOf, makePerson } from './people';
 import { landmarkDraw } from './utilities';
@@ -193,7 +193,7 @@ export function announceSeason(s: GameState) {
   const winter = seasonOf(s.time) === 'winter';
   if (winter === (seasonOf(s.time - DAY) === 'winter')) return;
   const n = index(s).structures.filter((x) => defOf(x).outdoor && isBuilt(x) && !isTop(x)).length, many = n === 1 ? 'An outdoor place has' : `${n} outdoor places have`;
-  if (n) log(s, winter ? `${many} closed for the winter. From level ${MAX_LEVEL} ${n === 1 ? 'it stays' : 'they stay'} open all year.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
+  if (n) log(s, winter ? `${many} closed for the winter.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
 }
 /** Where visitors come from, for the noticeboard. Per day, if today stays as it is. */
 export function visitorNews(s: GameState) {

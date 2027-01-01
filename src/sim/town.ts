@@ -103,7 +103,7 @@ function findCombos(s: GameState, emit: Emit) {
     if (!id || s.combos.includes(id)) continue;
     s.combos.push(id);
     const c = COMBOS.find((q) => q.id === id)!;
-    log(s, `Combo found: ${c.name}! ${STRUCTURES[c.a].name} next to ${STRUCTURES[c.b].name} earns or works 20% better.`, 'good');
+    log(s, `Combo found: ${c.name}! ${STRUCTURES[c.a].name} and ${STRUCTURES[c.b].name} make great neighbours.`, 'good');
     emit({ type: 'toast', text: `Combo found: ${c.name}`, mood: 'good' });
   }
 }

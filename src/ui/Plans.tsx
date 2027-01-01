@@ -44,8 +44,8 @@ export function Plans({ close }: { close: () => void }) {
   const [sel, pick] = useState<string | null>(ui.plan), s = ui.game.state, lv = levelProgress(s), n = toChoose();
   return <>
     <h2>Blueprints</h2>
-    <p>{allKnown() ? 'The town has every blueprint there is.' : n ? <><b>You have {count(n)} to choose.</b> Each one opens up what comes after it.</>
-      : s.blueprints ? `You have ${count(Math.min(s.blueprints, plansLeft(s)))} saved, but nothing is open at this level yet.` : `You get one each time the town levels up. ${lv.need - lv.now} XP to go.`}</p>
+    <p>{allKnown() ? 'The town has every blueprint there is.' : n ? <b>You have {count(n)} to choose.</b>
+      : s.blueprints ? `You have ${count(Math.min(s.blueprints, plansLeft(s)))} saved, but nothing is open at this level yet.` : `Next one at level ${lv.level + 1}. ${lv.need - lv.now} XP to go!`}</p>
     <div class="tree">{(Object.keys(BRANCHES) as Branch[]).map((b) => <section key={b}><h3>{BRANCHES[b]}</h3>
       <ul>{PLANS.filter((p) => p.branch === b && !p.after).map((p) => <Node key={p.id} p={p} sel={sel} pick={pick} />)}</ul></section>)}</div>
     <div class="foot"><button class={n ? '' : 'main'} onClick={close}>{n ? 'Decide later' : 'Done'}</button></div>

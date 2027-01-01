@@ -138,8 +138,8 @@ export function homesAndJobs(s: GameState) {
     if (idle > jobs) return ['work', `${idle} out of work and ${many(jobs, 'open job')}. Build somewhere to work.`];
     if (jobs && !beds) return ['homes', `${many(jobs, 'open job')} and no free beds. Build homes.`];
     if (jobs) return [null, `${many(jobs, 'open job')} and ${many(beds, 'free bed')}. Newcomers will fill them.`];
-    if (beds) return ['work', `${many(beds, 'free bed')} but no open jobs, so few people will move here. Build somewhere to work.`];
-    return [null, 'Every bed and every job is taken. To grow, build homes and workplaces together.'];
+    if (beds) return ['work', `${many(beds, 'free bed')} but no open jobs. Build somewhere to work.`];
+    return [null, 'Every bed and every job is taken. Time to build!'];
   })();
   return { beds, jobs, tents, idle, need, text };
 }

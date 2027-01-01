@@ -22,8 +22,8 @@ export function guideSteps(s: GameState): GuideStep[] {
   };
   return [
     step('apartment', 'Homes', 'The founders are sleeping in tents. Build Apartments on any empty block.', (x) => !!STRUCTURES[x.def].beds && !isCamp(x)),
-    step('farm', 'Farm', 'Build a Farm so they have work. Once it opens, select it to choose the crop.'),
-    step('warehouse', 'Warehouse', 'Build a Warehouse. Its trucks carry goods to wherever they are needed.'),
+    step('farm', 'Farm', 'Build a Farm so they have work.'),
+    step('warehouse', 'Warehouse', 'Nothing moves without trucks. Build a Warehouse.'),
     step('stand', "Farmer's Stand", "Build a Farmer's Stand to sell the harvest to visitors."),
     { id: 'meet', title: 'Meet someone', text: 'Pick anyone on the map to see what they are thinking.', state: s.guide.met ? 'done' : 'todo' },
   ];
@@ -31,7 +31,7 @@ export function guideSteps(s: GameState): GuideStep[] {
 /** Shown once every step is done, until the player dismisses it. */
 const FAREWELL: GuideStep = {
   id: 'end', title: 'Over to you', state: 'done',
-  text: 'Crops take a day or two to grow. Then trucks take them to the stand, visitors buy them, and the money comes in. Speed up time if you like. New kinds of building open up as the town grows.',
+  text: 'Crops take a day or two, so speed up time if you like. The rest is yours to figure out!',
 };
 /** What to show: whatever the player can do next, or else what is being built, or else the farewell. */
 export function guideNow(s: GameState): GuideStep | undefined {

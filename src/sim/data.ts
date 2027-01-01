@@ -97,7 +97,7 @@ const def = (d: Omit<StructureDef, 'upkeep' | 'aura' | 'jobs' | 'shifts' | 'wage
   ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], wage: WAGES[d.category], ...d, build: Math.round((d.build * BUILD_SCALE) / 10) * 10 });
 
 const list: StructureDef[] = [
-  def({ id: 'camp', name: 'Tent Camp', category: 'housing', blurb: 'People with nowhere to live. They will move as soon as a bed is free.', cost: 0, build: 0, beds: 6, rent: 0, upkeep: 0, aura: -1, auto: true }),
+  def({ id: 'camp', name: 'Tent Camp', category: 'housing', blurb: 'People with nowhere to live.', cost: 0, build: 0, beds: 6, rent: 0, upkeep: 0, aura: -1, auto: true }),
   def({ id: 'house', name: 'Cottage', category: 'housing', blurb: 'Two beds, a hedge, good rent.', cost: 600, build: 300, beds: 2, rent: 20, aura: 1 }),
   def({ id: 'apartment', name: 'Apartments', category: 'housing', blurb: 'Six beds. The backbone of a town.', cost: 1300, build: 540, beds: 6, rent: 13, levels: 5 }),
   def({ id: 'highrise', name: 'Highrise', category: 'housing', blurb: 'Sixteen beds and a doorman.', cost: 4200, build: 1300, beds: 16, levels: 5, rent: 15, upkeep: 20 }),
@@ -146,7 +146,7 @@ const list: StructureDef[] = [
   def({ id: 'zoo', name: 'Zoo', category: 'entertainment', blurb: 'An elephant, a giraffe and a gift shop.', cost: 24000, build: 2200, jobs: 8, wage: 38, venue: { tag: 'animals', price: 30, seats: 90, stay: 150, eat: 10, fun: 90 }, outdoor: true, upkeep: 130, aura: 2 }),
   def({ id: 'concert', name: 'Concert Hall', category: 'entertainment', blurb: 'Sold-out nights and long ovations.', cost: 18000, build: 1800, jobs: 7, wage: 50, shifts: ['late', 'early'], venue: { tag: 'music', price: 48, seats: 80, stay: 140, eat: 0, fun: 85 }, upkeep: 70, aura: 2 }),
   def({ id: 'themepark', name: 'Theme Park', category: 'entertainment', blurb: 'Coasters, queues and candy floss.', cost: 32000, build: 2800, jobs: 10, wage: 36, venue: { tag: 'rides', price: 62, seats: 130, stay: 180, eat: 20, fun: 100 }, upkeep: 130, aura: -2 }),
-  def({ id: 'fairground', name: 'Fairground', category: 'entertainment', blurb: 'An open field that hosts a fair for one month every season. It runs itself.', cost: 4800, build: 600, venue: { tag: 'fair', price: 18, seats: 60, stay: 100, eat: 25, fun: 70 }, fair: true, upkeep: 20, aura: 2 }),
+  def({ id: 'fairground', name: 'Fairground', category: 'entertainment', blurb: 'An open field, with a new fair every season.', cost: 4800, build: 600, venue: { tag: 'fair', price: 18, seats: 60, stay: 100, eat: 25, fun: 70 }, fair: true, upkeep: 20, aura: 2 }),
   def({ id: 'motel', name: 'Motel', category: 'entertainment', blurb: 'Visitors stay the night, then spend again in the morning.', cost: 3200, build: 700, jobs: 3, wage: 32, shifts: ['late', 'early'], rooms: 14, roomPrice: 36, upkeep: 18, aura: -1 }),
   def({ id: 'hotel', name: 'Grand Hotel', category: 'entertainment', blurb: 'Fifty rooms, a lobby and a bell to ring.', cost: 15000, build: 1500, jobs: 8, wage: 38, shifts: ['late', 'early'], rooms: 50, roomPrice: 74, upkeep: 70, aura: 3 }),
 
@@ -181,7 +181,7 @@ const SPECIAL: Record<string, Specialty> = {
   statue: { name: 'Local legend', text: 'Visitors come to see it, as they would a shop.' },
   monument: { name: 'World famous', text: 'Brings half as many visitors again.' },
   golf: { name: 'Covered range', text: 'Heated bays keep it open all winter, and through storms.' },
-  zoo: { name: 'Winter house', text: 'A glasshouse for the animals keeps it open all winter, and through storms.' },
+  zoo: { name: 'Winter house', text: 'A glasshouse keeps it open all winter, and through storms.' },
   outdoor: { name: 'A roof at last', text: 'Stays open all winter, and through storms.' },
   depot: { name: 'Express fleet', text: 'Trucks from here drive 40% faster.' },
   builders: { name: 'Master builders', text: 'Each crew member counts double.' },
@@ -254,8 +254,8 @@ export interface CampaignDef { id: string; name: string; text: string; /** Per d
 /** Different campaigns multiply. The same one twice does nothing more. */
 export const CAMPAIGNS: CampaignDef[] = [
   { id: 'flyers', name: 'Flyers', text: 'A few more of everyone.', cost: 60, draw: 1.15, level: 1 },
-  { id: 'magazine', name: 'Food magazine', text: 'Half of those who come want to eat or shop first.', cost: 160, draw: 1.2, wants: 'food', level: 1 },
-  { id: 'dayout', name: 'Family day out', text: 'Half of those who come want some fun first.', cost: 160, draw: 1.2, wants: 'entertainment', level: 1 },
+  { id: 'magazine', name: 'Food magazine', text: 'They come hungry, and ready to shop.', cost: 160, draw: 1.2, wants: 'food', level: 1 },
+  { id: 'dayout', name: 'Family day out', text: 'They come for the fun.', cost: 160, draw: 1.2, wants: 'entertainment', level: 1 },
   { id: 'radio', name: 'Radio jingle', text: 'Many more people, and a tune nobody can forget.', cost: 420, draw: 1.35, level: 2 },
   { id: 'brochure', name: 'Travel brochure', text: 'A better-off crowd, with 40% more to spend.', cost: 420, draw: 1.1, wallet: 1.4, level: 2 },
   { id: 'tv', name: 'TV spot', text: 'Everyone has seen it. Everyone is coming.', cost: 1500, draw: 1.7, level: 3 },
@@ -320,13 +320,13 @@ export const PLANS: PlanDef[] = [
   { id: 'skate', branch: 'fun', after: 'park', name: 'Drop In', text: 'Free fun, but not in winter.', unlock: ['skatepark'], level: 3 },
   { id: 'pool', branch: 'fun', after: 'park', name: 'Making a Splash', text: 'Makes little money, but a swim cheers people up for days.', unlock: ['pool'], level: 5 },
   { id: 'lake', branch: 'fun', after: 'park', name: 'Still Waters', text: 'Swim, skate or fish.', unlock: ['lake'], level: 3, free: true },
-  { id: 'zoo', branch: 'fun', after: 'lake', name: 'Feeding Time', text: 'A big day out. Closed in winter until the animals have a glasshouse.', unlock: ['zoo'], level: 17 },
+  { id: 'zoo', branch: 'fun', after: 'lake', name: 'Feeding Time', text: 'A big day out, but not in winter.', unlock: ['zoo'], level: 17 },
   { id: 'aquarium', branch: 'fun', after: 'lake', name: 'Deep Blue', text: 'A paying crowd and a pretty neighbour.', unlock: ['aquarium'], level: 13 },
 
   { id: 'warehouse', branch: 'services', name: 'On the Road', text: 'Trucks and shelves.', unlock: ['warehouse'], free: true },
   { id: 'depot', branch: 'services', after: 'warehouse', name: 'Big Logistics', text: 'Nine trucks and huge shelves.', unlock: ['depot'], level: 11 },
-  { id: 'buses', branch: 'services', after: 'warehouse', name: 'Next Stop', text: 'Lay out your own bus lines. People pay a fare to ride, and far corners of town feel closer.', transit: 'bus', level: 9 },
-  { id: 'subway', branch: 'services', after: 'buses', name: 'Mind the Gap', text: 'Fast trains in tunnels that go straight under everything. It costs a fortune to dig.', transit: 'subway', level: 19 },
+  { id: 'buses', branch: 'services', after: 'warehouse', name: 'Next Stop', text: 'Lay out your own bus lines.', transit: 'bus', level: 9 },
+  { id: 'subway', branch: 'services', after: 'buses', name: 'Mind the Gap', text: 'Fast trains under everything. It costs a fortune to dig.', transit: 'subway', level: 19 },
   { id: 'crew', branch: 'services', name: 'Hard Hats', text: 'More sites at once, built faster.', unlock: ['builders'], level: 4, free: true },
   { id: 'fire', branch: 'services', name: 'Hook and Ladder', text: 'On call day and night.', unlock: ['fire'], level: 4, free: true },
   { id: 'dump', branch: 'services', name: 'Out of Sight', text: 'Keeps the streets clean.', unlock: ['dump'], level: 5, free: true },
@@ -337,7 +337,7 @@ export const PLANS: PlanDef[] = [
   { id: 'motel', branch: 'tourism', name: 'Room for the Night', text: 'Visitors stay over and spend again the next day.', unlock: ['motel'], level: 4 },
   { id: 'hotel', branch: 'tourism', after: 'motel', name: 'Ring for Service', text: 'Fifty rooms for people with money.', unlock: ['hotel'], level: 12 },
   { id: 'agency', branch: 'tourism', name: 'Spread the Word', text: 'Pay for campaigns, from flyers to a TV spot.', unlock: ['agency'], level: 6 },
-  { id: 'fair', branch: 'tourism', name: 'All the Fun', text: 'A different fair for a month of every season.', unlock: ['fairground'], level: 7 },
+  { id: 'fair', branch: 'tourism', name: 'All the Fun', text: 'A different fair every season.', unlock: ['fairground'], level: 7 },
   { id: 'station', branch: 'tourism', name: 'All Aboard', text: 'Trains bring visitors and bigger orders.', unlock: ['station'], level: 10 },
   { id: 'airport', branch: 'tourism', after: 'station', name: 'Cleared for Landing', text: 'Flights full of big spenders. One to a town.', unlock: ['airport'], level: 20 },
 ];
@@ -394,7 +394,7 @@ export const MILESTONES: Milestone[] = [
   { metric: 'built', target: 1, text: 'Build something', cash: 200 },
   { metric: 'harvests', target: 1, text: 'Bring in the first harvest', cash: 200 },
   { metric: 'deliveries', target: 1, text: 'Complete a truck delivery', cash: 300 },
-  { metric: 'sales', target: 300, text: "Earn $300 in sales. Try a Farmer's Stand or an Arcade", cash: 300 },
+  { metric: 'sales', target: 300, text: "Earn $300 in sales", cash: 300 },
   { metric: 'pop', target: 10, text: 'Reach 10 residents', cash: 300 },
   { metric: 'visitors', target: 60, text: 'Welcome 60 visitors', cash: 300 },
   { metric: 'pop', target: 16, text: 'Reach 16 residents', cash: 400 },

@@ -1,6 +1,6 @@
 /** Building: a hand of cards fanned out over the map, the decks they come from, and the card being played. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { MAX_LEVEL, QUICK_BUILD_TIME, STRUCTURES, addressOf, appealAt, buildWait, cell, guideNow, quote, type StructureDef, type TransitKind } from '../sim';
+import { QUICK_BUILD_TIME, STRUCTURES, addressOf, appealAt, buildWait, cell, guideNow, quote, type StructureDef, type TransitKind } from '../sim';
 import { ART, RIDES } from './theme';
 import { DECKS, answer, cardsIn, deckOf, openDecks, type DeckId } from './decks';
 import { isPhone, isShort, isTouch, send, set, tap, toast, ui, useUi } from './store';
@@ -12,7 +12,7 @@ import { Close, Coin, LumberChoice, crewText, lumberText, money, plural, st, tim
 const FIELD = ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y';
 /** The one thing to know about a building at a glance. */
 const fact = (d: StructureDef) => d.beds ? plural(d.beds, 'bed') : d.rooms ? plural(d.rooms, 'room') : d.jobs ? plural(d.jobs, 'job') : d.aura ? `Looks ${d.aura > 0 ? '+' : ''}${d.aura}` : d.venue?.free ? 'Free to visit' : d.power ? 'Sells power' : 'Runs itself';
-const facts = (d: StructureDef) => [d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`, d.outdoor && `shut in winter until level ${MAX_LEVEL}`].filter(Boolean).join(', ');
+const facts = (d: StructureDef) => [d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`, d.outdoor && 'shut in winter'].filter(Boolean).join(', ');
 const buildTime = (d: StructureDef) => timeText(st().quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build);
 /** The block that was picked before the card, if that is how it went. */
 const chosenLot = () => { const q = ui.selection; return q?.kind === 'lot' && st().owned[cell(q.c, q.r)] ? q : null; };
@@ -31,7 +31,7 @@ export function Hammer() {
 
 function What({ def, lot }: { def: string | null; lot: ReturnType<typeof chosenLot> }) {
   const s = st(), d = def ? STRUCTURES[def] : null;
-  if (!d) return <div class="what idle"><p>{lot ? `What should go on ${addressOf(s, lot)}?` : `Pick a card, any card! Then ${tap().toLowerCase()} an empty block.`} {crewText()}</p></div>;
+  if (!d) return <div class="what idle"><p>{lot ? `What should go on ${addressOf(s, lot)}?` : 'Pick a card, any card!'} {crewText()}</p></div>;
   const q = quote(s, d.id), only = buildWait(s, d.id), short = Math.ceil(q.cost - s.cash);
   return <div class="what" role="status"><p><b>{d.name}.</b> {d.blurb}</p><p class="hint">{facts(d)}{facts(d) ? '. ' : ''}{only ?? `${lumberText(q)}, ${buildTime(d)} to build.`}</p>{!only && short > 0 && <p class="short">Just {money(short)} short!</p>}</div>;
 }

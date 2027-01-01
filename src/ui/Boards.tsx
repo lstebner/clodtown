@@ -2,17 +2,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, MOD_NAMES, STRUCTURES, XP,
+  ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, MOD_NAMES, STRUCTURES,
   activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
   type Good,
 } from '../sim';
-import { goalCount, goalLeft } from './theme';
+import { goalLeft } from './theme';
 import { GoodPic } from './goods';
 import { DECKS, answer, deckOf } from './decks';
 import { isPhone, send, set, ui, useUi, type Board } from './store';
 import { Icon, Pawn, type IconName } from './icons';
 import { Bar, Close, Coin, News, Nudge, Pay, Row, Token, cap, money, openThing, plural, st } from './bits';
-import { moreToCome, plansButton, toChoose } from './Plans';
+import { plansButton, toChoose } from './Plans';
 import { stampsButton } from './Stamps';
 import { respond } from './Hand';
 
@@ -28,11 +28,11 @@ function Town() {
   const held = [...new Set(s.taken)].filter((id) => !CARD[id].person).map((id) => ({ ...CARD[id], n: s.taken.filter((q) => q === id).length })), touring = guideSteps(s).some((q) => q.state !== 'done');
   return <div class="notes">
     <Note title={touring ? 'Getting started' : 'Goals'} tone="gold">{touring ? guideSteps(s).map((q) => <Row key={q.id} label={q.title}>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : 'To do'}</Row>)
-      : activeGoals(s).map((q) => { const { i, goal, now } = q; return <div class="goal" key={i}><b>{goal.text}</b><Coin>{money(goal.cash)}</Coin><Bar v={now} max={goal.target} /><small>{goalCount(q)} down, {goalLeft(q)} to go. Plus {XP.goal} XP!</small></div>; })}</Note>
+      : activeGoals(s).map((q) => { const { i, goal, now } = q; return <div class="goal" key={i}><b>{goal.text}</b><Coin>{money(goal.cash)}</Coin><Bar v={now} max={goal.target} /><small>{goalLeft(q)} to go</small></div>; })}</Note>
     <Note title="Word on the street" tone="pink"><Buzz /></Note>
     <Note title={`Level ${lv.level}`} tone="green">
       <Bar v={lv.now} max={lv.need} />
-      <p><b>{(lv.need - lv.now).toLocaleString('en-US')} XP to level {lv.level + 1}.</b> Every level brings a card{moreToCome() ? ' and a blueprint' : ''}.{lv.unlocks.length ? ` Level ${lv.level + 1} also unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
+      <p><b>{(lv.need - lv.now).toLocaleString('en-US')} XP to level {lv.level + 1}.</b>{lv.unlocks.length ? ` It unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
       <div class="acts">{s.offers.length > 0 && <button class="main" onClick={() => set({ dialog: 'cards' })}>Pick {s.offers.length > 1 ? `your ${s.offers.length} cards` : 'your card'}</button>}{toChoose() > 0 && plansButton()}{stampsButton()}</div>
       <details><summary>How the town earns XP</summary>{xpParts(s).map((p) => <Row key={p.label} label={<>{p.label}<small> {p.each}</small></>}>{p.value.toLocaleString('en-US')}</Row>)}</details>
     </Note>
@@ -42,7 +42,7 @@ function Town() {
     </Note>
     <Note title={`Visitors: ${v.now} of ${v.limit}`}>
       <Bar v={v.now} max={v.limit} tone={full ? 'bad' : ''} />
-      <p class="hint">{full ? 'Packed! Hotels, stations and airports make room for more.' : 'Who to expect each day, with this rating and weather:'}</p>
+      <p class="hint">{full ? 'Packed! Time for a hotel?' : 'Expected each day:'}</p>
       <Row label="By road">{Math.round(expectedVisitors(s))}</Row>
       {v.trains > 0 && <Row label="By train">{v.trains}</Row>}
       {v.flights > 0 && <Row label="By plane">{v.flights}</Row>}
@@ -52,13 +52,13 @@ function Town() {
     </Note>
     <Note title="Money in and out, by day">
       {days.length > 0 && <div class="chart" role="img" aria-label={`Yesterday: ${money(days.at(-1)!.in)} in, ${money(days.at(-1)!.out)} out`}>{days.map((d) => <span key={d.day} title={`Day ${d.day + 1}: ${money(d.in)} in, ${money(d.out)} out`}><i class="in" style={{ height: `${(d.in / top) * 100}%` }} /><i class="out" style={{ height: `${(d.out / top) * 100}%` }} /></span>)}</div>}
-      <p class="hint">{days.length ? <>Yesterday: <b class="key in">{money(days.at(-1)!.in)} in</b>, <b class="key out">{money(days.at(-1)!.out)} out</b>. That includes building.</> : 'Check back after your first full day.'}</p>
+      <p class="hint">{days.length ? <>Yesterday: <b class="key in">{money(days.at(-1)!.in)} in</b>, <b class="key out">{money(days.at(-1)!.out)} out</b></> : 'Check back after your first full day.'}</p>
       {s.sponsors?.map((q, i) => <p class="hint" key={i}>A sponsor pays {money(q.daily)} each midnight, {q.days > 1 ? `for ${q.days} more days` : 'one last time tonight'}.</p>)}
       <button onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
     </Note>
     <Note title={`Combos found: ${s.combos.length} of ${COMBOS.length}`}>
       {s.combos.map((id) => { const c = COMBOS.find((q) => q.id === id)!; return <Row key={id} label={c.name}>{STRUCTURES[c.a].name} + {STRUCTURES[c.b].name}</Row>; })}
-      <p class="hint">Some places are better side by side. Mix and match to find them all!</p>
+      <p class="hint">Some places make great neighbours. Mix and match!</p>
     </Note>
     {held.length > 0 && <Note title="Perk cards" tone="gold">
       <div class="perks">{held.map((c) => <span key={c.id}><b>{c.name}{c.n > 1 ? ` x${c.n}` : ''}</b><small>{c.text}</small></span>)}</div>
@@ -104,22 +104,20 @@ function Trade() {
   return <>
     <section><h3>Orders from other towns</h3>
       <div class="orders">{s.orders.map((o) => <div class="postcard" key={o.id}><GoodPic of={o.good} size={34} />
-        <b>{o.town} wants {o.qty} {GOODS[o.good].name}{o.rail ? ', by train' : ''}</b><Coin>{money(o.reward)}</Coin>
-        <p>That's a bonus on top of the market price. {plural(Math.max(1, Math.ceil((o.expires - s.time) / 1440)), 'day')} left. You've got {held(o.good)}{waiting(o.good) ? `, and ${waiting(o.good)} more waiting for a truck` : ''}.</p>
+        <b>{o.town} wants {o.qty} {GOODS[o.good].name}{o.rail ? ', by train' : ''}</b><Coin>+{money(o.reward)}</Coin>
+        <p>{plural(Math.max(1, Math.ceil((o.expires - s.time) / 1440)), 'day')} left. You've got {held(o.good)}{waiting(o.good) ? `, and ${waiting(o.good)} more waiting for a truck` : ''}.</p>
         {o.accepted ? <><Bar v={o.got} max={o.qty} /><small>{o.got} of {o.qty} sent</small></> : <div class="acts"><button class="main" onClick={() => send({ type: 'acceptOrder', id: o.id })}>Accept</button><button onClick={() => send({ type: 'declineOrder', id: o.id })}>No thanks</button></div>}
       </div>)}</div>
-      {!s.orders.length && <p class="hint">No letters today. Other towns write in the mornings, once you have goods to sell.</p>}
+      {!s.orders.length && <p class="hint">No letters today.</p>}
     </section>
     <section><h3>Lumber, {money(each)} each today</h3>
       <div class="stacks">{[12, 24, 48].map((n, i) => <button key={n} aria-disabled={room < n || s.cash < n * each} onClick={() => send({ type: 'buyLumber', qty: n })}><span class="logs" aria-hidden="true">{Array.from({ length: i + 2 }, (_, k) => <i key={k} />)}</span><b>{n}</b><Coin poor={s.cash < n * each}>{money(n * each)}</Coin></button>)}</div>
-      <p class="hint">You've got {held('lumber')}. Building uses that up first, then buys the rest at today's price. {s.market.lumber < 0.92 ? 'Cheap today, so stock up!' : s.market.lumber > 1.08 ? 'Ouch, pricey today.' : 'The price drifts from day to day.'}{houses.length > 0 && room < 12 ? ' No room for more, though. Your warehouses are full.' : ''}</p>
+      <p class="hint">You've got {held('lumber')}.{s.market.lumber < 0.92 ? ' Cheap today, so stock up!' : s.market.lumber > 1.08 ? ' Ouch, pricey today.' : ''}{houses.length > 0 && room < 12 ? ' Your warehouses are full, though.' : ''}</p>
     </section>
     {houses.length ? rows.length > 0 && <section><h3>In the warehouse</h3>
       <div class="crates">{rows.map((g) => <Crate key={g} g={g} held={held(g)} />)}</div>
-      <p class="hint">Auto-sell ships your extras when the price is decent and waits when it's low. Want cash now? Pick how many and hit Sell. Dump a huge pile, though, and the price drops for a few days.</p>
       {room < 24 && rows.some((g) => s.hold?.includes(g) && held(g) > 0) && <p class="status warn">It's getting tight in there. Sell something you're saving, or build another warehouse.</p>}
-      <details><summary>How much to keep for the town</summary><p class="hint">Auto-sell leaves this many behind for your shops, factories and building sites.</p>
-        <div class="keeps">{rows.map((g) => { const n = s.keep[g], name = GOODS[g].name; return <div key={g}><GoodPic of={g} size={26} /><b>{cap(name)}</b><div class="keep"><Nudge label={`Keep less ${name}`} disabled={n <= 0} tap={() => keep(g, n - 1)} hold={(by) => { keep(g, s.keep[g] - by); return s.keep[g] > 0; }}>-</Nudge><input type="number" min={0} value={n} aria-label={`Keep ${name}`} onChange={(e) => keep(g, Number(e.currentTarget.value) || 0)} /><Nudge label={`Keep more ${name}`} tap={() => keep(g, n + 1)} hold={(by) => { keep(g, s.keep[g] + by); return s.keep[g] < 9999; }}>+</Nudge></div></div>; })}</div></details>
+      <details><summary>How much to keep for the town</summary><div class="keeps">{rows.map((g) => { const n = s.keep[g], name = GOODS[g].name; return <div key={g}><GoodPic of={g} size={26} /><b>{cap(name)}</b><div class="keep"><Nudge label={`Keep less ${name}`} disabled={n <= 0} tap={() => keep(g, n - 1)} hold={(by) => { keep(g, s.keep[g] - by); return s.keep[g] > 0; }}>-</Nudge><input type="number" min={0} value={n} aria-label={`Keep ${name}`} onChange={(e) => keep(g, Number(e.currentTarget.value) || 0)} /><Nudge label={`Keep more ${name}`} tap={() => keep(g, n + 1)} hold={(by) => { keep(g, s.keep[g] + by); return s.keep[g] < 9999; }}>+</Nudge></div></div>; })}</div></details>
     </section> : <p class="status warn">Build a warehouse and you can start trading with other towns.</p>}
   </>;
 }
@@ -149,7 +147,7 @@ function Bank() {
       <div class="tallies"><div><b>{money(debt)}</b><small>owed</small></div><div><b>{percent(interestRate(s))}</b><small>interest</small></div><div><b>{money(creditLimit(s))}</b><small>most you can owe</small></div></div></div>
     <p class="hint">Paying off loans early boosts your credit score and gets you better interest rates. Interest accrues daily at midnight.</p>
     {debt > 0 && <section><h3>Pay it back</h3>
-      {late ? <p class="status warn">Your loan is overdue. Your credit score drops every day until it's paid, and there's no more borrowing.</p> : <p><b>Due in {plural(days, 'day')}.</b> Tonight's interest: {money(interestDue(s))}.</p>}
+      {late ? <p class="status warn">Your loan is overdue. Your credit score drops every day until it's paid.</p> : <p><b>Due in {plural(days, 'day')}.</b> Tonight's interest: {money(interestDue(s))}.</p>}
       <div class="acts">{[500, 1000, 2500, 5000, 10000].filter((n) => n < debt && n <= s.cash).slice(-2).map((n) => <Pay key={n} cost={n} go={() => send({ type: 'repay', amount: n })}>Pay</Pay>)}<Pay cost={debt} go={() => send({ type: 'repay', amount: debt })}>Pay it all</Pay></div></section>}
     {!late && <section><h3>Borrow{debt > 0 ? ' more' : ''}</h3><div class="bills">{sizes.map((n) => <button key={n} aria-disabled={n > most} onClick={() => send({ type: 'borrow', amount: n })}><b>+{money(n)}</b><span>{n > most ? 'Over your limit for now' : `Adds ${money(interestOn(s, debt + n) - interestOn(s, debt))} a day in interest`}</span></button>)}</div></section>}
   </>;

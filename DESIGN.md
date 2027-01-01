@@ -379,9 +379,10 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **Status** is short on the map and a full sentence on the card. Both come from `status.ts`, so the wording lives in
   one place.
 - **Before spending,** the player sees the price, where the lumber comes from, how long it takes, and what it adds.
-- **Wording** is casual and a little playful, like a game talking, never like a form. The facts stay: prices, what is stuck
-  and what would fix it. Say each thing once, and leave out how the rules work underneath. If a number, a label or a
-  symbol already says it ("+$500", "Due in 10 days"), there is no sentence to go with it.
+- **Wording** is casual and a little playful, like a game talking, never like a form. The facts stay: prices, what is
+  stuck and what would fix it, and a warning before anything is lost. Say each thing once, and leave out how the rules
+  work underneath. If a number, a label or a symbol already says it ("+$500", "Due in 10 days"), there is no sentence
+  to go with it. Players are meant to work things out by trying them.
 - **When a command is refused,** the reason is shown in plain words.
 - **On a phone** cards sit at the foot of the screen and boards slide up over it. The speed is a single button
   under the zoom, and the menu is on the noticeboard. Drag to look around, pinch to zoom, twist to turn.
@@ -556,5 +557,5 @@ come from bot towns, and are waiting for Luke's playtesting.
 
 **On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
 
-**Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound, a taxi company that drives
-tourists around.
+**Ideas for later:** a manual alongside the game, for players who want to know how the rules work, trading cards and
+booster packs, temperature, truck upgrades, sound, a taxi company that drives tourists around.

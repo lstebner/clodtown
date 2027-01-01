@@ -76,7 +76,6 @@ export function History() {
       <Chart title="Population" days={days} unit={n} series={[{ name: 'Residents', cls: 's1', get: (d) => d.pop }]} />
       <details><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>In</th><th>Out</th><th>Residents</th></tr></thead>
         <tbody>{[...days].reverse().map((d) => <tr key={d.day}><td>{date(d.day)}</td><td>{money(d.in)}</td><td>{money(d.out)}</td><td>{d.pop}</td></tr>)}</tbody></table></div></details>
-      <p class="hint">Building and upgrading count as money out.</p>
     </>}
     <div class="foot"><button class="main" onClick={() => set({ dialog: null })}>Done</button></div>
   </>;
