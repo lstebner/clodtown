@@ -11,6 +11,8 @@ const lenses = new Set<Lens>();
 let scene: PaperScene | null = null, tags: HTMLElement | null = null, floats: HTMLElement | null = null, handsOn = 0, frames = 0, fresh = true;
 /** Where each tag belongs in the town. */
 const spots = new WeakMap<Element, () => [number, number, number]>();
+/** The camera's slow wander behind the title screen: since when, and around which town. */
+let stroll = { since: 0, last: 0, game: null as unknown };
 const world = (p: Point) => ({ x: p.x * PITCH, z: p.y * PITCH });
 
 /** The town, and the land it could grow into next. */
@@ -50,12 +52,39 @@ export const paper = {
   },
   draw() {
     if (!scene || document.hidden) return;
-    if (frames++ % 30 === 0) follow();
+    if (ui.title) wander(scene); else if (frames++ % 30 === 0) follow();
     if (scene.frame() || fresh) { fresh = false; place(tags); place(floats); }
+  },
+  /** Glides from wherever the title screen left off to where a game begins. */
+  open() {
+    if (!scene) return;
+    scene.goal = { ...opening(scene), pace: 3.2 }; scene.wake(4000);
   },
   /** A picture of a building for the panels, once the paper is ready. */
   picture: (def: string, level?: number, crop?: string, coat?: Coat) => (ui.look === 'paper' && scene ? scene.picture(def, level, crop, coat) : null),
 };
+/** Where the camera is when a game begins: the whole town, or on a phone, where that won't fit, the land that is owned. */
+function opening(q: PaperScene) {
+  const s = ui.game.state, own = s.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : [])), keep = { ...q.view }, start = { turn: 0.12, tilt: TILT.start };
+  const mean = (k: 'c' | 'r') => (own.reduce((n, p) => n + p[k] + 0.5, 0) / own.length) * PITCH;
+  if (isPhone() && own.length) return { x: mean('c'), z: mean('r'), unit: clamp(q.width / 4.4, 70, 130), ...start };
+  Object.assign(q.view, start); const to = q.fit(...around()); Object.assign(q.view, keep); q.aim();
+  return { ...to, ...start };
+}
+/** Drifts round the town behind the title screen, near enough to see people, and with the middle of town clear of the menu. */
+function wander(q: PaperScene) {
+  const now = performance.now(), dt = Math.min(0.1, (now - stroll.last) / 1000), all = index(ui.game.state).structures, v = q.view, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!all.length) return;
+  const jump = stroll.game === null || (ui.veil && stroll.game !== ui.game); if (stroll.game !== ui.game || now - stroll.last > 2000) stroll.since = now;
+  stroll.last = now; stroll.game = ui.game;
+  const t = still ? 0 : (now - stroll.since) / 1000, mid = (k: 'c' | 'r') => all.reduce((n, x) => n + x[k] + 0.5, 0) / all.length, far = (k: 'c' | 'r', m: number) => Math.min(2.2, Math.sqrt(all.reduce((n, x) => n + (x[k] + 0.5 - m) ** 2, 0) / all.length));
+  const c = mid('c'), r = mid('r'), phone = isPhone(), unit = phone ? clamp(q.width / 3.1, 90, 190) : clamp(q.width / 8.2, 120, 250), turn = 0.05 + Math.sin(t / 19) * 0.3;
+  // The menu is down the left, or on a phone at the foot.
+  const side = phone ? 0 : (q.width * 0.17) / unit, down = phone ? (q.height * 0.06) / unit : 0;
+  const to = { x: (c + Math.sin(t / 27) * far('c', c) - side * Math.cos(turn)) * PITCH, z: (r + Math.sin(t / 21) * far('r', r) * 0.8 + side * Math.sin(turn) + down) * PITCH, unit: unit * (1 + Math.sin(t / 33) * 0.1), turn, tilt: 0.62 + Math.sin(t / 25) * 0.07 };
+  const k = jump || still ? 1 : 1 - Math.exp(-dt * 1.4);
+  q.goal = null; for (const key of ['x', 'z', 'unit', 'turn', 'tilt'] as const) v[key] += (to[key] - v[key]) * k;
+}
 /** Keeps the selected person on screen, unless the player has just moved the map. */
 function follow() {
   if (ui.selection?.kind !== 'person' || performance.now() - handsOn < 6000) return;
@@ -139,14 +168,11 @@ export function PaperMap() {
     // Loaded on demand, so the classic map never downloads the 3D library. The signs need their lettering first.
     Promise.all([import('./paper-scene'), document.fonts.load('800 40px Overpass'), document.fonts.load('700 26px Overpass')]).then(([{ PaperScene }]) => {
       if (gone) return;
-      const q = new PaperScene(canvas.current!), el = box.current!, r = el.getBoundingClientRect(), s = ui.game.state;
+      const q = new PaperScene(canvas.current!), el = box.current!, r = el.getBoundingClientRect();
       q.lenses = lenses; scene = q; tags = labels.current; floats = rising.current;
-      // On a phone the whole town won't fit, so open on the land that is owned.
-      const own = s.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : []));
-      if (isPhone() && own.length) { q.view.x = (own.reduce((n, k) => n + k.c + 0.5, 0) / own.length) * PITCH; q.view.z = (own.reduce((n, k) => n + k.r + 0.5, 0) / own.length) * PITCH; q.view.unit = clamp(r.width / 4.4, 70, 130); }
       const ro = new ResizeObserver(() => { const k = el.getBoundingClientRect(); q.resize(k.width, k.height); fresh = true; });
       q.resize(r.width, r.height); q.sync();
-      if (!isPhone()) Object.assign(q.view, q.fit(...around())); ro.observe(el);
+      stroll.game = null; if (ui.title) wander(q); else Object.assign(q.view, opening(q)); ro.observe(el);
       stop = () => { ro.disconnect(); q.dispose(); };
       if (import.meta.env.DEV) Object.assign(window, { paper: q });
       setReady(true); set({});
@@ -210,9 +236,9 @@ export function PaperMap() {
   }, [ready]);
   return <div class={`paper ${ready ? 'ready' : ''}`} ref={box} tabIndex={0} role="group" aria-label={`Map of ${game.state.town}. Arrow keys move it, plus and minus zoom.`}>
     <canvas ref={canvas} aria-hidden="true" />
-    <div class="tags" ref={labels}>{ready && <Tags hover={hover} />}</div>
+    <div class="tags" ref={labels}>{ready && !ui.title && <Tags hover={hover} />}</div>
     <div class="floats" ref={rising} aria-hidden="true" />
-    {!ready && <p class="folding">Folding the town...</p>}
+    {!ready && !ui.title && <p class="folding">Folding the town...</p>}
   </div>;
 }
 /** A building's picture, or the ASCII one given as its child when there is no papercraft to photograph. */

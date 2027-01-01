@@ -9,6 +9,7 @@ import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
+import './title.css';
 import { SPEEDS, cell, districtState } from '../sim';
 import { isPhone, isTouch, refresh, send, set, startLoop, ui, useUi } from './store';
 import { Stage, drawFrame } from './Map';
@@ -22,6 +23,8 @@ import { Portholes } from './Portholes';
 import { BoardPanel } from './Boards';
 import { Laying, LayerSwitch, TransitPanel } from './Transit';
 import { Dialog } from './Dialogs';
+import { TitleScreen } from './Title';
+import { paper } from './Paper';
 import { toChoose } from './Plans';
 
 /** The card for whatever is selected on the map. */
@@ -39,8 +42,13 @@ function App() {
   const [, again] = useState(0);
   // Turning a phone changes which layout is in use.
   useEffect(() => { const f = () => again((n) => n + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
-  return <div class={`game ${u.hand ? 'dealing' : ''} ${busy ? 'busy' : ''} ${u.board ? 'reading' : ''} ${u.placing ? 'laying' : ''} ${ringed ? 'ringed' : ''}`}>
-    <Stage />
+  // The camera comes in from wherever the title screen left it.
+  useEffect(() => { if (!u.title) paper.open(); }, [u.title]);
+  const title = u.title ?? u.leaving;
+  if (u.title) return <div class="game"><Stage key="map" /><TitleScreen key="title" /></div>;
+  return <div class={`game ${title ? 'arriving' : ''} ${u.hand ? 'dealing' : ''} ${busy ? 'busy' : ''} ${u.board ? 'reading' : ''} ${u.placing ? 'laying' : ''} ${ringed ? 'ringed' : ''}`}>
+    <Stage key="map" />
+    {title && <TitleScreen key="title" />}
     <Bubbles />
     <div class="hud">
       <Sign />
@@ -61,7 +69,7 @@ function App() {
 }
 
 addEventListener('keydown', (e) => {
-  if (ui.dialog || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches?.('input, select, textarea')) return;
+  if (ui.title || ui.dialog || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches?.('input, select, textarea')) return;
   if (e.key === 'Escape') {
     const l = ui.layer;
     if (ui.places) set({ places: false });

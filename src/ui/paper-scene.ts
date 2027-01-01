@@ -50,7 +50,7 @@ const BALLOON = 6.5;
 export class PaperScene {
   readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
   /** Where the camera is gliding to, if anywhere. */
-  goal: { x?: number; z?: number; unit?: number } | null = null;
+  goal: { x?: number; z?: number; unit?: number; turn?: number; tilt?: number; /** How quickly it gets there. */ pace?: number } | null = null;
   width = 1; height = 1;
   /** Everyone out on the street in the last frame, for finding who was clicked. */
   walkers: { id: number; x: number; y: number; z: number }[] = [];
@@ -294,7 +294,7 @@ export class PaperScene {
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
       const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, flamesOf(x), x.ruined, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
-      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
+      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh && !ui.title ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
       const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, { ...dyeOf(x.paint), burnt: x.ruined });
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
@@ -663,10 +663,11 @@ export class PaperScene {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), gap = now - this.last; this.last = now;
     if (isPaused() && now > this.busyUntil && !this.goal) return false;
     this.frameNo++;
-    const s = ui.game.state, ease = 1 - Math.exp(-dt * (11 + ui.speed * 4)), glide = 1 - Math.exp(-dt * 7);
+    const s = ui.game.state, ease = 1 - Math.exp(-dt * (11 + ui.speed * 4)), glide = 1 - Math.exp(-dt * (this.goal?.pace ?? 7));
     if (this.goal) {
       const v = this.view, g = this.goal, k = g.unit ? g.unit / v.unit : 1;
       if (g.x !== undefined) v.x += (g.x - v.x) * glide; if (g.z !== undefined) v.z += (g.z - v.z) * glide; if (g.unit) v.unit *= k ** glide;
+      if (g.turn !== undefined) v.turn += (g.turn - v.turn) * glide; if (g.tilt !== undefined) v.tilt += (g.tilt - v.tilt) * glide;
       if (Math.abs((g.x ?? v.x) - v.x) + Math.abs((g.z ?? v.z) - v.z) < 0.05 && Math.abs(k - 1) < 0.004) this.goal = null;
     }
     this.aim();
@@ -693,6 +694,7 @@ export class PaperScene {
   /** Flies past every few minutes, towing whichever goal is nearest to done. Its path is fixed when it sets off, so the map can be moved under it. */
   private flyBlimp(s: GameState, now: number, dt: number) {
     if (!this.flight) {
+      if (ui.title) return;
       if (!this.still()) this.rest -= dt;
       const q = activeGoals(s).sort((a, b) => b.now / b.goal.target - a.now / a.goal.target)[0];
       if (this.rest > 0 || !q || guideNow(s) || ui.placing || ui.layer || ui.hand || ui.selection || ui.board) return;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { deckOf, type DeckId } from './decks';
-import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
+import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
+import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
 
 /** Screens that open over the map while the town carries on behind them. */
 export type Board = 'town' | 'people' | 'trade' | 'bank';
@@ -11,21 +12,26 @@ export type Side = 'now' | 'mood' | 'life' | 'diary';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
 /** The bus or subway map, while it is open: the line and stop being looked at, whether clicks on corners build, and the corner tapped on a touch screen. */
 export interface Layer { kind: TransitKind; line: number | null; stop: number | null; adding: boolean; spot: Point | null; /** Showing what would close the line into a loop, before the player says yes. */ closing?: boolean }
-const KEY = 'modtown-save';
-const BACKUP = 'modtown-backup';
+/** The title screen, and the parts of it: the menu, the towns that are kept, and setting up a new one. */
+export type Title = 'menu' | 'towns' | 'new';
 /** Which map to draw: folded card in 3D, or the original ASCII tiles. Kept apart from the save, because it belongs to the device. */
 export type Look = 'paper' | 'ascii';
 const LOOK = 'modtown-look', PORTS = 'modtown-portholes';
 const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
-const saved = stored(KEY);
-const loaded = saved ? Game.load(saved) : null;
-// A save from another version is kept as it was, in case the upgrade goes wrong.
-try { if (saved && !saved.startsWith(`{"version":${SAVE_VERSION},`)) localStorage.setItem(BACKUP, saved); } catch { /* no room for a backup */ }
+const latest = lastTown(), chance = () => (Math.random() * 2 ** 31) | 0;
 
 /** UI-only state. Nothing here is saved with the town. */
 export const ui = {
-  game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
+  /** The town on the map. Behind the title screen it is only a copy, which goes about its day but is never kept. */
+  game: (latest && loadTown(latest)) ?? new Game(createState(1, 'Modtown', 'settled')),
+  title: 'menu' as Title | null,
+  /** The title screen on its way out, for as long as that takes. */
+  leaving: null as Title | null,
+  /** Whose town is behind the title screen: one that is kept, or the one that comes with the game. */
+  behind: (latest ?? 'show') as Slot | 'show',
+  /** The map is hidden while the town on it is swapped for another. */
+  veil: !latest,
   speed: SPEEDS[0], fastNights: true,
   selection: null as Selection, placing: null as string | null,
   layer: null as Layer | null,
@@ -41,7 +47,7 @@ export const ui = {
   plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | null,
+  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | null,
   /** A notable person who has just been picked, whose stamp is about to go on the board. */
   stamped: null as string | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
@@ -150,24 +156,80 @@ export function send(cmd: Command) {
   return r;
 }
 export function save() {
-  if (ui.dialog === 'welcome') return; // not started yet, so a refresh should welcome them again
-  try { localStorage.setItem(KEY, ui.game.save()); } catch { /* storage is full or blocked: keep playing */ }
+  // Behind the title screen is only a copy, and the real one must stay as the player left it.
+  if (ui.title || !slot) return true;
+  const ok = keepTown(slot, ui.game.save());
+  if (!ok && !warned) { warned = true; toast("This browser has no room to save your town! It'll be gone when you close the page.", 'bad'); }
+  return ok;
 }
+/** Which of the kept towns is being played. */
+let slot: Slot | null = null, warned = false;
 
 type Listener = Parameters<Game['on']>[0];
 const listeners: Listener[] = [(e) => { 
   if (e.type === 'toast') toast(e.text, e.mood);
   if (e.type === 'level') { ui.banner = e.level; setTimeout(() => { if (ui.banner === e.level) set({ banner: 0 }); }, 4000); }
 }];
+/** The town behind the title screen gets none of these, or its news would pop up over the menu. */
 const attach = () => { for (const l of listeners) ui.game.on(l); };
-export function onSim(l: Listener) { listeners.push(l); ui.game.on(l); }
-attach();
+export function onSim(l: Listener) { listeners.push(l); }
 
-export function newTown(name: string, opening: Opening = 'fresh') {
-  ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
-  attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false });
+/** Everything put away, as it should be when a town opens. */
+const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false });
+/** How long the map takes to hide, and the title screen to leave. In step with title.css. */
+const VEIL = 260, LEAVE = 750;
+let veiling = 0, starting = false;
+/** Swaps the town on the map, out of sight. */
+function swap(then: () => void) {
+  clearTimeout(veiling); set({ veil: true });
+  veiling = window.setTimeout(() => { then(); set({ veil: false }); }, VEIL);
+}
+/** Puts a town behind the title screen. */
+export function showBehind(n: Slot | 'show') {
+  if (n === ui.behind || starting) return;
+  ui.behind = n;
+  if (n === 'show') void showcase(); else swap(() => { const g = loadTown(n); if (g) ui.game = g; });
+}
+/** The busy little town that comes with the game, for players who have none of their own yet. */
+async function showcase() {
+  set({ veil: true });
+  const json = await import('./showcase.json?raw').then((m) => m.default, () => null);
+  if (ui.title && ui.behind === 'show' && !starting) swap(() => { const g = json && Game.load(json); if (g) ui.game = g; });
+}
+if (!latest) void showcase();
+
+function play(game: Game, n: Slot) {
+  clearTimeout(veiling); starting = false;
+  slot = n; ui.game = game; attach();
+  Object.assign(ui, tidy(), { leaving: ui.title, title: null, behind: n, veil: false });
   save(); refresh();
+  setTimeout(() => set({ leaving: null }), LEAVE);
+}
+/** Carries on with a town, exactly as it was left. */
+export function openTown(n: Slot) {
+  const g = loadTown(n);
+  if (!g || starting) return false;
+  backUp(n); starting = true;
+  // Its copy is usually behind the menu already, and then the change can't be seen.
+  if (ui.behind === n && !ui.veil) play(g, n); else swap(() => play(g, n));
+  return true;
+}
+/** Starts a town in the first free slot. The same seed always makes the same town. */
+export function newTown(name: string, opening: Opening = 'fresh', seed: number | null = null) {
+  const n = freeSlot();
+  if (!n || starting) return false;
+  starting = true;
+  swap(() => play(new Game(createState(seed ?? chance(), name.trim().slice(0, 24) || 'Modtown', opening)), n));
+  return true;
+}
+/** Saves, and goes back to the title screen with a copy of the town behind it. */
+export function quitToTitle() {
+  warned = true;
+  // An open menu would cover the message.
+  if (!save()) { set({ dialog: null }); return toast("This browser can't save your town, so it would be lost if you left.", 'bad'); }
+  const n = slot!; slot = null;
+  Object.assign(ui, tidy(), { title: 'menu', leaving: null, behind: n, game: loadTown(n)!, toasts: [], banner: 0 });
+  refresh();
 }
 
 /** Runs the clock. `frame` is called every animation frame to draw movement. */

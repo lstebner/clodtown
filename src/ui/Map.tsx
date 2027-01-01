@@ -263,12 +263,14 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
       look(false);
     };
     const ro = new ResizeObserver(fit);
+    // Behind the title screen, the town is moved over to make room for the menu.
+    if (ui.title) { const t = townBounds(ui.game.state); centre = { x: (t.c0 + t.c1) / 2 - 3, y: (t.r0 + t.r1) / 2 }; } else if (ui.leaving) centre = { x: COLS / 2, y: ROWS / 2 };
     if (isPhone()) {
       // The whole town won't fit, so open on the part that is owned.
       const st = ui.game.state, own = st.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : []));
       if (own.length) centre = { x: own.reduce((n, q) => n + q.c + 0.5, 0) / own.length, y: own.reduce((n, q) => n + q.r + 0.5, 0) / own.length };
     }
-    ro.observe(box.current!); fit();
+    ro.observe(box.current!); fit(); scrollTo(centre, false);
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey) { handsOn = performance.now(); return; } e.preventDefault(); setZoom((z) => z * Math.exp(-e.deltaY * 0.004)); };
     box.current!.addEventListener('wheel', wheel, { passive: false });
     // Two fingers zoom around the point between them. One finger scrolls natively.
@@ -367,5 +369,5 @@ export function Stage() {
     const x = sel.kind === 'structure' ? s.structures[sel.id] : sel.kind === 'lot' ? sel : undefined, at = x ? { x: x.c + 0.5, y: x.r + 0.5 } : sel.kind === 'person' ? s.people[sel.id]?.pos : undefined;
     if (at) { const t = setTimeout(() => lookAt(at), 60); return () => clearTimeout(t); }
   }, [key]);
-  return <div class="stage">{ui.look === 'paper' ? <PaperMap /> : <TownMap zoom={zoom} setZoom={setZoom} />}</div>;
+  return <div class={`stage ${ui.veil ? 'veiled' : ''}`} inert={!!ui.title}>{ui.look === 'paper' ? <PaperMap /> : <TownMap key={`${ui.title ? 'title' : ''}${ui.behind}`} zoom={zoom} setZoom={setZoom} />}</div>;
 }

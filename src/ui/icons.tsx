@@ -31,6 +31,8 @@ const PATHS = {
   town: 'M3 6h34v17H3zM9 23h5v14H9zM26 23h5v14h-5z',
   bus: 'M5 6h30v24h-3v5h-6v-5H14v5H8v-5H5zM9 11v8h22v-8zM10 23v3h5v-3zM25 23v3h5v-3z',
   subway: 'M9 4h22l3 6v18l-5 4 4 5h-6l-3-4h-8l-3 4H7l4-5-5-4V10zM11 10v9h18v-9zM11 23v4h5v-4zM24 23v4h5v-4z',
+  export: 'M17 3h6v14h7L20 28 10 17h7zM4 25h6v6h20v-6h6v12H4z',
+  import: 'M20 3l10 11h-7v14h-6V14h-7zM4 25h6v6h20v-6h6v12H4z',
   star: 'M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z',
 } as const;
 export type IconName = keyof typeof PATHS;

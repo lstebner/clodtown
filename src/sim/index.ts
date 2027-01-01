@@ -3,6 +3,7 @@ export * from './types';
 export * from './config';
 export * from './data';
 export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
+export { seedFrom } from './seed';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';

@@ -16,6 +16,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
 | ASCII art, interface colours, icons | `src/ui/theme.ts` |
 | What notable people look like | `src/ui/notables.tsx` |
+| Where saves are kept, and what a save file must pass | `src/ui/saves.ts` |
 
 Update this file when a rule or a decision changes, not when a number does.
 
@@ -335,6 +336,10 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   they advertise no jobs, and their staff may take other work, unless the player gave them the job.
 
 ## A new town
+The player names it on the title screen, picks how it opens, and may give it a **seed**, in numbers or words. Everything random
+in a town comes from its seed: who turns up, street names, weather and cards. So the same seed
+always starts the same town, and what happens next depends on what the player does. The town menu shows the seed, for sharing.
+
 Four founders walk in and pitch tents. The player builds the first home and farm, with a guide at the top of the screen.
 
 The guide reads the town's state, so its steps can be done in any order and never go out of date. A step is done
@@ -345,6 +350,17 @@ down to a tab. The player can skip the guide, or choose the older "settled" open
 farm already there.
 
 ## Interface
+**The title screen** comes first, every time, and works like the one on a console game. Continue is already chosen, so one press
+carries on with the last town played.
+- **A town plays behind it:** the one Continue would open, or in the list of towns, whichever is being pointed at. It is only a copy, so nothing
+  that happens there is kept, and Continue picks up at the minute the player left. Anyone without a town sees the busy one
+  that comes with the game (`showcase.json`, an ordinary save made by the bot).
+- **One thing is always chosen,** with a wooden figure standing beside it. Arrow keys, mouse and touch all work. Escape goes back.
+- **Three towns** can be kept, each on a road sign. Each one can be saved to a file or deleted, which asks first. A file
+  becomes a town again in any empty lot. Nothing ever takes the place of a town, so with three the player has to delete one first.
+- **Going in and out** has no loading screen. The menu slides away and the camera glides to where the game begins. The town menu
+  leads back to the title screen, and won't if the town can't be saved.
+
 The town fills the screen and everything else floats over it. Nothing should look like a web page or an app: no tabs,
 sidebars or toolbars. Pick something in the world for a new control to be.
 
@@ -429,14 +445,16 @@ one tick must count them live.
 | `plans.ts` | The blueprint tree: what is open, and choosing |
 | `cards.ts` | What is in each pack, and what taking a card does |
 | `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
-| `camp.ts`, `bank.ts`, `level.ts`, `guide.ts` | One subject each |
+| `camp.ts`, `bank.ts`, `level.ts`, `guide.ts`, `seed.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
 | `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
 
 | UI file | Holds |
 |---|---|
 | `main.tsx` | What is on the screen when, and the keyboard |
-| `store.ts` | UI-only state, the clock, saving, sending commands, and which part of the map is clear |
+| `store.ts` | UI-only state, the clock, opening, saving and leaving a town, sending commands, and which part of the map is clear |
+| `Title.tsx`, `title.css`, `Logo.tsx` | The title screen |
+| `saves.ts` | The three places for towns, which was played last, and save files |
 | `Hud.tsx` | The sign, card pack, guide, money and time, buttons, zoom, speech bubbles, news |
 | `Hand.tsx` | The hammer, the hand of cards, and placing a building |
 | `decks.ts` | Which deck a building is in, what people say, and what answers it |
@@ -445,7 +463,7 @@ one tick must count them live.
 | `goods.tsx` | A picture of each good, for the Trade board, a building's stock and the crop picker. The map still uses colours, as its loads are tiny |
 | `Portholes.tsx` | Choosing what to show in the live views |
 | `Boards.tsx` | The noticeboard, people, trade and the bank |
-| `Dialogs.tsx` | Screens that stop the clock: packs of cards, the welcome, the menu |
+| `Dialogs.tsx` | Screens that stop the clock: packs of cards, the menu |
 | `bits.tsx`, `icons.tsx` | Small pieces that several screens share, and the drawings on buttons |
 | `pins.ts` | Keeps rings, cards and bubbles next to their place in town, every frame |
 | `Map.tsx` | The whole classic map, and zooming and finding places on either map |
@@ -480,7 +498,11 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
   Planes come and go over the street, to stay clear of the buildings next door.
 
-**Saves** live in the browser, written after each command and every few seconds. They carry a version.
+**Saves** live in the browser, in three slots, written after each command and every few seconds. They carry a version.
+- The first slot has the name saves had before there were three, so older towns didn't have to move.
+- While the title screen is up nothing is saved, because the town on the map is a copy.
+- A save that can't be opened is shown as such and left alone. It is never written over.
+- A save file is the save itself. Before one is let in, it has to load and run for an hour on a copy.
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
 - A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
@@ -499,8 +521,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
   wallets and happiness before and after. Results vary a lot by seed, so look at more than one.
 - **Tests** cover the rules, long games on several seeds, old saves, and the boundary between sim and UI. Building takes
   a long time, so a test about anything else should finish its sites directly instead of waiting for them.
-- **The phone layouts** are defined twice, in `style.css` and as `PHONE` and `SHORT` (a phone on its side) in `store.ts`.
-  Change both together.
+- **The phone layouts** are defined in `style.css`, in `title.css`, and as `PHONE` and `SHORT` (a phone on its side) in `store.ts`.
+  Change them together.
 - **Preact 11 differs from React:** numeric styles don't get `px` added.
 - Check visible changes in a browser, at desktop and phone size, and in Firefox as well as Chrome.
 
@@ -531,10 +553,11 @@ Settled with Luke. Ask before going against one.
 | Where will it be released? | iOS, Android, the web and desktop. |
 | Do buses and trains go in loops? | Only if the player joins a line up. There and back suits a straight street, and a loop suits a ring. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
+| How does the game start? | On a title screen, like a console game, with a town playing behind it. Up to three towns, a seed for anyone who wants one, and save files to take away or bring in. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 
 **Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
-several towns, and whether to rename the game Clodtown, like its repository.
+several towns (the three saved towns know nothing of each other), and whether to rename the game Clodtown, like its repository.
 
 ## Known limits
 - **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for

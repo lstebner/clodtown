@@ -1,0 +1,58 @@
+/* The title screen: the logo and a menu down the left, with a town going about its day behind them. The phone layouts match the ones in style.css. */
+.stage { transition: opacity .26s; } .stage.veiled { opacity: 0; }
+.title { position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 26px; padding: 24px 24px 24px clamp(56px, 7vw, 130px); overflow: hidden; }
+.title::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #0d2b33b8, #0d2b3373 30%, #0d2b3300 58%), radial-gradient(ellipse at 62% 45%, #0000 55%, #0d2b3366); pointer-events: none; }
+.title h1 { margin: 0; }
+.logo { flex: none; width: clamp(300px, 31vw, 470px); filter: drop-shadow(0 12px 10px #0006); transition: width .35s cubic-bezier(.3, 1.2, .5, 1); } .logo svg { width: 100%; height: auto; overflow: visible; }
+.title:not(.menu) .logo { width: clamp(190px, 17vw, 250px); }
+/* each letter folds up from its foot, like the buildings do */
+.letter { transform-box: fill-box; transform-origin: 50% 100%; animation: unfold .7s calc(var(--i) * .07s + .1s) cubic-bezier(.25, 1.6, .5, 1) backwards; } @keyframes unfold { from { transform: scaleY(0) skewX(-14deg); } }
+
+.choices { flex: none; display: grid; gap: 14px; width: min(400px, 100%); animation: slide-in .32s cubic-bezier(.2, .9, .3, 1.1); } @keyframes slide-in { from { transform: translateX(-60px); opacity: 0; } }
+.choices h2 { color: #fff; font-size: 32px; text-shadow: 0 2px 0 #0d2b33, 0 0 12px #0d2b33, 0 0 22px #0d2b33; } .wrap { display: contents; }
+.strip { position: relative; display: block; width: 100%; padding: 12px 22px 9px; border-radius: 14px; background: var(--card); color: var(--ink); text-align: left; box-shadow: 0 5px 0 #0003, 0 10px 18px #0005; transition: transform .16s cubic-bezier(.3, 1.5, .5, 1), background .12s; } .strip:hover { background: var(--card); } .strip:active { transform: translateY(3px); box-shadow: 0 2px 0 #0003; }
+.strip b { display: block; font: 400 25px/1.15 var(--loud); } .strip small { display: block; font-size: 15px; } .strip.big { padding: 15px 24px 12px; } .strip.big b { font-size: 34px; } .strip.big small { font-size: 17px; font-weight: 700; }
+.menu .choices { width: min(340px, 100%); }
+.cursor { position: absolute; left: -50px; top: 50%; margin-top: -21px; opacity: 0; transform: translateX(-14px); transition: opacity .12s, transform .16s; } .strip:focus .cursor { opacity: 1; transform: none; } .strip:focus .pawn { animation: hop .9s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 4px 3px #0006); } @keyframes hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-8px) rotate(5deg); } }
+/* the strip, the figure and the colour all show what is chosen, so there is no need for an outline as well */
+.strip:focus { background: var(--line); color: #3b2a08; transform: translateX(8px); } .strip:focus-visible { outline: 0; box-shadow: 0 5px 0 #a87410, 0 10px 18px #0005 !important; }
+
+/* towns: a road sign for each, as in the game itself */
+.lot-row { display: flex; align-items: center; gap: 12px; } .choices:has(.lot-row) { width: min(470px, 100%); }
+.strip.town { flex: 1; padding: 10px 16px 9px; border: 3px solid #fff; outline: 4px solid var(--sign); border-radius: 12px; background: var(--sign); color: #fff; font-family: var(--road); box-shadow: 0 8px 14px #0006 !important; }
+.strip.town b { font: 800 24px/1.15 var(--road); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .strip.town > span { display: flex; flex-wrap: wrap; gap: 0 15px; font-weight: 700; font-size: 15px; } .strip.town small { display: flex; flex-wrap: wrap; gap: 0 15px; font-weight: 700; font-size: 14px; color: #cfe7dc; } .strip.town .ic { display: inline; color: var(--line); vertical-align: -1px; }
+.strip.town:focus { background: #00805b; outline: 4px solid var(--line); } .strip.broken { background: #4d6a60; outline-color: #4d6a60; }
+.strip.empty { padding: 12px 20px 10px; background: #0d2b3366; color: #fff; border: 3px dashed #ffffffb0; box-shadow: none; } .strip.empty b { font-size: 21px; } .strip.empty:focus { background: var(--line); color: #3b2a08; border-color: #fff; }
+.tools { flex: none; display: grid; gap: 8px; } .tools button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--card); color: var(--ink); box-shadow: 0 3px 0 #0004; } .tools button:hover, .tools button:focus { background: var(--line); } .tools button:last-child:hover, .tools button:last-child:focus { background: var(--bad); color: #fff; }
+.doomed { padding: 14px 18px 15px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 4px var(--bad), 0 10px 18px #0006; animation: pop .22s; } .doomed b { font: 400 22px/1.15 var(--loud); } .doomed p { margin: 2px 0 12px; } .doomed div { display: flex; gap: 10px; }
+.note { margin: 0; padding: 10px 16px 8px; border-radius: 12px; background: #ffe9a8; font-weight: 700; line-height: 1.25; animation: pop .25s; transform-origin: 0 50%; }
+.title .foot { display: flex; align-items: center; gap: 12px; margin-top: 4px; } .strip.small { display: flex; align-items: center; gap: 8px; width: auto; min-height: 46px; padding: 9px 20px 7px; border-radius: 99px; font-weight: 800; font-size: 17px; } .strip.small:focus { transform: none; }
+
+/* founding a town */
+.founding { padding: 20px 24px 22px; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 7px #fff7e2, 0 16px 30px #0007; } .founding h2 { color: inherit; text-shadow: none; font-size: 28px; }
+.founding label { display: grid; gap: 3px; font-weight: 800; } .founding input { width: 100%; padding: 9px 13px 7px; font-weight: 700; font-size: 18px; } .founding input::placeholder { color: #6d7793; font-weight: 500; opacity: 1; } .founding .main { flex: 1; min-height: 46px; font-size: 19px; } .founding .strip.small { background: var(--slot); box-shadow: 0 3px 0 #bfa978; }
+.openings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .openings button { align-content: start; display: grid; padding: 11px 14px 9px; border-radius: 14px; text-align: left; } .openings b { display: block; font: 400 18px/1.15 var(--loud); } .openings small { display: block; margin-top: 3px; font-size: 14px; font-weight: 500; line-height: 1.2; } .openings [aria-pressed=true] { background: var(--gold); color: #3b2a08; box-shadow: 0 4px 0 #b98a17; }
+.founding .strip.small:focus-visible, .founding .main:focus-visible, .openings button:focus-visible, .doomed button:focus-visible, .tools button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: none !important; }
+.wide-btn.quit { margin: 12px 0 0; } .seed { user-select: all; }
+
+/* into the game: the menu leaves the way it came, and everything else drops in from the edges */
+.title.leaving { pointer-events: none; } .title.leaving::before { animation: fade .5s both; } .title.leaving .choices { animation: slide-out .36s cubic-bezier(.6, -.2, .8, .4) both; } .title.leaving .logo { animation: lift .46s .06s cubic-bezier(.6, -.2, .8, .4) both; } .title.leaving .letter { animation: none; }
+@keyframes fade { to { opacity: 0; } } @keyframes slide-out { to { transform: translateX(calc(-100% - 180px)); } } @keyframes lift { to { transform: translateY(calc(-100% - 50vh)); } }
+.arriving .sign { animation: drop-in .6s .15s cubic-bezier(.2, 1.3, .4, 1) backwards; } .arriving .corner-l, .arriving .corner-r { animation: rise-in .5s .2s cubic-bezier(.2, 1, .4, 1) backwards; } .arriving .hammer { animation: pop .45s .3s cubic-bezier(.2, 1.4, .5, 1) backwards; } .arriving .guide, .arriving .bag { animation: fade-in .3s .45s backwards; }
+@keyframes drop-in { from { transform: translateY(-190px); } } @keyframes rise-in { from { transform: translateY(190px); } } @keyframes fade-in { from { opacity: 0; } }
+
+/* phones: the logo at the top, the menu under the thumb, and the town in between */
+@media (max-width: 600px), (max-width: 860px) and (orientation: portrait) {
+  .title { justify-content: space-between; align-items: center; gap: 14px; padding: calc(22px + var(--top)) 18px calc(26px + var(--foot)); overflow-y: auto; } .title::before { position: fixed; background: linear-gradient(#0d2b3380, #0d2b3300 34%, #0d2b3300 52%, #0d2b3399); }
+  .logo { width: min(74vw, 340px); } .title:not(.menu) .logo { width: min(44vw, 200px); } .choices, .menu .choices, .choices:has(.lot-row) { width: min(400px, 100%); gap: 12px; animation-name: climb-in; } @keyframes climb-in { from { transform: translateY(60px); opacity: 0; } }
+  .menu .strip { text-align: center; } .strip:focus { transform: none; } .cursor { left: 16px; } .towns .cursor { display: none; } .founding { padding: 16px 18px 18px; } .lot-row { gap: 10px; } .strip.town > span { gap: 0 11px; font-size: 14px; }
+  .title.leaving .choices { animation-name: sink; } @keyframes sink { to { transform: translateY(calc(100% + 60px)); } }
+}
+/* a phone on its side */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 601px) {
+  .title { flex-direction: row; align-items: center; justify-content: flex-start; gap: 64px; padding: 12px 24px 12px calc(28px + env(safe-area-inset-left, 0px)); } .logo { width: 34vw; } .title:not(.menu) .logo { width: 20vw; } .title:not(.menu) { gap: 30px; } .choices { gap: 9px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 8px; scrollbar-width: none; } .menu .choices { overflow: visible; width: 270px; }
+  .choices h2 { font-size: 22px; } .strip.big { padding: 9px 20px 7px; } .strip.big b { font-size: 27px; } .strip b { font-size: 21px; } .towns .cursor { display: none; } .founding { padding: 12px 18px 14px; } .tools { grid-auto-flow: column; } .strip.town { padding: 7px 14px 6px; } .strip.town b { font-size: 19px; }
+}
+/* a short window: everything a size down, so the menu is never cut off */
+@media (min-height: 501px) and (max-height: 720px) and (min-width: 861px) { .title { gap: 16px; } .logo { width: 300px; } .title:not(.menu) .logo { width: 150px; } .choices { gap: 11px; } .strip.town { padding: 7px 14px 6px; } .founding { padding: 14px 20px 16px; } }
+@media (prefers-reduced-motion: reduce) { .stage { transition: none; } }

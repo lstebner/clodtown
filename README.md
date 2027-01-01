@@ -7,6 +7,7 @@ npm install
 npm run dev        # play, with live reload
 npm run build      # typecheck and bundle to dist/ (any static host works)
 npm test           # rules, long-run and architecture tests
+npm run showcase   # makes a new town to play behind the title screen, for players with none of their own
 npm run balance    # a bot plays 3 towns and prints their numbers (-- 60 for 60 days, -- 60 1 noup for seed 1 without upgrades, add settled for the pre-built opening)
 ```
 
