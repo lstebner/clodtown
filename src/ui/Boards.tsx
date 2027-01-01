@@ -106,7 +106,7 @@ function Trade() {
       <div class="orders">{s.orders.map((o) => <div class="postcard" key={o.id}><GoodPic of={o.good} size={34} />
         <b>{o.town} wants {o.qty} {GOODS[o.good].name}{o.rail ? ', by train' : ''}</b><Coin>{money(o.reward)}</Coin>
         <p>That's a bonus on top of the market price. {plural(Math.max(1, Math.ceil((o.expires - s.time) / 1440)), 'day')} left. You've got {held(o.good)}{waiting(o.good) ? `, and ${waiting(o.good)} more waiting for a truck` : ''}.</p>
-        {o.accepted ? <><Bar v={o.got} max={o.qty} /><small>{o.got} of {o.qty} sent</small></> : <div class="acts"><button class="main" onClick={() => send({ type: 'acceptOrder', id: o.id })}>You got it!</button><button onClick={() => send({ type: 'declineOrder', id: o.id })}>No thanks</button></div>}
+        {o.accepted ? <><Bar v={o.got} max={o.qty} /><small>{o.got} of {o.qty} sent</small></> : <div class="acts"><button class="main" onClick={() => send({ type: 'acceptOrder', id: o.id })}>Accept</button><button onClick={() => send({ type: 'declineOrder', id: o.id })}>No thanks</button></div>}
       </div>)}</div>
       {!s.orders.length && <p class="hint">No letters today. Other towns write in the mornings, once you have goods to sell.</p>}
     </section>
