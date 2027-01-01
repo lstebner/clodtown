@@ -133,7 +133,7 @@ export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | n
 export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean; /** A bigger order, which only comes to towns with a train station. */ rail?: boolean }
 /** left includes the fee; behind is what has been missed so far. */
 export interface Loan { id: number; amount: number; left: number; daily: number; behind: number }
-export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean }
+export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean; /** What its money cards are based on, set when it was dealt. */ cash?: number }
 export interface LogEntry { t: number; text: string; mood: Mood }
 export interface Day { day: number; in: number; out: number; pop: number; cash: number }
 
@@ -150,6 +150,10 @@ export interface GameState {
   unlocked: string[]; crops: Good[]; perks: string[]; taken: string[]; waitingStars: string[];
   /** Blueprints the town may still choose. One comes with each level. */
   blueprints: number;
+  /** Packs dealt since the last one with a person in it, and since the last one with anything but money. */
+  dry?: { person: number; perk: number };
+  /** Money cards that pay a little each midnight. */
+  sponsors?: { daily: number; days: number }[];
   offers: Offer[]; goalsDone: number[]; level: number; peakPop: number;
   /** XP given to towns that passed level 25 before later levels took more, so that they keep their level and carry on from it. */
   headStart?: number;

@@ -1,5 +1,5 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
 import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
@@ -8,7 +8,8 @@ import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacanc
 import { repairCost, updateStructures } from './production';
 import { choosePlan } from './plans';
 import { applyTransit, updateTransit } from './transit';
-import { dealCards, takeCard, updateTown } from './town';
+import { fillHand, takeCard, trimHand } from './cards';
+import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
 import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
 
@@ -274,7 +275,7 @@ export function apply(s: GameState, cmd: Command): Result {
       const o = s.offers.find((q) => q.id === cmd.offer);
       if (!o || !o.cards.includes(cmd.card)) return no('That offer is gone.');
       s.offers = s.offers.filter((q) => q !== o);
-      takeCard(s, cmd.card);
+      takeCard(s, cmd.card, o.cash);
       return OK;
     }
     case 'choosePlan': {
@@ -424,15 +425,19 @@ function migrate6(s: GameState) {
   const old = (id: string) => id.startsWith('b-');
   s.blueprints = Math.max(0, s.level - 1 - s.taken.filter(old).length);
   s.taken = s.taken.filter((id) => !old(id));
-  // Clear every hand before filling any, so that nobody is dealt twice.
-  for (const o of s.offers) o.cards = o.cards.filter((id) => CARD[id]);
-  for (const o of s.offers) o.cards = dealCards(s, o.cards);
+  for (const o of s.offers) o.cards = fillHand(s, o.cards.filter((id) => CARD[id]));
 }
 
 /** Version 8 made levels past 25 take more XP. A town that is already past it keeps its level, and its progress to the next. */
 function migrate7(s: GameState) {
   s.version = 8;
   if (steepXp(s.level)) s.headStart = steepXp(s.level);
+}
+
+/** Version 9: packs hold two cards. Those still waiting from before, with three, are cut down to match. */
+function migrate8(s: GameState) {
+  s.version = 9;
+  for (const o of s.offers) if (o.cards.length > HAND) o.cards = trimHand(o.cards);
 }
 
 /** What a UI talks to: read `state`, send commands, listen for events. */
@@ -458,6 +463,7 @@ export class Game {
       if (s?.version === 5) migrate5(s);
       if (s?.version === 6) migrate6(s);
       if (s?.version === 7) migrate7(s);
+      if (s?.version === 8) migrate8(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

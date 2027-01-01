@@ -188,6 +188,7 @@ dialog.plans { width: min(1080px, calc(100vw - 32px)); } .plans { width: 100%; m
 dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin: 0 -6px; padding: 12px 6px 18px; border-top: 1px solid var(--rule); } .foot button { width: 100%; }
 @media (max-width: 960px) { .tree { grid-template-columns: repeat(2, 1fr); } } @media (max-width: 600px) { .tree { grid-template-columns: 1fr; } }
 .hand { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0 6px; }
+.won { margin: 0 0 12px; padding: 8px 12px 6px; border-radius: 8px; background: #d8efc8; font-weight: 700; }
 /* a wrapped pack: a paper sleeve with a crimped strip along the top, which tears off */
 .table { position: relative; display: grid; place-items: center; min-height: 262px; } .table .hand { width: 100%; outline: 0; box-shadow: none; } .hand > div { display: grid; position: relative; }
 .pack { position: relative; width: 178px; height: 236px; padding: 0; border: 0; background: none; animation: wiggle 2.8s infinite; } .pack i { position: absolute; left: 0; right: 0; font-style: normal; color: #fff; }
@@ -206,7 +207,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
 @keyframes deal { from { transform: translateY(40px) rotateY(180deg) scale(.6); opacity: 0; } 15% { opacity: 1; } 50% { transform: translateY(-8px) rotateY(90deg) scale(.95); } to { transform: none; } }
 @keyframes back { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes shine { from { opacity: 0; } 25% { opacity: 1; } to { opacity: 0; transform: scale(1.06); } }
-.card { position: relative; display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #ffd967; } .card.notable { --k: #f7b6a0; }
+.card { position: relative; display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #ffd967; } .card.notable { --k: #f7b6a0; } .card.money { --k: #b5dd9a; }
 .card:hover { transform: translateY(-6px) rotate(-1deg); } .card pre { background: #fff; border-radius: 7px; height: 116px; display: grid; place-content: center; font-size: 15px; line-height: 1.1; font-weight: 700; } .card b { font-size: 20px; line-height: 1.1; }
 
 .grip, .thumbs, .icon, .count, .slim { display: none; }
@@ -294,7 +295,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
   #app { height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sign-deep); }
   header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; } .cardbtn.draft::after { content: 'Blueprint'; }
   footer { display: none; } .panel { width: 290px; } .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; } .getabout { padding: 4px 8px; } .getabout button { min-height: 38px; } .guide { padding: 5px 10px; font-size: 14px; } .guide ol { display: none; }
-  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .table { min-height: 190px; } .pack { zoom: .78; } .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
+  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .table { min-height: 190px; } .won { margin-bottom: 4px; padding: 4px 10px 2px; } .pack { zoom: .78; } .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
   input:not([type=checkbox]), select { font-size: 16px; }
 }
 @media (hover: none) { .card:hover { transform: none; } .tile:hover, .lot.buy:hover, .lot.ready:hover { filter: none; } .night .tile.build:hover { filter: brightness(.55); } }

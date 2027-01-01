@@ -268,9 +268,15 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   tree can hold more than there are left.
 - **The Build tab** lists only what is unlocked. Tourism has its own section there, as it does in the tree, though its
   buildings still work as entertainment or infrastructure.
-- **Cards** come in a wrapped pack at each level. The player unwraps it and keeps one of the two cards inside, dealt at
-  random: two perks, or about half the time a perk and a notable person, until everyone has been asked. Perks
-  change a town-wide number. Notable people move in and bring a perk that lasts while they live here.
+- **Cards** come in a wrapped pack at each level. The player unwraps it and keeps one of the two cards inside. Perks
+  change a town-wide number. Notable people move in and bring a perk that lasts while they live here. Money cards pay
+  out and are gone: a sum at once, a bigger one spread over eight midnights, or an envelope that could hold anything from
+  half to double.
+- **What is in a pack:** two perks, a perk and a person, or two money cards (nearly two packs in five). Money and perks are
+  never in the same pack, because the perk would nearly always win. Money is there so that collecting every perk and
+  person takes longer. What it pays grows with the town's level when the pack is dealt.
+- **Bad luck only goes so far.** After three packs without a person, the next one has one, until everyone has been
+  asked. No more than two money packs come in a row.
 - **Perks stack, so cards never run out.** Different cards multiply. Another copy of the same card adds less than the
   last: a half, then a third, and so on. Adding the full amount each time made bot towns run away with the economy.
 - What the town knows is read from what it can build and grow, so a blueprint counts however it was come by.
@@ -359,7 +365,8 @@ one tick must count them live.
 | `production.ts` | Farms, factories, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
 | `plans.ts` | The blueprint tree: what is open, and choosing |
-| `town.ts` | Weather, rating, goals, levels, cards, orders, street life, hourly and daily work |
+| `cards.ts` | What is in each pack, and what taking a card does |
+| `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
 | `camp.ts`, `bank.ts`, `level.ts`, `guide.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
 | `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
@@ -437,7 +444,8 @@ Settled with Luke. Ask before going against one.
 | Do places close for upgrades? | Businesses do. Homes don't. |
 | How long should building take? | On Fast and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. Fast was the normal speed when this was decided. |
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Each level gives one of each. |
-| How many cards to choose from? | Two, in a pack the player unwraps. It was three before the tree took over the buildings. |
+| How many cards to choose from? | Two, in a pack the player unwraps. It was three before the tree took over the buildings, and packs still waiting from then were cut to two. |
+| Does every level give a perk or a person? | No. Some packs hold only money, so that it takes longer to collect everything. Limits on bad luck keep that fair. |
 | How fast is normal speed? | A little slower than it first was, so that the player can see what is going on. The old normal is now Fast. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
 | Where will it be released? | iOS, Android, the web and desktop. |
@@ -451,7 +459,7 @@ several towns, and whether to rename the game Clodtown, like its repository.
 - **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
   desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
-- **Late growth is fast.** With a perk every level, bot towns are about half as big again at day 60 as they were before
+- **Late growth is fast.** With a perk every level, bot towns were about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Big towns pile up money.** Bot towns end up with several hundred thousand dollars or more unspent by day 60. Part of
   that is the bot, which can only work on a few sites at once. Look at this again after more playtesting.

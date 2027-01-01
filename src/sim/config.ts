@@ -1,13 +1,19 @@
 import type { Category, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */
 export const SPEEDS = [0.6, 1, 8];
-/** Cards to choose from at each level, and how often one of them is a person. */
+/** Cards to choose from at each level. */
 export const HAND = 2;
-export const PERSON_CHANCE = 0.5;
+/** How often one of them is a person, and how many packs there can be without one before the next is sure to have one. */
+export const PERSON_CHANCE = 0.2;
+export const PERSON_WAIT = 3;
+/** How often a pack holds nothing but money, how many of those can come in a row, and what they are worth per town level. */
+export const MONEY_CHANCE = 0.45;
+export const MONEY_RUN = 2;
+export const CARD_CASH = 150;
 export const DAYS_PER_MONTH = 4;
 /** Size of one district. The town starts with one. */
 export const COLS = 10;

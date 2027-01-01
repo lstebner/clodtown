@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HAND, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
+import { CARD_CASH, HAND, MONEY_RUN, PERSON_WAIT, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, cashText, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
 import { transitOf } from '../src/sim/transit';
-import { drawOffer } from '../src/sim/town';
+import { drawOffer, trimHand } from '../src/sim/cards';
 import { botTurn } from '../scripts/bot';
 
 const town = (level = 1, blueprints = 0) => { const g = new Game(createState(1)); g.state.level = level; g.state.blueprints = blueprints; return g; };
@@ -80,12 +80,36 @@ describe('cards', () => {
       }
     }
     for (const c of CARDS) if (c.person) expect(s.taken.filter((id) => id === c.id)).toHaveLength(1);
-    expect(s.taken).toHaveLength(450);
+    // Money is spent, not kept among the town's perks.
+    expect(s.taken.length).toBeGreaterThan(200); expect(s.taken.length).toBeLessThan(330); expect(s.taken.some((id) => CARD[id].cash)).toBe(false);
   });
-  it('hold a person about half the time, while there are people left to ask', () => {
-    const s = town().state; let people = 0;
-    for (let i = 0; i < 400; i++) { s.offers = []; drawOffer(s, 'x'); people += +s.offers[0].cards.some((id) => CARD[id].person); }
-    expect(people).toBeGreaterThan(150); expect(people).toBeLessThan(250);
+  it('hold nothing but money some of the time, and never let bad luck go on for long', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const s = createState(seed); let money = 0, run = 0, alone = 0;
+      for (let i = 0; i < 300; i++) {
+        s.offers = []; drawOffer(s, 'x');
+        const cards = s.offers[0].cards.map((id) => CARD[id]), cash = cards.filter((c) => c.cash).length, person = cards.some((c) => c.person);
+        expect([0, HAND]).toContain(cash); // all money or none
+        expect(s.offers[0].cash).toBe(cash ? CARD_CASH : undefined);
+        money += +!!cash; run = cash ? run + 1 : 0; alone = person ? 0 : alone + 1;
+        expect(run).toBeLessThanOrEqual(MONEY_RUN); expect(alone).toBeLessThanOrEqual(PERSON_WAIT);
+      }
+      expect(money).toBeGreaterThan(60); expect(money).toBeLessThan(140);
+    }
+  });
+  it('stop promising people once everyone has been asked', () => {
+    const s = town().state; s.taken = CARDS.filter((c) => c.person).map((c) => c.id); let money = 0;
+    for (let i = 0; i < 100; i++) { s.offers = []; drawOffer(s, 'x'); money += +!!s.offers[0].cash; expect(s.offers[0].cards).toHaveLength(HAND); expect(s.offers[0].cards.some((id) => CARD[id].person)).toBe(false); }
+    expect(money).toBeGreaterThan(20); expect(money).toBeLessThan(67);
+  });
+  it('pay what they say: at once, by surprise, or a little each midnight', () => {
+    const g = town(10), s = g.state, take = (card: string) => { const was = s.cash; s.offers = [{ id: 901, reason: 'x', cards: [card], cash: 1500 }]; expect(g.dispatch({ type: 'pickCard', offer: 901, card }).ok).toBe(true); return s.cash - was; };
+    expect(take('m-grant')).toBe(1500);
+    for (let i = 0; i < 50; i++) { const won = take('m-envelope'); expect(won).toBeGreaterThanOrEqual(750); expect(won).toBeLessThanOrEqual(3000); }
+    expect(take('m-sponsor')).toBe(0); expect(cashText(CARD['m-sponsor'], 1500)).toBe('$300 every midnight for 8 days. That is $2,400 in all.');
+    expect(s.sponsors).toEqual([{ daily: 300, days: 8 }]);
+    for (let day = 7; day >= 0; day--) { const before = s.stats.earned; while (s.time % DAY !== DAY - 1) g.step(); g.step(); expect(s.stats.earned - before).toBeGreaterThanOrEqual(300); expect(s.sponsors).toEqual(day ? [{ daily: 300, days: day }] : []); }
+    expect(s.taken).toEqual([]); expect(s.perks).toEqual([]);
   });
   it('come wrapped, and stay unwrapped once the player has looked', () => {
     const g = town(), s = g.state; drawOffer(s, 'x');
@@ -93,10 +117,11 @@ describe('cards', () => {
     expect(g.dispatch({ type: 'unwrap', offer: o.id }).ok).toBe(true); expect(g.dispatch({ type: 'unwrap', offer: -1 }).ok).toBe(false);
     expect(Game.load(g.save())!.state.offers[0]).toMatchObject({ open: true, cards });
   });
-  it('keep all three when an older save had three waiting', () => {
-    const g = town(), s = g.state; s.offers = [{ id: 901, reason: 'Level 9', cards: ['p-walk', 'p-growth', 'n-dj'] }];
-    const back = Game.load(g.save())!; expect(back.state.offers[0].cards).toEqual(['p-walk', 'p-growth', 'n-dj']);
-    expect(back.dispatch({ type: 'pickCard', offer: 901, card: 'n-dj' }).ok).toBe(true);
+  it('are cut to two when an older save had three waiting, without losing anyone', () => {
+    const s = JSON.parse(town().save()); s.version = 8; s.offers = [{ id: 901, reason: 'Level 9', cards: ['p-walk', 'p-growth', 'n-dj'], open: true }, { id: 902, reason: 'Level 10', cards: ['p-walk', 'p-land'] }];
+    expect(Game.load(JSON.stringify(s))!.state.offers).toMatchObject([{ cards: ['p-walk', 'n-dj'], open: true }, { cards: ['p-walk', 'p-land'] }]);
+    for (const hand of [['n-dj', 'p-walk', 'p-land'], ['p-walk', 'n-dj', 'p-land']]) expect(trimHand(hand)).toContain('n-dj');
+    expect(trimHand(['p-walk', 'p-land', 'p-growth'])).toHaveLength(HAND);
   });
   it('add up when repeated, by less each time, and multiply across different cards', () => {
     const s = town().state;
@@ -192,17 +217,17 @@ it('a level brings no blueprint once enough are saved for all that is left', () 
 
 it('a level brings one blueprint and one card', () => {
   const g = new Game(createState(3)), s = g.state;
-  let levels = 0, chosen = 0;
+  let levels = 0, chosen = 0, cards = 0;
   g.on((e) => { if (e.type === 'level') levels++; });
   for (let m = 1; m <= 10 * DAY; m++) {
     g.step();
     if (m % 60) continue;
     const before = PLANS.filter((p) => !p.free && isKnown(s, p)).length;
-    botTurn(g);
+    cards += s.offers.length; botTurn(g);
     chosen += PLANS.filter((p) => !p.free && isKnown(s, p)).length - before;
   }
   expect(levels).toBeGreaterThan(3);
   expect(chosen + s.blueprints).toBe(s.level - 1);
-  expect(s.taken.length + s.offers.length).toBe(levels);
+  expect(cards).toBe(levels);
   expect(s.crops.every((c) => ALL_GOODS.includes(c)) && s.unlocked.every((d) => STRUCTURES[d])).toBe(true);
 });

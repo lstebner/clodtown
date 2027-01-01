@@ -1,7 +1,8 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
-import { HAND, PERSON_CHANCE, DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
-import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { drawOffer, paySponsors } from './cards';
+import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
+import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
@@ -11,7 +12,7 @@ import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, sample, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
 
 // ---- weather
 function nextWeather(s: GameState) {
@@ -48,7 +49,7 @@ export function ratingParts(s: GameState) {
   ];
 }
 
-// ---- milestones and cards
+// ---- milestones and levels
 export function metric(s: GameState, m: Metric): number {
   if (m === 'pop') return index(s).people.filter((p) => p.kind === 'resident').length;
   if (m === 'rating') return s.rating;
@@ -64,23 +65,6 @@ export function milestoneAt(i: number): Milestone {
     { metric: 'sales' as const, target: far(15000, 20000, k), text: `Earn $${far(15000, 20000, k).toLocaleString('en-US')} in sales`, cash: 1000 + k * 200 },
     { metric: 'exports' as const, target: far(5000, 8000, k), text: `Export $${far(5000, 8000, k).toLocaleString('en-US')} of goods`, cash: 1000 + k * 200 },
   ][n % 3];
-}
-/** Two perks, or about half the time a perk and a person, until everyone has been asked. */
-export function drawOffer(s: GameState, reason: string) {
-  s.offers.push({ id: s.nextId++, reason, cards: dealCards(s) });
-}
-/** Fills a hand up to its usual size, and leaves a bigger one from an older save alone. Nobody is in two offers at once, as both may be taken. */
-export function dealCards(s: GameState, hand: string[] = []) {
-  const asked = new Set([...s.taken, ...s.offers.flatMap((o) => o.cards)]);
-  const people = hand.length >= HAND || hand.some((id) => CARD[id].person) || rand(s) >= PERSON_CHANCE ? [] : sample(s, CARDS.filter((c) => c.person && !asked.has(c.id)), 1);
-  const perks = sample(s, CARDS.filter((c) => !c.person && !hand.includes(c.id)), Math.max(0, HAND - hand.length - people.length));
-  return [...hand, ...perks.map((c) => c.id), ...people.map((c) => c.id)];
-}
-export function takeCard(s: GameState, id: string) {
-  const c = CARD[id];
-  s.taken.push(id);
-  if (c.kind === 'notable') { s.waitingStars.push(id); log(s, `${c.name} will move in as soon as there is a free bed.`, 'good'); }
-  else s.perks.push(id);
 }
 /** The first three unfinished goals, so one slow goal never blocks the rest. */
 export function activeGoals(s: GameState): { i: number; goal: Milestone; now: number }[] {
@@ -195,6 +179,7 @@ function daily(s: GameState, emit: Emit) {
   }
   payForCampaigns(s);
   closeTransitDay(s);
+  paySponsors(s);
   s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: metric(s, 'pop'), cash: Math.round(s.cash) });
   if (s.history.length > HISTORY_DAYS) s.history.shift();
   const net = Math.round(s.flow.in - s.flow.out);

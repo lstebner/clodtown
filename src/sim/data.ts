@@ -344,7 +344,9 @@ export const PLANS: PlanDef[] = [
 export const PLAN: Record<string, PlanDef> = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 
 export interface CardDef {
-  id: string; name: string; kind: 'perk' | 'notable'; text: string; mods: Partial<Record<ModKey, number>>; person?: string;
+  id: string; name: string; kind: 'perk' | 'notable' | 'money'; text: string; mods: Partial<Record<ModKey, number>>; person?: string;
+  /** How much of the pack's worth it pays: somewhere from low to high, at once or spread over some days. */
+  cash?: { low: number; high: number; days?: number };
 }
 /** What each perk changes, for showing totals. */
 export const MOD_NAMES: Record<ModKey, string> = {
@@ -367,6 +369,9 @@ export const CARDS: CardDef[] = [
   { id: 'n-chef', kind: 'notable', name: 'Chef Marzipan', person: 'Chef Marzipan', text: 'Food and fun sell for 10% more.', mods: { sale: 1.1 } },
   { id: 'n-dj', kind: 'notable', name: 'DJ Gravel', person: 'DJ Gravel', text: 'People travel to hear it: 15% more visitors.', mods: { arrivals: 1.15 } },
   { id: 'n-foreman', kind: 'notable', name: 'Two-Hammers Lou', person: 'Two-Hammers Lou', text: 'Building goes 40% faster.', mods: { build: 1.4 } },
+  { id: 'm-grant', kind: 'money', name: 'County Grant', text: 'Money right away.', mods: {}, cash: { low: 1, high: 1 } },
+  { id: 'm-sponsor', kind: 'money', name: 'Local Sponsor', text: 'More money, a little each night.', mods: {}, cash: { low: 1.6, high: 1.6, days: 8 } },
+  { id: 'm-envelope', kind: 'money', name: 'Sealed Envelope', text: 'It could be a lot, or not.', mods: {}, cash: { low: 0.5, high: 2 } },
 ];
 export const CARD: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 

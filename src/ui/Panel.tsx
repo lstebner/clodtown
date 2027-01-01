@@ -148,6 +148,7 @@ function Town() {
         {days.map((d) => <span key={d.day} title={`Day ${d.day + 1}: ${money(d.in)} in, ${money(d.out)} out`}><i class="in" style={{ height: `${(d.in / top) * 100}%` }} /><i class="out" style={{ height: `${(d.out / top) * 100}%` }} /></span>)}
       </div> : null}
       <p class="hint">{days.length ? <>Yesterday: <b class="key in">{money(days.at(-1)!.in)} in</b>, <b class="key out">{money(days.at(-1)!.out)} out</b>. Building counts as money out.</> : 'The first full day is still under way.'}</p>
+      {s.sponsors?.map((q, i) => <p class="hint" key={i}>A sponsor pays {money(q.daily)} each midnight, {q.days > 1 ? `for ${q.days} more days` : 'one last time tonight'}.</p>)}
       <button onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
     </Section>
     <Section title={`Combos found: ${s.combos.length} of ${COMBOS.length}`}>

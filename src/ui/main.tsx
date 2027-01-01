@@ -6,9 +6,9 @@ import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
-import { CARD, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, SPEEDS, type CardDef, type ModKey, type Offer } from '../sim';
+import { CARD, cashText, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, SPEEDS, type CardDef, type ModKey, type Offer } from '../sim';
 import { WEATHER } from './theme';
-import { isTouch, newTown, send, set, startLoop, ui, useUi } from './store';
+import { isTouch, newTown, send, set, startLoop, toast, ui, useUi } from './store';
 import { Speeds, Stage, drawFrame } from './Map';
 import { LookChoice } from './Paper';
 import { Panel, money } from './Panel';
@@ -33,7 +33,7 @@ function TopBar() {
 }
 
 /** A wrapped pack, which the player tears open to find the cards to choose from. Once it is open it stays open. */
-function Cards({ offer, done }: { offer: Offer; done: () => void }) {
+function Cards({ offer, done }: { offer: Offer; done: (news: string) => void }) {
   const [torn, setTorn] = useState(0), [gone, setGone] = useState(false), hand = useRef<HTMLDivElement>(null);
   // The pack had the focus and is gone now. Focus the cards rather than one of them, so that neither looks chosen.
   useEffect(() => { if (torn) hand.current?.focus({ preventScroll: true }); }, [torn]);
@@ -41,27 +41,33 @@ function Cards({ offer, done }: { offer: Offer; done: () => void }) {
     // A second tap on the pack would land on whichever card comes out under it.
     if (performance.now() - torn < 1100) return;
     send({ type: 'pickCard', offer: offer.id, card });
-    if (!ui.game.state.offers.length) done();
+    // The log says how much it came to, which for an envelope nobody knew until now.
+    const news = CARD[card].cash ? ui.game.state.log[0].text : '';
+    if (news) toast(news, 'good');
+    done(news);
   };
   const wrap = <><i class="strip" /><i class="sleeve"><b>{offer.reason}</b><em>*</em><small>{offer.cards.length} cards inside</small></i></>;
   return <>
     <h2>{offer.reason}! {offer.open ? 'Pick a card' : 'A pack of cards'}</h2>
-    <p>{offer.open ? `Keep one. ${offer.cards.length > 2 ? 'The others' : 'The other'} may come round again.` : 'You get one every time the town levels up. Unwrap it, then keep one card.'}</p>
+    <p>{offer.open ? `Keep one. The other may come round again.` : 'You get one every time the town levels up. Unwrap it, then keep one card.'}</p>
     <div class="table">
       {!offer.open && <button class="pack" onClick={() => { if (send({ type: 'unwrap', offer: offer.id }).ok) setTorn(performance.now()); }} aria-label="Unwrap the cards">{wrap}<span>Unwrap</span></button>}
-      {!!offer.open && <div class={`hand ${torn ? 'dealt' : ''}`} ref={hand} tabIndex={-1} role="group" aria-label="Cards to choose from">{offer.cards.map((id, i) => <div class={CARD[id].kind} style={{ '--i': String(i) }} key={id}><CardFace c={CARD[id]} go={() => pick(id)} /></div>)}</div>}
+      {!!offer.open && <div class={`hand ${torn ? 'dealt' : ''}`} ref={hand} tabIndex={-1} role="group" aria-label="Cards to choose from">{offer.cards.map((id, i) => <div class={CARD[id].kind} style={{ '--i': String(i) }} key={id}><CardFace c={CARD[id]} cash={offer.cash ?? 0} go={() => pick(id)} /></div>)}</div>}
       {!!torn && !gone && <div class="pack torn" aria-hidden="true" onAnimationEnd={(e) => { if (e.animationName === 'slip') setGone(true); }}>{wrap}</div>}
     </div>
   </>;
 }
-function CardFace({ c, go }: { c: CardDef; go: () => void }) {
+const FACES: Record<string, string> = {
+  notable: '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/', perk: '     *\n   * | *\n  -- + --\n   * | *\n     *',
+  'm-grant': ' ___________\n|$    _    $|\n|    (_)    |\n|$_________$|', 'm-sponsor': '  ___   ___\n / $ \\ / $ \\\n \\___/ \\___/\n   / $ \\\n   \\___/', 'm-envelope': ' ___________\n|\\         /|\n|  \\  ?  /  |\n|____\\_/____|',
+};
+function CardFace({ c, cash, go }: { c: CardDef; cash: number; go: () => void }) {
   const s = ui.game.state, perks = Object.entries(c.mods) as [ModKey, number][], held = s.taken.filter((id) => id === c.id).length;
-  const pic = c.kind === 'notable' ? '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/' : '     *\n   * | *\n  -- + --\n   * | *\n     *';
-  return <button class={`card ${c.kind}`} onClick={go}><small>{c.kind === 'notable' ? 'Notable person' : held ? `Perk, you have ${held}` : 'Perk'}</small><pre aria-hidden="true">{pic}</pre><b>{c.name}</b><span>{c.text}{perks.map(([k]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, c.id))} with this</small>)}</span></button>;
+  return <button class={`card ${c.kind}`} onClick={go}><small>{c.cash ? 'Money' : c.kind === 'notable' ? 'Notable person' : held ? `Perk, you have ${held}` : 'Perk'}</small><pre aria-hidden="true">{FACES[c.id] ?? FACES[c.kind]}</pre><b>{c.name}</b><span>{c.cash ? cashText(c, cash) : c.text}{perks.map(([k]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, c.id))} with this</small>)}</span></button>;
 }
 
 function Dialog() {
-  const s = ui.game.state, ref = useRef<HTMLDialogElement>(null), name = useRef<HTMLInputElement>(null), settled = useRef<HTMLInputElement>(null);
+  const s = ui.game.state, ref = useRef<HTMLDialogElement>(null), name = useRef<HTMLInputElement>(null), settled = useRef<HTMLInputElement>(null), [news, setNews] = useState('');
   useEffect(() => {
     ref.current?.showModal();
     // Focusing the name field would throw up a keyboard over the welcome.
@@ -72,8 +78,10 @@ function Dialog() {
   const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
+    {/* An open dialog covers the toasts. */}
+    {!!news && (ui.dialog === 'cards' || ui.dialog === 'plans') && <p class="won" role="status">{news}</p>}
     {ui.dialog === 'cards' && offer && <>
-      <Cards key={offer.id} offer={offer} done={() => { if (toChoose()) set({ dialog: 'plans' }); else close(); }} />
+      <Cards key={offer.id} offer={offer} done={(text) => { setNews(text); if (s.offers.length) return; if (toChoose()) set({ dialog: 'plans' }); else close(); }} />
       <button class="quiet" onClick={close}>Decide later</button>
     </>}
     {ui.dialog === 'plans' && <Plans close={close} />}
