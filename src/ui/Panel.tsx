@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   addressOf, auraOf, LEVEL_SIZE, BRANCHES, PAINTS, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
-  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
+  expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, salvage, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
 import { ART, RIDES, CATEGORY, PAINT, colorOf, paintable, tileColor, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
@@ -336,10 +336,15 @@ function StructurePanel({ x }: { x: Structure }) {
       </ul></Section>}
       {x.upgrading ? <><p class="status warn">{upgradeNews(s, x)}</p>{!!x.workTotal && <Bar v={x.workTotal - (x.workLeft ?? 0)} max={x.workTotal} />}<p class="gap"><SiteButtons x={x} /></p></> : up && !camp && <><LumberChoice /><button class="main" aria-disabled={s.cash < up.cost} onClick={() => send({ type: 'upgrade', id: x.id })}>Upgrade to level {x.level + 1} for {money(up.cost)}</button><p class="hint">{lumberText(up)}. Takes {timeText(upgradeTime(x))}. {d.beds ? 'People stay in their homes meanwhile.' : `It closes once the crew arrives${d.jobs || isDepot(x) ? ", and staff aren't paid until it reopens" : ''}.${isDepot(x) && index(s).structures.filter((q) => isDepot(q) && isUsable(q)).length < 2 ? ' This is your only open warehouse, so deliveries will stop.' : ''}`}</p></>}
     </>}
-    <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : 'Demolish it for good?'} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
+    <p><Confirm label={camp ? 'Ask them to move on' : `Demolish for ${money(refundOf(s, x))} back`} ask={camp ? 'Send the campers away?' : `${goodsNews(x)}Demolish it for good?`} go={() => { send({ type: 'demolish', id: x.id }); set({ selection: null, sheet: 'closed' }); }} /></p>
   </>;
 }
 
+/** What becomes of anything stored in a place about to be demolished. */
+function goodsNews(x: Structure) {
+  const { moved, lost } = salvage(st(), x);
+  return `${moved ? `${plural(moved, 'good')} will move to your warehouses. ` : ''}${lost ? `${plural(lost, 'good')} won't fit anywhere and will be lost. ` : ''}`;
+}
 function PersonPanel({ p }: { p: Person }) {
   useEffect(() => { if (st().guide?.met === false) send({ type: 'meet', person: p.id }); }, [p.id]);
   const s = st(), res = p.kind === 'resident', job = p.job ? s.structures[p.job] : null;

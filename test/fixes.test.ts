@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, Game, cell, createState, crews, index, refundOf, statusOf, upgradeQuote } from '../src/sim';
-import { doorOf, makeTrip, roadDist, servings } from '../src/sim/util';
+import { DAY, GOODS, Game, cell, createState, crews, defOf, index, refundOf, salvage, statusOf, upgradeQuote, type Vehicle } from '../src/sim';
+import { doorOf, makeTrip, roadDist, servings, stockTotal, storageOf } from '../src/sim/util';
 
 const rich = () => { const g = new Game(createState(3)); g.state.cash = 1e6; return g; };
 const put = (g: Game, def: string, c: number, r: number) => { const q = g.dispatch({ type: 'build', def, c, r }); if (!q.ok) throw new Error(q.error); const x = g.state.structures[q.id!]; x.buildLeft = x.lumberDue = 0; g.state.rev++; return x; };
@@ -24,6 +24,39 @@ describe('distance by road', () => {
   });
 });
 
+describe('demolishing', () => {
+  const wide = () => { const g = rich(), s = g.state; s.owned = s.owned.map(() => true); s.unlocked.push('highrise'); s.rev++; return g; };
+  it('gives back 30% of the price, and 10% more for each upgrade', () => {
+    const g = wide(), x = put(g, 'highrise', 3, 3), price = defOf(x).cost;
+    g.state.vehicles = {}; // lumber on its way would be refunded as well
+    for (const [level, share] of [[1, 0.3], [2, 0.4], [3, 0.5]]) { x.level = level; expect(refundOf(g.state, x)).toBe(Math.round(price * share)); }
+  });
+  it('moves the goods to the nearest warehouse with room, and the rest to the next', () => {
+    const g = wide(), s = g.state, x = put(g, 'stand', 3, 3), near = put(g, 'warehouse', 4, 3), far = put(g, 'warehouse', 8, 4);
+    s.jobs = []; near.stock = { corn: storageOf(near) - 5 }; far.stock = {}; x.stock = { strawberry: 12 };
+    expect(salvage(s, x)).toMatchObject({ moved: 12, lost: 0 });
+    g.dispatch({ type: 'demolish', id: x.id });
+    expect(near.stock.strawberry).toBe(5); expect(far.stock.strawberry).toBe(7);
+    expect(s.log[0].text).toContain('12 goods moved');
+  });
+  it('loses what has nowhere to go, cheapest first, and never overfills a warehouse', () => {
+    const g = wide(), s = g.state, x = put(g, 'stand', 3, 3), w = put(g, 'warehouse', 4, 3), [dear, cheap] = (['strawberry', 'corn'] as const).slice().sort((a, b) => GOODS[b].price - GOODS[a].price);
+    s.jobs = [{ id: 1, kind: 'pickup', from: x.id, to: w.id, good: 'wood', qty: 4, vehicle: null, loaded: true } as never]; w.stock = { lumber: storageOf(w) - 10 }; x.stock = { strawberry: 8, corn: 8 };
+    expect(salvage(s, x)).toMatchObject({ moved: 6, lost: 10, moves: [{ good: dear, qty: 6 }] });
+    g.dispatch({ type: 'demolish', id: x.id });
+    expect(stockTotal(w)).toBe(storageOf(w) - 4); expect(w.stock[cheap] ?? 0).toBe(0);
+  });
+  it('a warehouse hands on its own shelves and what its trucks carry', () => {
+    const g = wide(), s = g.state, a = put(g, 'warehouse', 3, 3), b = put(g, 'warehouse', 5, 3);
+    g.step(2); s.jobs = []; a.stock = { corn: 20 }; b.stock = {};
+    s.vehicles = { 9999: { id: 9999, kind: 'truck', home: a.id, pos: { x: 5, y: 4 }, trip: null, state: 'toHome', crew: [], target: null, job: null, good: 'corn', cargo: 6, until: 0 } as unknown as Vehicle };
+    g.dispatch({ type: 'demolish', id: a.id });
+    expect(b.stock.corn).toBe(26);
+    b.stock = { corn: 3 }; g.dispatch({ type: 'demolish', id: b.id });
+    expect(s.log[0].text).toContain('3 goods were lost');
+  });
+});
+
 describe('an upgrade that is cut short', () => {
   it('gives back most of its cash, but never more than it cost', () => {
     const g = rich(), s = g.state, x = put(g, 'arcade', 3, 3), plain = refundOf(s, x), paid = upgradeQuote(s, x).cash, before = s.cash;
@@ -31,11 +64,6 @@ describe('an upgrade that is cut short', () => {
     const spent = before - s.cash;
     expect(refundOf(s, x)).toBeGreaterThan(plain + paid * 0.8);
     expect(refundOf(s, x)).toBeLessThan(plain + spent);
-  });
-  it('gives nothing extra once it is finished', () => {
-    const g = rich(), x = put(g, 'arcade', 3, 3), plain = refundOf(g.state, x);
-    x.level = 2;
-    expect(refundOf(g.state, x)).toBe(plain);
   });
   it('says so when a place has closed and then lost its crew', () => {
     const g = rich(), s = g.state, x = put(g, 'arcade', 3, 3);

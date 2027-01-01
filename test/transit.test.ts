@@ -79,7 +79,7 @@ describe('laying out a line', () => {
     const rest = lineRefund(s, l);
     expect(g.dispatch({ type: 'closeLine', id: l.id }).ok).toBe(true);
     expect(back + rest).toBeLessThan(paid / 2);
-    expect(back + rest).toBeGreaterThan(paid * 0.35);
+    expect(back + rest).toBeGreaterThan(paid * 0.25);
     expect(s.transit).toMatchObject({ stops: {}, lines: [], cars: [] });
   });
   it('says what it is short of, and builds nothing', () => {

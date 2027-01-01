@@ -1,9 +1,9 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind } from './bank';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
-import { ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
-import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
+import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
+import { salvage, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
 import { choosePlan } from './plans';
@@ -103,11 +103,13 @@ export function districtState(s: GameState, id: string): 'open' | 'sale' | 'late
 }
 /** Whether a block can be developed: the town has the rights to it, and a road can be continued to it. */
 export const canBuyLand = (s: GameState, c: number, r: number) => isOpen(s, c, r) && !isDeveloped(s, c, r) && touchesRoad(s, c, r);
+/** What demolishing pays, as a share of the building's price. Each upgrade raises it. */
+export const refundShare = (x: Structure) => REFUND + REFUND_STEP * (x.level - 1);
 /** Unfinished sites and upgrades give back most of their cash; lumber still on the road is refunded too. */
 export function refundOf(s: GameState, x: Structure) {
   const full = defOf(x).cost, onRoad = Object.values(s.vehicles).reduce((n, v) => n + (v.target === x.id ? v.value ?? 0 : 0), 0);
   const work = x.upgrading ? upgradePrice(x, x.becomes) * (1 - LUMBER_SHARE) * 0.9 : 0;
-  return Math.round(work + (isBuilt(x) ? full * REFUND : full * (1 - LUMBER_SHARE) * 0.9) + onRoad * 0.9);
+  return Math.round(work + (isBuilt(x) ? full * refundShare(x) : full * (1 - LUMBER_SHARE) * 0.9) + onRoad * 0.9);
 }
 const short = (s: GameState, cost: number) => {
   const need = Math.ceil(cost - s.cash);
@@ -305,6 +307,9 @@ function leaveTown(s: GameState, p: Person) {
 }
 
 function demolish(s: GameState, x: Structure) {
+  // Before the jobs are cleared, so that room set aside for goods on their way to a depot stays free.
+  const { moves, moved, lost } = salvage(s, x);
+  for (const q of moves) { q.to.stock[q.good] = (q.to.stock[q.good] ?? 0) + q.qty; q.to.today.goods -= q.qty * GOODS[q.good].price; }
   s.jobs = s.jobs.filter((j) => j.to !== x.id && (j.from !== x.id || j.loaded));
   for (const v of Object.values(s.vehicles)) {
     if (v.home === x.id) {
@@ -328,7 +333,7 @@ function demolish(s: GameState, x: Structure) {
     else if (camp) { p.home = camp.id; think(s, p, 'Lost my home. At least I have a tent.', 'bad'); interrupt(s, p); }
     else leaveTown(s, p);
   }
-  log(s, isCamp(x) ? 'The campers were asked to move on.' : `${x.name} was demolished.`, 'meh');
+  log(s, isCamp(x) ? 'The campers were asked to move on.' : `${x.name} was demolished.${moved ? ` ${moved} goods moved to storage.` : ''}${lost ? ` ${lost} goods were lost.` : ''}`, 'meh');
 }
 
 /** Advances the town by one game minute. */

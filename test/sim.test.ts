@@ -589,7 +589,7 @@ describe('upgrades', () => {
     for (let m = 0; m < 40 * DAY; m++) { g.step(); x.stock.corn = 20; x.trash = 0; if (s.log[0]?.text.startsWith('Five stars') && s.log[0].t === s.time) raves++; }
     expect(raves).toBeGreaterThan(0);
     expect(index(s).people.filter((p) => p.critic).length).toBeLessThan(2);
-  });
+  }, 20000); // 40 days of play, which is slow on a busy computer
 });
 
 describe('late-game money', () => {

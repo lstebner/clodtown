@@ -26,6 +26,22 @@ const leaving = (s: GameState, id: number, g: Good) => s.jobs.reduce((n, j) => n
 const coming = (s: GameState, id: number, g?: Good) => s.jobs.reduce((n, j) => n + (j.to === id && (!g || j.good === g) ? j.qty : 0), 0);
 export const available = (s: GameState, x: Structure, g: Good) => Math.floor((x.stock[g] ?? 0) - leaving(s, x.id, g));
 
+/** Where a structure's goods would go if it were demolished: to the nearest depots with room, most valuable first. What doesn't fit is lost. */
+export function salvage(s: GameState, x: Structure) {
+  const held = new Map<Good, number>(), add = (g: Good, n: number) => held.set(g, (held.get(g) ?? 0) + n);
+  for (const g of ALL_GOODS) if (x.stock[g]) add(g, x.stock[g]!);
+  for (const v of Object.values(s.vehicles)) if (v.home === x.id && v.good) add(v.good, v.cargo);
+  const depots = index(s).structures.filter((w) => w !== x && isDepot(w) && isUsable(w)).map((w) => ({ w, far: roadDist(s, doorOf(w), doorOf(x)), room: Math.floor(storageOf(w) - stockTotal(w) - coming(s, w.id)) })).sort((a, b) => a.far - b.far);
+  const moves: { to: Structure; good: Good; qty: number }[] = [];
+  let moved = 0, lost = 0;
+  for (const [good, n] of [...held].sort((a, b) => GOODS[b[0]].price - GOODS[a[0]].price)) {
+    let left = Math.floor(n);
+    for (const d of depots) { const qty = Math.min(left, d.room); if (qty > 0) { moves.push({ to: d.w, good, qty }); d.room -= qty; left -= qty; moved += qty; } }
+    lost += left;
+  }
+  return { moves, moved, lost };
+}
+
 function addJob(s: GameState, kind: Job['kind'], from: number, to: number, good: Good, qty: number) {
   s.jobs.push({ id: s.nextId++, kind, from, to, good, qty: Math.floor(qty), vehicle: null, loaded: false });
 }

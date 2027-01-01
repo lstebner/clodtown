@@ -88,9 +88,10 @@ and land.
 - People cycle when a trip is long.
 
 ## Building
-**Placing.** One structure per block. The listed price is part cash, part lumber. Demolishing pays back a share of
-the price of building new, whatever the level. Unfinished sites and upgrades give back more, so a mistake is cheap, but never
-a profit.
+**Placing.** One structure per block. The listed price is part cash, part lumber. Demolishing pays back 30%
+of the price of building new, and 10% more for each upgrade, so 50% at level 3. Goods stored there move to the nearest
+depots with room, the most valuable first, and the rest are lost. Unfinished sites and upgrades give back most of their
+cash, so a mistake is cheap, but never a profit.
 
 **A site goes through three stages,** and its status names the one it is in:
 1. *Needs lumber.* The town's own lumber is used first. What is missing is bought and arrives by truck from the gate.
@@ -181,7 +182,8 @@ The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `co
   it. The player picks street corners for stops. A new stop joins its line wherever it adds the least distance, so stops
   can be added in any order. Two lines can share a stop, and people change between them there.
 - **Price:** a bus stop is $400. A station is $9,000, plus $1,200 for each block of tunnel. Every line comes with one bus
-  or train. More cost extra, and each one has a daily running cost. Demolishing gives back the usual share.
+  or train. More cost extra, and each one has a daily running cost. Demolishing gives back 30%, as for
+  a building that hasn't been upgraded.
 - **Spacing:** bus stops are at least 2 blocks apart and stations at least 3.
 - **Buses keep to the roads** and brake for ducks. **Trains run straight** between stations, more than twice as fast, and
   are only seen on the subway map. Both run from 5:00 to midnight, along the line and back.
@@ -422,6 +424,8 @@ Settled with Luke. Ask before going against one.
 | Is lumber required? | Yes, for everything built or upgraded. It can be bought. |
 | Should the guide wait for a first harvest, or start with a half-grown crop? | Neither. Waiting was too slow, and a head start would mislead people about later harvests. |
 | How high is pay? | Closer to real life, and different for each kind of work. An earlier version was too high. |
+| What if a Construction Co loses all its staff? | Sites that had started may stop until a crew is free, and their status says so. That makes sense, so leave it. |
+| How much does demolishing pay back? | 30% of the building's price, plus 10% for each upgrade. |
 | Do places close for upgrades? | Businesses do. Homes don't. |
 | How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Each level gives one of each. |
@@ -441,9 +445,6 @@ several towns, and whether to rename the game Clodtown, like its repository.
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Big towns pile up money.** Bot towns end up with several hundred thousand dollars or more unspent by day 60. Part of
   that is the bot, which can only work on a few sites at once. Look at this again after more playtesting.
-- **Goods are lost on demolition,** and so is the money spent on finished upgrades.
-- **If a Construction Co loses all its staff,** some sites that had started may stop. A business that had closed for its
-  upgrade then stays closed until a crew is free, which its status says.
 
 ## Roadmap
 In this order, agreed with Luke:

@@ -68,7 +68,9 @@ export const MIDSUMMER = 14;
 export const CAMP_PRICE = 0.75;
 /** Chance that a job seeker comes even though there is no bed free. */
 export const CAMP_CHANCE = 0.25;
-export const REFUND = 0.4;
+/** Share of the building price given back on demolition, and how much that goes up with each level after the first. */
+export const REFUND = 0.3;
+export const REFUND_STEP = 0.1;
 export const COMBO_BONUS = 1.2;
 /** How much happier clean water makes a resident, when there is enough for everyone. */
 export const CLEAN_WATER = 5;
