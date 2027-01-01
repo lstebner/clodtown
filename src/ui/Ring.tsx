@@ -1,5 +1,6 @@
 /** The ring of things to do around a building, and the card beside it with whichever one is chosen. */
 import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   CAMPAIGNS, COMBOS, CREWS_PER_COMPANY, CROPS, DAY, GOODS, LEVEL_PRICE, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, PAINTS,
   addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, trucksOf, upgradeNews, upgradeQuote, upgradeTime,
@@ -169,12 +170,21 @@ export function Card({ at, by = 'above', title, aside, cls = '', children }: { a
 
 const BODY: Record<Act, (q: { x: Structure }) => ComponentChildren> = { look: Look, staff: Staff, price: Price, crop: Crop, ads: Adverts, grow: Grow, paint: Paints, remove: Remove,
   name: ({ x }) => <><NameField value={x.name} label="Name" save={(name) => send({ type: 'rename', id: x.id, name })} /><p class="hint">It goes on the map and in the news.</p></> };
+/** Plays the ring's opening backwards on a copy of it, because the real one goes at once, whatever it was that closed it. */
+function leave(ring: HTMLElement, spot: () => { x: number; y: number } | null) {
+  const copy = ring.cloneNode(true) as HTMLElement;
+  copy.classList.add('leaving'); copy.inert = true;
+  ring.parentElement!.append(copy); pin(spot)(copy);
+  void Promise.allSettled(copy.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => copy.remove());
+}
 export function Ring({ x }: { x: Structure }) {
   useUi();
   const acts = actsOf(x), act = acts.some(([id]) => id === ui.act) ? ui.act : 'look', Body = BODY[act], r = radius();
   const spot = () => onScreen({ x: x.c + 0.5, y: x.r + 0.5 }, x), earned = Math.round(net(x.today));
+  const ring = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const el = ring.current!; return () => leave(el, spot); }, []);
   return <>
-    <div class="ring" ref={pin(spot)} style={{ '--r': `${r}px` }} role="group" aria-label={`Things to do with ${x.name}`}>
+    <div class="ring" ref={(el) => { ring.current = el; pin(spot)(el); }} style={{ '--r': `${r}px`, '--n': String(acts.length) }} role="group" aria-label={`Things to do with ${x.name}`}>
       <i />{acts.map(([id, label, icon], i) => { const t = -Math.PI / 2 + (i * 2 * Math.PI) / acts.length;
         return <button key={id} aria-pressed={act === id} style={{ left: `${(Math.cos(t) * r).toFixed(1)}px`, top: `${(Math.sin(t) * r).toFixed(1)}px`, '--i': String(i) }} onClick={() => set({ act: id })}><Icon of={icon} size={isPhone() || isShort() ? 22 : 26} />{label}</button>; })}
     </div>
