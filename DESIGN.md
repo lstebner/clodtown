@@ -672,7 +672,8 @@ ModTown, or becomes Clodtown like its repository.
 ## Known limits
 - **Only the web version exists,** though it can be installed like an app. Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
   desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
-- **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer. Nor has the installed game.
+- **Only one real phone has been tried:** an iPhone 12 mini, where the installed game opens, draws the papercraft map and fills the screen. How well a big
+  town runs there, playing with no connection, and Android have only been checked on a computer, if at all.
 - **Late growth is fast.** With a perk every level, bot towns were about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Big towns can pile up money.** Bot towns used to have a few hundred thousand dollars unspent by day 50. Land that keeps
