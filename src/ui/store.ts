@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { fillAgain } from './app';
 import { deckOf, type DeckId } from './decks';
 import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
 import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
@@ -211,7 +212,7 @@ function play(game: Game, n: Slot) {
 export function openTown(n: Slot) {
   const g = loadTown(n);
   if (!g || starting) return false;
-  backUp(n); starting = true;
+  backUp(n); starting = true; fillAgain();
   // Its copy is usually behind the menu already, and then the change can't be seen.
   if (ui.behind === n && !ui.veil) play(g, n); else swap(() => play(g, n));
   return true;
@@ -220,7 +221,7 @@ export function openTown(n: Slot) {
 export function newTown(name: string, opening: Opening = 'fresh', seed: number | null = null) {
   const n = freeSlot();
   if (!n || starting) return false;
-  starting = true;
+  starting = true; fillAgain();
   swap(() => play(new Game(createState(seed ?? chance(), name.trim().slice(0, 24) || 'Modtown', opening)), n));
   return true;
 }

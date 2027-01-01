@@ -15,6 +15,8 @@ const Before = () => <>
   <div class="warn"><b>Mind the time</b><p>A few founders have sat down to check on the strawberries and looked up to find it dark outside. If you notice cold tea, missed buses, or an urge to wave at the cow, take a break. The town stops when you close it, and will be right where you left it.</p></div>
   <H>Saving</H>
   <p>Your town saves itself every ten seconds, in the browser you play in. There's no button to press. But if you clear that browser's data, the town goes with it. To keep a copy, export it from the title screen (<See to="starting" />).</p>
+  <H>Take it with you</H>
+  <p>Install the game from your browser's menu, or add it to your home screen, and it opens like any other. After the first visit, it plays with no connection, too. Most browsers can also fill the <b>whole screen</b>: press the arrows on the title screen, or look in the Town menu.</p>
   <H>Sealed pages</H>
   <p>Finding out what comes next is half the fun, so this booklet doesn't give it away. Pages about things your towns haven't discovered are <b>sealed</b>. They open by themselves as you play, or right now if you break the seal.</p>
   <H>Looking after your booklet</H>
@@ -106,7 +108,7 @@ const Noticeboard = () => <>
     ['Town news', 'Everything that happened lately.'],
   ]} />
   <H>The Town menu</H>
-  <p>Rename the town, switch to the <b>Classic</b> map (drawn with letters, for slower machines), turn on <b>live views</b> down the side, or save and quit. The clock stops while it's open.</p>
+  <p>Rename the town, go full screen, switch to the <b>Classic</b> map (drawn with letters, for slower machines), turn on <b>live views</b> down the side, or save and quit. The clock stops while it's open.</p>
   <p>And that blimp isn't just showing off. Its banner has the goal you're closest to finishing.</p>
 </>;
 

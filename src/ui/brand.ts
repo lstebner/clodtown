@@ -1,4 +1,4 @@
-/** What the game calls itself on the title screen and the browser tab. To go back to ModTown, change the one word in BRAND (and the title in index.html, which shows while the game loads). */
+/** What the game calls itself on the title screen and the browser tab. To go back to ModTown, change the one word in BRAND (and the titles in index.html, which show while the game loads, and in public/manifest.webmanifest, for when it is installed). */
 import { FarmhandLogo } from './FarmhandLogo';
 import { Logo as ModTownLogo } from './Logo';
 

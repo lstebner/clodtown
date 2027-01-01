@@ -1,6 +1,7 @@
 /** Screens that stop the clock: packs of cards and the town menu. The blueprints, stamps and history open in here too. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CARD, MOD_NAMES, cashText, mod, modText, modWith, type CardDef, type ModKey, type Offer } from '../sim';
+import { canFill, isFull, oneWindow, setFull } from './app';
 import { isTouch, quitToTitle, send, set, setPortholes, toast, ui } from './store';
 import { LookChoice } from './Paper';
 import { History } from './History';
@@ -67,9 +68,10 @@ export function Dialog() {
     {ui.dialog === 'menu' && <>
       <h2>Town menu</h2>
       <button class="wide-btn" onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
-      <a class="wide-btn" href="./manual.html" target="_blank" rel="noopener">Read the manual</a>
+      <a class="wide-btn" href="./manual.html" target={oneWindow() ? undefined : '_blank'} rel="noopener">Read the manual</a>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} /></label>
       <label class="check"><input type="checkbox" checked={ui.fastNights} onChange={(e) => set({ fastNights: e.currentTarget.checked })} /> Speed through quiet nights</label>
+      {canFill() && <label class="check"><input type="checkbox" checked={isFull()} onChange={(e) => setFull(e.currentTarget.checked)} /> Full screen</label>}
       <LookChoice />
       <label class="check"><input type="checkbox" checked={ui.portholes} onChange={(e) => setPortholes(e.currentTarget.checked)} /> Live views down the side</label>
       <p class="hint">{isTouch() ? `Pinch to zoom${ui.look === 'ascii' ? '' : ', twist to turn'}. ` : `${ui.look === 'ascii' ? '' : 'Right-drag turns the map. '}B builds, space pauses, 1 to 3 set the speed. `}Your town saves itself in this browser. Its seed is <b class="seed">{s.seed}</b>.</p>

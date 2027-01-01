@@ -22,6 +22,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | What notable people look like | `src/ui/notables.tsx` |
 | Where saves are kept, and what a save file must pass | `src/ui/saves.ts` |
 | What the manual says, page by page | `src/manual/` |
+| What an installed game is called, and its icons | `public/manifest.webmanifest`, `public/icons/` |
 
 Update this file when a rule or a decision changes, not when a number does.
 
@@ -462,6 +463,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   stuck and what would fix it, and a warning before anything is lost. Say each thing once, and leave out how the rules
   work underneath. If a number, a label or a symbol already says it ("+$500", "Due in 10 days"), there is no sentence
   to go with it. Players are meant to work things out by trying them.
+- **Full screen** is a button in the corner of the title screen and a box in the town menu. The choice is remembered, and comes back when a town is
+  opened, because browsers only allow it right after a press. Escape still puts things away where the browser lets us keep it. Elsewhere it leaves full screen.
 - **When a command is refused,** the reason is shown in plain words.
 - **On a phone** the sign is at the top left and the money at the top right. Cards sit at the foot of the screen and
   boards slide up over it. The speed is a single button
@@ -471,7 +474,7 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **Charts** never rely on colour alone.
 
 **The manual** is an instruction booklet like the ones that came in a PlayStation 2 case. It opens in a tab of its own, from the title screen and from the town
-menu. This is the one place that explains how the rules work, so the game itself doesn't have to.
+menu. In the installed game on a phone or tablet there are no tabs, so it takes the game's place and has a button to go back. This is the one place that explains how the rules work, so the game itself doesn't have to.
 - **It lies open on a table,** two pages at a time, and turns by arrow keys, buttons, page edges or the tabs down the side. On a phone it is one long
   strip to scroll. It can be printed.
 - **Seals** keep secrets. A page, or part of one, about something none of the reader's towns has found is sealed. It opens by itself when
@@ -484,6 +487,8 @@ menu. This is the one place that explains how the rules work, so the game itself
 src/sim/   rules and state. Plain TypeScript: no DOM, no timers, no outside randomness.
 src/ui/    Preact, CSS and Three.js. Reads state, sends commands.
 src/manual/  the manual, a page of its own (manual.html). Reads the rules and the saves, and changes nothing.
+src/sw.js  keeps the built game in the browser, for playing with no connection.
+public/    what an installed game is called, and its icons.
 scripts/   a bot that plays, for balancing and long tests, and one that takes the manual's pictures.
 ```
 **The boundary is the most important rule in the code.** The UI imports only from the sim's `index.ts`. The sim never
@@ -529,6 +534,7 @@ one tick must count them live.
 | `store.ts` | UI-only state, the clock, opening, saving and leaving a town, sending commands, and which part of the map is clear |
 | `Title.tsx`, `title.css` | The title screen |
 | `brand.ts`, `FarmhandLogo.tsx`, `Logo.tsx`, `Cow.tsx` | The game's name and logo, the ModTown logo in case it comes back, and the Rainbow Cow |
+| `app.ts` | Full screen, playing with no connection, and getting a newer version. The manual uses it too |
 | `saves.ts` | The three places for towns, which was played last, and save files |
 | `Hud.tsx` | The sign, card pack, guide, money and time, buttons, zoom, speech bubbles, news |
 | `Hand.tsx` | The hammer, the hand of cards, and placing a building |
@@ -576,6 +582,15 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - People and trees are flat, so the camera can only turn and tilt so far.
 - Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
   Planes come and go over the street, to stay clear of the buildings next door.
+
+**An app of its own.** The web version can be installed, and plays with no connection after the first visit.
+- The build lists every file it made in `sw.js`, and the browser keeps them all, the manual included. Nothing is fetched from anywhere else, and it should stay that way.
+- A new version is fetched whole, then waits. The title screen offers it, and otherwise it is used once every window is closed. Never swap it in
+  by itself, because a town may be open.
+- Android opens the installed game full screen. Computers open it in a window, so there it fills the screen when a town is opened, until the player
+  turns that off. iPhones and iPads hide the browser but keep the clock and battery.
+- Anything at the edge of the screen has to keep clear of cameras and rounded corners: `--top`, `--foot`, `--left` and `--right` in `style.css`.
+- On an iPhone or iPad the installed game can't see towns played in the browser. Export and import moves them.
 
 **Saves** live in the browser, in three slots, written after each command and every few seconds. They carry a version.
 - The first slot has the name saves had before there were three, so older towns didn't have to move.
@@ -654,9 +669,9 @@ several towns (the three saved towns know nothing of each other), and the game's
 ModTown, or becomes Clodtown like its repository.
 
 ## Known limits
-- **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
+- **Only the web version exists,** though it can be installed like an app. Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for
   desktop. Both wrap this same code. Building for iOS needs a Mac or a cloud build service.
-- **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
+- **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer. Nor has the installed game.
 - **Late growth is fast.** With a perk every level, bot towns were about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
 - **Big towns can pile up money.** Bot towns used to have a few hundred thousand dollars unspent by day 50. Land that keeps

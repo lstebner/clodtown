@@ -22,6 +22,7 @@ const PATHS = {
   plus: 'M16 5h8v11h11v8H24v11h-8V24H5v-8h11z',
   minus: 'M5 16h30v8H5z',
   fit: 'M4 4h12v5H9v7H4zM24 4h12v12h-5V9h-7zM4 24h5v7h7v5H4zM31 24h5v12H24v-5h7z',
+  full: 'M22 4h14v14l-5-5-7 7-4-4 7-7zM18 36H4V22l5 5 7-7 4 4-7 7z',
   heart: 'M20 36C6 26 3 19 3 13c0-9 12-12 17-3 5-9 17-6 17 3 0 6-3 13-17 23z',
   mood: 'M20 3a17 17 0 1 1 0 34a17 17 0 0 1 0-34zM12 12v6h4v-6zM24 12v6h4v-6zM10 22c2 12 18 12 20 0z',
   home: 'M20 4l17 14h-5v18H22V25h-4v11H8V18H3z',

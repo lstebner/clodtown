@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { seedFrom, type Opening } from '../sim';
+import { canFill, hasUpdate, isFull, oneWindow, setFull, update } from './app';
 import { GAME, STUDIO } from './brand';
 import { Cow } from './Cow';
 import { Icon, Pawn } from './icons';
@@ -92,9 +93,11 @@ export function TitleScreen() {
       {last && latest && <Strip row={0} first kind="big" go={() => open(last)}><b>Continue</b><small>{latest.town}, level {latest.level}</small></Strip>}
       <span data-to="new" class="wrap"><Strip row={1} first={!latest} kind={latest ? '' : 'big'} go={start}><b>New town</b></Strip></span>
       <span data-to="towns" class="wrap"><Strip row={2} go={() => (any ? to('towns') : file.current!.click())}><b>{any ? 'Load a town' : 'Import a town'}</b></Strip></span>
-      <div class="foot"><a class="strip small" href="./manual.html" target="_blank" rel="noopener" data-row={3} data-col={0}><Icon of="book" size={22} /> Manual</a>
+      {hasUpdate() && <Strip row={2.5} kind="small" go={update}><Icon of="star" size={20} /> New version's here. Grab it!</Strip>}
+      <div class="foot"><a class="strip small" href="./manual.html" target={oneWindow() ? undefined : '_blank'} rel="noopener" data-row={3} data-col={0}><Icon of="book" size={22} /> Manual</a>
         <span data-to="studio" class="wrap"><Strip row={3} col={1} kind="small" go={() => to('studio')}><Cow width={42} /> About {STUDIO.name}</Strip></span></div>
     </nav>}
+    {view === 'menu' && canFill() && <button type="button" class="full" data-row={3} data-col={2} aria-label="Full screen" title="Full screen" aria-pressed={isFull()} onClick={() => setFull(!isFull())}><Icon of="full" size={22} /></button>}
     {view === 'towns' && <section class="choices" key="towns" aria-label="Your towns">
       <h2>Your towns</h2>
       {note && <p class="note" role="status">{note}</p>}

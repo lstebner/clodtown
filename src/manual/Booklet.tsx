@@ -1,5 +1,6 @@
 /** The booklet itself: two pages side by side that turn, or on a small screen, one long strip of pages to scroll. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { oneWindow } from '../ui/app';
 import { Icon } from '../ui/icons';
 import { PAGES } from './book';
 import { PARTS, Seal, type PageDef, type PartId } from './kit';
@@ -87,6 +88,7 @@ export function Booklet() {
       <button type="button" class="turn r" aria-label="Next page" disabled={at === LAST} onClick={() => turn(1)}><Icon of="right" size={24} /></button>
       <p class="sr" role="status">{at === 0 ? 'Cover' : at === LAST ? 'Back cover' : `Pages ${at * 2} and ${at * 2 + 1}`}</p>
     </> : <a class="to-contents" href="#contents"><Icon of="menu" size={18} />Contents</a>}
+    {oneWindow() && <a class="to-game" href="./" aria-label="Back to the game"><Icon of="left" size={18} /><span>Back to the game</span></a>}
   </main>;
 }
 /** The page at the top of the screen, when they are one long strip. */

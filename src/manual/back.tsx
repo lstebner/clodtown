@@ -36,7 +36,7 @@ const Trouble = () => <>
     ['Money keeps going down', <>Look for quiet places with a full staff. Close a few jobs, or sell what's in the warehouse. <See to="cash" /></>],
     ['The rating is stuck', <>Its parts are listed on the noticeboard. <See to="rating" /></>],
     ['The map is slow', 'Switch the map style to Classic in the Town menu.'],
-    ['My town is gone!', <>Is this the browser you played in? If you exported it, you can import it again. <See to="starting" /></>],
+    ['My town is gone!', <>Is this the browser you played in? On an iPhone or iPad, the app has lots of its own. If you exported your town, you can import it again. <See to="starting" /></>],
     ["The cow won't move", 'This is normal.'],
   ]} />
 </>;

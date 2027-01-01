@@ -59,7 +59,7 @@ export function checkFile(text: string): { json: string; about: About } | { erro
   const no = { error: "That file isn't a saved town." };
   let version: unknown;
   try { version = (JSON.parse(text) as { version?: unknown } | null)?.version; } catch { return no; }
-  if (typeof version === 'number' && version > SAVE_VERSION) return { error: 'That town is from a newer version of the game. Reload the page and try again.' };
+  if (typeof version === 'number' && version > SAVE_VERSION) return { error: 'That town is from a newer version of the game. Update yours, then try again.' };
   try {
     // An hour of its life, on a copy, finds files that are damaged or were never towns.
     const g = Game.load(text), about = g && aboutTown(g.state);

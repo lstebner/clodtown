@@ -26,12 +26,12 @@ describe('the manual', () => {
   afterEach(sealAll);
 
   it('never touches the town being played', () => {
-    const fine = /^\.\.\/(sim|ui\/(brand|Cow|Logo|goods|dishes|notables|icons|theme|decks|saves|paper-kit|paper-models))$/;
+    const fine = /^\.\.\/(sim|ui\/(app|brand|Cow|Logo|goods|dishes|notables|icons|theme|decks|saves|paper-kit|paper-models))$/;
     for (const f of readdirSync('src/manual')) {
       if (!/\.tsx?$/.test(f)) continue;
       for (const [, path] of readFileSync(`src/manual/${f}`, 'utf8').matchAll(/from '(\.\.\/[^']+)'/g)) expect(path, f).toMatch(fine);
     }
-    for (const f of ['brand.ts', 'Cow.tsx', 'FarmhandLogo.tsx', 'Logo.tsx', 'goods.tsx', 'dishes.tsx', 'notables.tsx', 'icons.tsx', 'theme.ts', 'decks.ts', 'saves.ts', 'paper-kit.ts', 'paper-models.ts']) expect(readFileSync(`src/ui/${f}`, 'utf8'), f).not.toMatch(/from '\.\/(store|bits|Map|Paper|paper-scene)'/);
+    for (const f of ['app.ts', 'brand.ts', 'Cow.tsx', 'FarmhandLogo.tsx', 'Logo.tsx', 'goods.tsx', 'dishes.tsx', 'notables.tsx', 'icons.tsx', 'theme.ts', 'decks.ts', 'saves.ts', 'paper-kit.ts', 'paper-models.ts']) expect(readFileSync(`src/ui/${f}`, 'utf8'), f).not.toMatch(/from '\.\/(store|bits|Map|Paper|paper-scene)'/);
   });
 
   it('folds like a real booklet, and every link in it goes somewhere', () => {

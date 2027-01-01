@@ -11,7 +11,8 @@
     "test": "vitest run",
     "balance": "vite-node scripts/balance.ts",
     "showcase": "vite-node scripts/showcase.ts",
-    "shots": "vite-node scripts/shots.ts"
+    "shots": "vite-node scripts/shots.ts",
+    "icons": "vite-node scripts/icons.ts"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.2",
