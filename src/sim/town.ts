@@ -7,6 +7,7 @@ import { trackPeak, xpFor, xpOf } from './level';
 import { canBorrow, collectLoans, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
 import { plansLeft } from './plans';
+import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
@@ -192,6 +193,7 @@ function daily(s: GameState, emit: Emit) {
     }
   }
   payForCampaigns(s);
+  closeTransitDay(s);
   s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: metric(s, 'pop'), cash: Math.round(s.cash) });
   if (s.history.length > HISTORY_DAYS) s.history.shift();
   const net = Math.round(s.flow.in - s.flow.out);

@@ -2,7 +2,7 @@ import { isCamp } from './camp';
 import { CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { exitFor, newVisitor } from './travel';
-import type { Emit, GameState, Good, Job, Person, Structure, Vehicle } from './types';
+import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
 import {
   advance, along, clamp, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
@@ -173,7 +173,7 @@ function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
 }
 
 /** Ducks have right of way: slow down as they get close, then pull away gently once they have passed. */
-function paceFor(s: GameState, v: Vehicle): number {
+export function paceFor(s: GameState, v: { pos: Point; trip: Trip | null; pace?: number; kind?: VehicleKind }): number {
   let limit = 1;
   if (v.trip && v.kind !== 'fire') {
     const ahead = along(v.trip, Math.min(v.trip.len, v.trip.d + 0.05));

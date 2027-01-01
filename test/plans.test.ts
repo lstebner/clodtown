@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
+import { transitOf } from '../src/sim/transit';
 import { drawOffer } from '../src/sim/town';
 import { botTurn } from '../scripts/bot';
 
@@ -128,13 +129,13 @@ describe('a version 6 save', () => {
     // A big town from before the tree, with almost everything built already.
     const s = old((q) => { q.level = 24; q.taken = ['b-wool', 'b-villa']; q.unlocked = STRUCTURE_LIST.map((d) => d.id).filter((d) => !['motel', 'hotel', 'station', 'airport'].includes(d)); q.crops = ALL_GOODS.filter((c) => c !== 'melon' && c !== 'saffron'); });
     expect(s.blueprints).toBe(21);
-    expect(plansLeft(s)).toBe(6);
-    expect(plansToChoose(s)).toBe(6);
+    expect(plansLeft(s)).toBe(8);
+    expect(plansToChoose(s)).toBe(8);
     // The Airport needs level 20.
     s.level = 19;
-    expect(plansToChoose(s)).toBe(5);
+    expect(plansToChoose(s)).toBe(7);
     const g = new Game(s); s.level = 24;
-    for (let n = 6; n; n--) { expect(plansToChoose(s)).toBe(n); expect(choose(g, openPlans(s)[0].id).ok).toBe(true); }
+    for (let n = 8; n; n--) { expect(plansToChoose(s)).toBe(n); expect(choose(g, openPlans(s)[0].id).ok).toBe(true); }
     expect(plansToChoose(s)).toBe(0);
   });
   it('never owes blueprints', () => {
@@ -166,7 +167,7 @@ describe('a version 7 save', () => {
 
 it('a level brings no blueprint once enough are saved for all that is left', () => {
   const g = town(30, 2), s = g.state;
-  s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.filter((c) => c !== 'melon' && c !== 'saffron' && c !== 'pumpkin');
+  s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.filter((c) => c !== 'melon' && c !== 'saffron' && c !== 'pumpkin'); transitOf(s).open.push('bus', 'subway');
   const up = () => { s.stats.sales = (xpFor(s.level + 1) + 1) * 50; const from = s.level; while (s.level === from) g.step(); };
   up(); expect(s.blueprints).toBe(3);
   up(); expect(s.blueprints).toBe(3);

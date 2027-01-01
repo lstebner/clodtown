@@ -5,16 +5,17 @@ import {
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
 } from '../sim';
-import { ART, CATEGORY, PAINT, colorOf, paintable, tileColor, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
+import { ART, RIDES, CATEGORY, PAINT, colorOf, paintable, tileColor, withTrim, GOOD_COLOR, artOf, shirt } from './theme';
 import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { lakePicture, lookAt } from './Map';
 import { Picture } from './Paper';
 import { moreToCome, plansButton } from './Plans';
+import { TransitPanel, openLayer } from './Transit';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '-'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const st = () => ui.game.state;
-const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 function openThing(kind: 'structure' | 'person', id: number) {
   set({ selection: { kind, id } });
@@ -25,19 +26,19 @@ function openThing(kind: 'structure' | 'person', id: number) {
 
 const Bar = ({ v, max = 100, tone = '' }: { v: number; max?: number; tone?: string }) =>
   <span class={`bar ${tone}`}><i style={{ width: `${Math.max(0, Math.min(100, (v / max) * 100))}%` }} /></span>;
-const Section = ({ title, children }: { title: string; children: ComponentChildren }) => <section><h3>{title}</h3>{children}</section>;
+export const Section = ({ title, children }: { title: string; children: ComponentChildren }) => <section><h3>{title}</h3>{children}</section>;
 const Link = ({ kind, id }: { kind: 'structure' | 'person'; id: number | null }) => {
   const name = id && (kind === 'structure' ? st().structures[id]?.name : st().people[id]?.name);
   return name ? <button class="link" onClick={() => openThing(kind, id!)}>{name}</button> : <>None</>;
 };
 /** Asks once more before doing something that can't be undone. */
-function Confirm({ label, ask, go }: { label: string; ask: string; go: () => void }) {
+export function Confirm({ label, ask, go }: { label: string; ask: string; go: () => void }) {
   const [sure, setSure] = useState(false);
   return sure
     ? <span class="confirm">{ask} <button class="danger" onClick={() => { setSure(false); go(); }}>Yes</button> <button onClick={() => setSure(false)}>No</button></span>
     : <button class="quiet" onClick={() => setSure(true)}>{label}</button>;
 }
-function NameField({ value, save, label }: { value: string; save: (v: string) => void; label: string }) {
+export function NameField({ value, save, label }: { value: string; save: (v: string) => void; label: string }) {
   return <input class="name" key={value} defaultValue={value} maxLength={24} aria-label={label}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
     onBlur={(e) => { if (e.currentTarget.value !== value) save(e.currentTarget.value); }} />;
@@ -94,6 +95,8 @@ function Build() {
         })}
       </Section>;
     })}
+    {!!s.transit?.open.length && <Section title="Getting around">{s.transit.open.map((k) => <button key={k} class="option" style={{ '--c': '#f3c553' }} onClick={() => openLayer(k)}>
+      <Picture def={k}><pre aria-hidden="true">{ART[k]}</pre></Picture><span><b>{RIDES[k]}</b><em>{plural(s.transit!.lines.filter((l) => l.kind === k).length, 'line')}</em><small>{k === 'bus' ? 'Lay out stops and routes on the bus map.' : 'Dig stations and tunnels on the subway map.'}</small></span></button>)}</Section>}
     {locked > 0 && <p class="hint">{plural(locked, 'more structure')} to unlock from the blueprints.</p>}
   </>;
 }
@@ -409,11 +412,12 @@ export function Panel() {
       <p class="hint gap">Each block costs a little more than the last one in the same district.</p></>
       : <p class="status warn">Too far out for now. It has to touch a block that is already developed.</p>}
   </> : sel?.kind === 'district' && districtState(s, sel.id) !== 'open' ? <DistrictPanel id={sel.id} /> : null;
+  const layer = ui.layer;
   return <aside class={`panel ${ui.sheet}`}>
     <Grip />
-    <nav>{TABS.map(([id, label, icon]) => <button key={id} aria-current={!inspect && tab === id ? 'page' : undefined} onClick={() => set({ tab: id, selection: null, placing: null, sheet: ui.sheet !== 'closed' && !inspect && tab === id ? 'closed' : ui.sheet === 'full' ? 'full' : 'half' })}><i class="icon" aria-hidden="true">{icon}</i>{label}{id === 'trade' && s.orders.some((o) => !o.accepted) || id === 'bank' && isBehind(s) ? <i class="badge">!</i> : null}</button>)}</nav>
-    <div class="body" key={inspect ? `${sel!.kind}` : tab}>
-      {inspect ? <><button class="link back" onClick={() => set({ selection: null, sheet: 'closed' })}>Close</button>{inspect}</>
+    <nav>{TABS.map(([id, label, icon]) => <button key={id} aria-current={!inspect && !layer && tab === id ? 'page' : undefined} onClick={() => set({ tab: id, selection: null, placing: null, sheet: ui.sheet !== 'closed' && !inspect && !layer && tab === id ? 'closed' : ui.sheet === 'full' ? 'full' : 'half' })}><i class="icon" aria-hidden="true">{icon}</i>{label}{id === 'trade' && s.orders.some((o) => !o.accepted) || id === 'bank' && isBehind(s) ? <i class="badge">!</i> : null}</button>)}</nav>
+    <div class="body" key={layer ? `layer${layer.kind}${layer.line}${layer.stop}` : inspect ? `${sel!.kind}` : tab}>
+      {layer ? <TransitPanel /> : inspect ? <><button class="link back" onClick={() => set({ selection: null, sheet: 'closed' })}>Close</button>{inspect}</>
         : sel && sel.kind === 'person' ? <><p>They have left town.</p><button onClick={() => set({ selection: null, sheet: 'closed' })}>Close</button></>
         : { build: Build, town: Town, people: People, trade: Trade, bank: Bank }[tab]()}
     </div>

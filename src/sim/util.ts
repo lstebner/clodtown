@@ -175,6 +175,11 @@ export const avenueName = (s: GameState, x: number) => `${s.streets[WORLD.rows +
 export const roadAt = (s: GameState, p: Point) => (Math.abs(p.y - Math.round(p.y)) < 0.001 ? streetName(s, Math.round(p.y)) : avenueName(s, Math.round(p.x)));
 export const addressOf = (s: GameState, x: { c: number; r: number }) => `${(x.c - WORLD.c0 + 1) * 2} ${streetName(s, x.r + 1)}`;
 
+/** Keeps only the ends and the turns. */
+const corners = (pts: Point[]) => pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 0).filter((p, i, all) => !i || i === all.length - 1 || !((all[i - 1].x === p.x && p.x === all[i + 1].x) || (all[i - 1].y === p.y && p.y === all[i + 1].y)));
+const measure = (pts: Point[], speed: number): Trip => ({ pts, len: pts.reduce((n, p, i) => n + (i ? dist(pts[i - 1], p) : 0), 0), d: 0, speed });
+/** The same way every time, for a bus. */
+export const roadTrip = (s: GameState, a: Point, b: Point, speed: number): Trip => measure(straight(s, a, b) ? [{ x: a.x, y: a.y }, { x: b.x, y: b.y }] : corners((findRoute(s, a, b) ?? [a, { x: b.x, y: a.y }, b]).map(({ x, y }) => ({ x, y }))), speed);
 /** Walk along the road, turn at one intersection, walk along the next road. Where the town's shape rules that out, go round. */
 export function makeTrip(s: GameState, a: Point, b: Point, speed: number): Trip {
   let pts = [a, b];
@@ -186,12 +191,9 @@ export function makeTrip(s: GameState, a: Point, b: Point, speed: number): Trip 
     }
     // The last resort is for people an older save left where there is no longer a road.
     pts = open.length ? pick(s, open) : findRoute(s, a, b) ?? [a, { x: b.x, y: a.y }, b];
-    // Keep only the ends and the turns.
-    pts = pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 0).filter((p, i, all) => !i || i === all.length - 1 || !((all[i - 1].x === p.x && p.x === all[i + 1].x) || (all[i - 1].y === p.y && p.y === all[i + 1].y)));
+    pts = corners(pts);
   }
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1], pts[i]);
-  return { pts, len, d: 0, speed };
+  return measure(pts, speed);
 }
 export function along(trip: Trip, d: number): Point {
   for (let i = 1; i < trip.pts.length; i++) {
@@ -268,9 +270,18 @@ export function place(s: GameState, id: string, c: number, r: number): Structure
   s.rev++;
   return x;
 }
+/** Ends someone's ride. Anyone on board gets off at the nearest stop, because a train may be under a building. */
+export function stepOff(s: GameState, p: Person) {
+  const r = p.ride, t = s.transit;
+  p.ride = undefined;
+  if (r?.car === undefined || !t) return;
+  const at = Object.values(t.stops).filter((q) => roadOpen(s, q.x, q.y)).reduce<Point | null>((a, b) => (!a || dist(b, p.pos) < dist(a, p.pos) ? b : a), null);
+  p.pos = at ? { x: at.x, y: at.y } : { ...GATE };
+}
 /** Sends someone back to deciding what to do, from where they stand. */
 export function interrupt(s: GameState, p: Person) {
   if (p.doing === 'drive') return;
+  stepOff(s, p);
   p.trip = null; p.at = null; p.target = null; p.doing = 'idle'; p.until = s.time + 1;
 }
 export const defOf = (x: Structure): StructureDef => STRUCTURES[x.def];
@@ -381,3 +392,5 @@ export function earn(s: GameState, amount: number, x?: Structure) {
   x.total += amount;
 }
 export const goodsText = (n: number, name: string) => `${Math.round(n)} ${name}`;
+/** What a venue has to sell. Lumber left over from building doesn't count. */
+export const servings = (x: Structure) => (defOf(x).venue?.uses ?? []).filter((g) => (x.stock[g] ?? 0) >= 1);

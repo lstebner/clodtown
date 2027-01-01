@@ -1,4 +1,5 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
+import { catchRide, farness, updateRider } from './transit';
 import { waterSupply } from './utilities';
 import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
@@ -6,7 +7,7 @@ import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visit
 import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
-  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf } from './util';
+  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf, servings } from './util';
 
 /** Nobody misses these until the town can build them. */
 const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals']);
@@ -185,10 +186,12 @@ function go(s: GameState, p: Person, to: number, doing: Person['doing'], point?:
   p.target = to; p.doing = doing;
   const dest = point ?? doorById(s, to);
   // Already there: a zero-length trip arrives on the next tick.
+  p.ride = undefined;
   if (p.at === to && to !== 0 && !point) { p.trip = { pts: [p.pos, p.pos], len: 0, d: 0, speed: 1 }; return; }
   p.at = null;
   p.trip = makeTrip(s, p.pos, dest, walkSpeed(s) * (0.85 + (p.id % 7) * 0.05));
   if (p.trip.len > BIKE_FROM) p.trip.speed *= BIKE_SPEED;
+  if (!point) catchRide(s, p, dest);
 }
 
 export function priceAt(s: GameState, x: Structure): number {
@@ -216,7 +219,7 @@ export function venueOpen(s: GameState, x: Structure): boolean {
   const m = minuteOf(s.time);
   if (defOf(x).fair) return fairOn(s.time) && m >= 540 && m < 1320 && s.weather !== 'storm';
   if (v.free) { const sun = sunOf(s.time); return m >= sun.rise && m < sun.set + 120 && (s.weather !== 'storm' || (!!defOf(x).outdoor && isTop(x))); }
-  if (v.uses && stockTotal(x) < 1) return false;
+  if (v.uses && !servings(x).length) return false;
   return (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
 }
 
@@ -228,7 +231,7 @@ function choose(s: GameState, p: Person, ok: (x: Structure) => boolean): Structu
     if (!ok(x) || !venueOpen(s, x)) continue;
     const price = priceAt(s, x);
     if (price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) continue;
-    const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - roadDist(s, p.pos, doorOf(x)) * 0.5
+    const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - farness(s, p, doorOf(x)) * 0.5
       + appealAt(s, x.c, x.r) * 0.2 - (x.price - 1) * 8 - (x.trash > 60 ? 2 : 0) + (x.level - 1) * LEVEL_PULL * 0.5 + (defOf(x).lift && p.kind === 'resident' && !lifted(s, p) ? LIFT_PULL : 0) + rand(s) * 5;
     if (score > top) { top = score; best = x; }
   }
@@ -310,8 +313,7 @@ function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
     return false;
   }
   if (v.uses) {
-    const have = v.uses.filter((g) => (x.stock[g] ?? 0) >= 1);
-    const g = pick(s, have);
+    const g = pick(s, servings(x));
     x.stock[g]! -= 1;
   }
   if (price) {
@@ -465,6 +467,7 @@ export function updatePeople(s: GameState, emit: Emit) {
       p.happiness = clamp(p.happiness + (target - p.happiness) * 0.03, 0, 100);
     }
     if (p.doing === 'drive') continue; // the vehicle is in charge
+    if (p.ride) { updateRider(s, p); continue; }
     if (p.trip) { if (advance(p)) arrive(s, p, emit); continue; }
     if (s.time >= p.until) finish(s, p, emit);
   }

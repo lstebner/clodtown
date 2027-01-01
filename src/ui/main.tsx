@@ -96,7 +96,10 @@ function App() {
 
 addEventListener('keydown', (e) => {
   if (ui.dialog || (e.target as HTMLElement).matches?.('input, select, textarea')) return;
-  if (e.key === 'Escape') set({ placing: null, selection: null });
+  if (e.key === 'Escape') {
+    const l = ui.layer;
+    set(!l ? { placing: null, selection: null } : { layer: l.adding ? { ...l, adding: false, spot: null } : l.stop ? { ...l, stop: null } : l.line ? { ...l, line: null } : null });
+  }
   else if (e.key === ' ') { e.preventDefault(); set({ speed: ui.speed ? 0 : 1 }); }
   else if ('123'.includes(e.key)) set({ speed: [1, 3, 8][Number(e.key) - 1] });
 });

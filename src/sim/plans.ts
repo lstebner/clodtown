@@ -1,14 +1,15 @@
 import { GOODS, PLAN, PLANS, STRUCTURES, type PlanDef } from './data';
 import type { GameState } from './types';
+import { transitOf } from './transit';
 import { log } from './util';
 
 /** Read from what the town can build, so a blueprint counts however it was come by. */
-export const isKnown = (s: GameState, p: PlanDef) => (p.unlock ?? []).every((u) => s.unlocked.includes(u)) && (p.crop ?? []).every((g) => s.crops.includes(g));
+export const isKnown = (s: GameState, p: PlanDef) => (p.unlock ?? []).every((u) => s.unlocked.includes(u)) && (p.crop ?? []).every((g) => s.crops.includes(g)) && (!p.transit || !!s.transit?.open.includes(p.transit));
 
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const join = (a: string[]) => (a.length < 2 ? a.join() : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 /** What a blueprint brings: its structures, or else its crops. */
-export const planTitle = (p: PlanDef) => (p.unlock ? join(p.unlock.map((u) => STRUCTURES[u].name)) : cap(join(p.crop!.map((g) => GOODS[g].name))));
+export const planTitle = (p: PlanDef) => (p.transit ? { bus: 'Buses', subway: 'Subway' }[p.transit] : p.unlock ? join(p.unlock.map((u) => STRUCTURES[u].name)) : cap(join(p.crop!.map((g) => GOODS[g].name))));
 
 /** Why a blueprint can't be chosen yet, leaving aside whether the town has one to choose. Null if it can. */
 export function planWait(s: GameState, id: string): string | null {
@@ -48,6 +49,7 @@ export function choosePlan(s: GameState, id: string): string | null {
   s.blueprints--;
   for (const u of p.unlock ?? []) if (!s.unlocked.includes(u)) s.unlocked.push(u);
   for (const g of p.crop ?? []) if (!s.crops.includes(g)) s.crops.push(g);
-  log(s, `New blueprint: ${p.name}. You can now ${p.unlock ? 'build' : 'grow'}: ${planTitle(p)}.`, 'good');
+  if (p.transit) transitOf(s).open.push(p.transit);
+  log(s, `New blueprint: ${p.name}. You can now ${p.crop && !p.unlock ? 'grow' : 'build'}: ${planTitle(p)}.`, 'good');
   return null;
 }

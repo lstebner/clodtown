@@ -7,6 +7,7 @@ import { lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySi
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { updateStructures } from './production';
 import { choosePlan } from './plans';
+import { applyTransit, updateTransit } from './transit';
 import { dealCards, takeCard, updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
 import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
@@ -287,6 +288,8 @@ export function apply(s: GameState, cmd: Command): Result {
       log(s, `A $${l.amount} loan is paid off.`, 'good');
       return OK;
     }
+    case 'openLine': case 'buildStop': case 'joinLine': case 'leaveLine': case 'demolishStop': case 'closeLine': case 'renameLine': case 'setCars': case 'setFare':
+      return applyTransit(s, cmd, (cost) => short(s, cost));
     case 'acceptOrder': { const o = s.orders.find((q) => q.id === cmd.id); if (!o) return no('That order has expired.'); o.accepted = true; return OK; }
     case 'declineOrder': s.orders = s.orders.filter((q) => q.id !== cmd.id); return OK;
   }
@@ -334,6 +337,7 @@ export function tick(s: GameState, emit: Emit = () => {}) {
   updateTown(s, emit);
   updateStructures(s, emit);
   updateLogistics(s, emit);
+  updateTransit(s, emit);
   updatePeople(s, emit);
   updateArrivals(s);
 }
@@ -437,6 +441,8 @@ export class Game {
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;
+      // Places could once sell goods they didn't have.
+      for (const x of Object.values(s.structures)) delete (x.stock as Record<string, unknown>).undefined;
       // Levels reached before a structure was tied to them still count.
       for (let l = 2; l <= s.level; l++) for (const d of LEVEL_UNLOCKS[l] ?? []) if (!s.unlocked.includes(d)) s.unlocked.push(d);
       return new Game(s);

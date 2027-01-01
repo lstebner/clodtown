@@ -4,6 +4,7 @@ import { BRANCHES, PLANS, isKnown, levelProgress, plansLeft, plansToChoose, plan
 import { ART } from './theme';
 import { send, set, ui } from './store';
 import { Picture } from './Paper';
+import { openLayer } from './Transit';
 
 const count = (n: number) => `${n} blueprint${n === 1 ? '' : 's'}`;
 /** Everything there is to choose has been chosen. */
@@ -22,16 +23,16 @@ function More({ children }: { children: ComponentChildren }) {
 }
 function Node({ p, sel, pick }: { p: PlanDef; sel: string | null; pick: (id: string | null) => void }) {
   const s = ui.game.state, state = planState(s, p.id), on = sel === p.id, ready = state === 'open' && s.blueprints > 0;
-  const def = p.unlock?.[p.unlock.length - 1] ?? 'farm', soon = (p.level ?? 0) > s.level ? `${p.free ? 'Comes with' : 'From'} level ${p.level}` : 'Needs the one above first', kids = PLANS.filter((q) => q.after === p.id);
+  const def = p.transit ?? p.unlock?.[p.unlock.length - 1] ?? 'farm', soon = (p.level ?? 0) > s.level ? `${p.free ? 'Comes with' : 'From'} level ${p.level}` : 'Needs the one above first', kids = PLANS.filter((q) => q.after === p.id);
   return <li>
     <div class={`plan ${state} ${ready ? 'ready' : ''} ${on ? 'on' : ''}`}>
       <button aria-expanded={on} onClick={() => pick(on ? null : p.id)}>
-        <Picture def={def} crop={p.unlock ? undefined : p.crop![0]}><pre aria-hidden="true">{ART[def] ?? ' v v v\n Y Y Y\n v v v'}</pre></Picture>
+        <Picture def={def} crop={p.unlock || p.transit ? undefined : p.crop![0]}><pre aria-hidden="true">{ART[def] ?? ' v v v\n Y Y Y\n v v v'}</pre></Picture>
         <span><b>{planTitle(p)}</b><small>{state === 'known' ? 'You have this' : state === 'later' ? soon : ready ? 'Ready to choose' : 'Next in line'}</small></span>
       </button>
       {on && <More><p><b>{p.name}.</b> {p.text}</p>
         {state === 'later' && <p>{planWait(s, p.id)}</p>}
-        {ready && <button class="main" onClick={() => { if (send({ type: 'choosePlan', plan: p.id }).ok) pick(null); }}>Choose this blueprint</button>}
+        {ready && <button class="main" onClick={() => { if (!send({ type: 'choosePlan', plan: p.id }).ok) return; if (p.transit) openLayer(p.transit); else pick(null); }}>Choose this blueprint</button>}
         {state === 'open' && !ready && <p>You can choose it when the town next levels up.</p>}</More>}
     </div>
     {kids.length > 0 && <ul>{kids.map((k) => <Node key={k.id} p={k} sel={sel} pick={pick} />)}</ul>}

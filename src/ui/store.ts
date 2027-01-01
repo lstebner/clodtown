@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, type Mood, type Opening } from '../sim';
+import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
 
 export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
+/** The bus or subway map, while it is open: the line and stop being looked at, whether clicks on corners build, and the corner tapped on a touch screen. */
+export interface Layer { kind: TransitKind; line: number | null; stop: number | null; adding: boolean; spot: Point | null }
 const KEY = 'modtown-save';
 const BACKUP = 'modtown-backup';
 /** Which map to draw: folded card in 3D, or the original ASCII tiles. Kept apart from the save, because it belongs to the device. */
@@ -20,6 +22,7 @@ export const ui = {
   game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
   speed: 1, fastNights: true,
   tab: 'build' as Tab, selection: null as Selection, placing: null as string | null,
+  layer: null as Layer | null,
   /** How far the panel is pulled up on a phone. Wide screens always show it. */
   sheet: 'closed' as 'closed' | 'half' | 'full',
   /** On touch screens, the block tapped for building, waiting for a yes. */
@@ -47,10 +50,11 @@ export const tap = () => (isTouch() ? 'Tap' : 'Click');
 
 export function set(patch: Partial<typeof ui>) {
   if (patch.placing !== undefined) ui.spot = null;
+  if (patch.layer === undefined && (patch.selection || patch.tab || patch.placing)) patch = { ...patch, layer: null };
   // Choosing something opens the sheet, and placing a structure clears it out of the way.
   if (patch.sheet === undefined) {
-    if (patch.placing) ui.sheet = 'closed';
-    else if ((patch.selection || patch.tab) && ui.sheet === 'closed') ui.sheet = 'half';
+    if (patch.placing || patch.layer?.adding) ui.sheet = 'closed';
+    else if ((patch.selection || patch.tab || patch.layer) && ui.sheet === 'closed') ui.sheet = 'half';
   }
   Object.assign(ui, patch);
   refresh();
@@ -73,6 +77,19 @@ export function pickLot(c: number, r: number) {
   // A finger is easy to misplace, so the first tap only marks the block.
   if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
   if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
+}
+
+/** A click on a street corner while the bus or subway map is open. */
+export function pickCorner(x: number, y: number) {
+  const s = ui.game.state, l = ui.layer;
+  if (!l || !s.transit) return;
+  const here = Object.values(s.transit.stops).find((q) => q.kind === l.kind && q.x === x && q.y === y), line = s.transit.lines.find((q) => q.id === l.line);
+  if (here && !(l.adding && line && !line.stops.includes(here.id))) return set({ layer: { ...l, stop: here.id, adding: false, spot: null } });
+  if (!l.adding) return;
+  const wait = here ? null : stopWait(s, l.kind, x, y);
+  if (wait) return toast(wait, 'bad');
+  if (isTouch() && !(l.spot?.x === x && l.spot.y === y)) return set({ layer: { ...l, spot: { x, y } } });
+  if (send(here ? { type: 'joinLine', stop: here.id, line: line!.id } : { type: 'buildStop', kind: l.kind, line: line?.id ?? null, x, y }).ok) set({ layer: { ...l, line: line?.id ?? s.transit.lines.at(-1)!.id, spot: null } });
 }
 
 let toastId = 0;
@@ -105,7 +122,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, tab: 'build', speed: 1, sheet: 'closed', spot: null, putOff: 0 });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: 1, sheet: 'closed', spot: null, putOff: 0 });
   save(); refresh();
 }
 

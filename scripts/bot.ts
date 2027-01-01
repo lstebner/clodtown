@@ -1,4 +1,4 @@
-import { buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -16,6 +16,27 @@ function upgradeBest(g: Game) {
     if (score > top) { top = score; best = x.id; }
   }
   if (best) g.dispatch({ type: 'upgrade', id: best });
+}
+
+/** Lays one bus line, and later one subway line, along the busiest street and the busiest avenue. */
+function layLine(g: Game) {
+  const s = g.state, ix = index(s);
+  for (const kind of ['bus', 'subway'] as const) {
+    const lines = s.transit?.lines.filter((l) => l.kind === kind) ?? [], gap = kind === 'bus' ? 2 : 4;
+    if (!transitOpen(s, kind) || lines.length > 1 || s.cash < TRANSIT[kind].stop * 20) continue;
+    const near = (x: Structure) => x.last.visits + 2 * ((ix.homes.get(x.id)?.length ?? 0) + (ix.staff.get(x.id)?.length ?? 0)), across = !lines.length, busy = new Map<number, number>();
+    for (const x of ix.structures) { const k = across ? x.r + 1 : x.c; busy.set(k, (busy.get(k) ?? 0) + near(x)); }
+    const best = [...busy].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (best === undefined) continue;
+    let line: number | null = null;
+    const spots = Array.from({ length: 27 }, (_, i) => i - 6).filter((i) => i % gap === 0).map((i) => (across ? { x: i, y: best } : { x: best, y: i })).filter((q) => !stopWait(s, kind, q.x, q.y));
+    if (spots.length < 3) continue;
+    for (const at of spots) {
+      if (g.dispatch({ type: 'buildStop', kind, line, ...at }).ok) line ??= s.transit!.lines.at(-1)!.id;
+    }
+  }
+  // Another bus wherever people were left behind yesterday.
+  if (s.time % 1440 < 60) for (const l of s.transit?.lines ?? []) if (l.last.left > 5 && l.last.left > l.last.rides * 0.1 && s.cash > TRANSIT[l.kind].car * 4) g.dispatch({ type: 'setCars', id: l.id, cars: l.cars + 1 });
 }
 
 /** A plausible, unhurried player. Used to balance the game and to soak-test it. */
@@ -48,6 +69,7 @@ export function botTurn(g: Game, upgrades = true) {
   // A bakery needs wheat, so one farm for each grows it, as long as another still grows something else.
   const farms = ix.structures.filter((x) => x.def === 'farm' && isBuilt(x)), ovens = ix.structures.filter((x) => x.def === 'bakery' && isBuilt(x)).length;
   if (s.crops.includes('wheat') && farms.filter((x) => x.farm!.crop === 'wheat').length < Math.min(ovens, farms.length - 1)) g.dispatch({ type: 'setCrop', id: farms.filter((x) => x.farm!.crop !== 'wheat').at(-1)!.id, crop: 'wheat' });
+  layLine(g);
   // No use starting more than the crews can get to.
   const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;
   if (sites >= crews(s).limit) return;

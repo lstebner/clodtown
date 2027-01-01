@@ -2,13 +2,13 @@
 import * as T from 'three';
 import {
   BIKE_FROM, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
-  type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
+  lineOf, linePath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { LINE_COLOURS, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
-import { KART, TURBINES, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, TURBINES, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -38,7 +38,7 @@ const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'pu
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
-export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
+export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | { kind: 'corner'; x: number; y: number } | null;
 
 export class PaperScene {
   readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
@@ -54,6 +54,7 @@ export class PaperScene {
   private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
   private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private busyUntil = 0; private low = 1; private snow = 0;
+  private stops = new T.Group(); private stopsKey = ''; private lines = new T.Group(); private linesKey = ''; private dots: T.Object3D[] = [];
   private quality = 0; private slow = 0; private lampMap: T.DataTexture; hover: Hit = null;
   /** Set to stop the picture quality from changing by itself. */
   fixed = false;
@@ -65,7 +66,7 @@ export class PaperScene {
     this.lampMap = new T.DataTexture(new Uint8Array((WORLD.cols + 2) * (WORLD.rows + 2) * 4), WORLD.cols + 2, WORLD.rows + 2);
     uniforms.uLamps.value = this.lampMap; uniforms.uLampArea.value.set(WORLD.c0 - 1, WORLD.r0 - 1, WORLD.cols + 2, WORLD.rows + 2);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 4;
-    this.scene.add(this.sun, this.sun.target, this.sky, this.town, this.land, this.extras);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.town, this.land, this.extras, this.stops, this.lines);
     this.people = this.crowd('people'); this.bikes = this.crowd('bikes');
     const frame = (c: string, o: number) => {
       const f = new Model(this.m.sheet), n = 7.9; f.box(0, 0.16, n / 2, n + 0.4, 0.1, 0.4, c).box(0, 0.16, -n / 2, n + 0.4, 0.1, 0.4, c).box(n / 2, 0.16, 0, 0.4, 0.1, n, c).box(-n / 2, 0.16, 0, 0.4, 0.1, n, c);
@@ -270,7 +271,7 @@ export class PaperScene {
   sync() {
     const s = ui.game.state;
     if (this.game !== ui.game) { this.game = ui.game; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = this.owned = ''; }
-    this.syncGround(s);
+    this.syncGround(s); this.syncStops(s); this.syncLines(s);
     const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size;
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
@@ -300,6 +301,71 @@ export class PaperScene {
   topOf(id: number) { const e = this.entries.get(id); return e ? Math.max(1.2, e.top * (e.site ? this.progress(e.x) : 1) * this.low) : 1; }
   private progress(x: Structure) { return 0.12 + 0.88 * (1 - x.buildLeft / x.buildTotal); }
   private clearMovers() { for (const q of this.movers.values()) q.mesh?.removeFromParent(); this.movers.clear(); }
+
+  // ---- buses and the subway
+  /** The pavement beside a corner where people wait: on a block that has been developed, and clear of whatever stands there. */
+  private kerb(s: GameState, q: Point) {
+    const side = ([[0, -1], [-1, -1], [0, 0], [-1, 0]] as const).find(([c, r]) => isDeveloped(s, q.x + c, q.y + r)) ?? [0, -1];
+    return { x: q.x * PITCH + (side[0] ? -3 : 3), z: q.y * PITCH + (side[1] ? -1.5 : 1.5), way: side[1] ? 1 : -1 };
+  }
+  private syncStops(s: GameState) {
+    const t = s.transit, key = t ? `${t.rev},${this.owned}` : '';
+    if (key === this.stopsKey) return;
+    this.stopsKey = key; for (const q of [...this.stops.children]) this.drop(q, false);
+    for (const q of Object.values(t?.stops ?? {})) {
+      const g = new T.Group(), at = this.kerb(s, q), f = this.fold(`stop${q.kind}`, (m) => foldStop(m, q.kind));
+      this.mesh(f.card, this.m.lit, g); this.mesh(f.cut, this.m.cut, g); g.position.set(at.x, 0.12, at.z); g.rotation.y = at.way > 0 ? 0 : Math.PI; this.stops.add(g);
+    }
+    this.wake();
+  }
+  /** How high above the ground the open transit map is drawn. */
+  get deck() { return ui.layer?.kind === 'subway' ? 1.5 : 0.25; }
+  private syncLines(s: GameState) {
+    // Lines are drawn wider from far away, in steps so that they aren't made again with every turn of the wheel.
+    const t = s.transit, y = ui.layer, far = 1.4 ** Math.max(0, Math.round(Math.log(64 / this.view.unit) / Math.log(1.4))), key = t && y ? `${far},${y.kind},${y.line},${y.stop},${t.rev},${this.owned}` : '';
+    if (key === this.linesKey) return;
+    this.linesKey = key; this.dots = []; for (const q of [...this.lines.children]) { this.drop(q, true); ((q as T.Mesh).material as T.Material).dispose(); }
+    if (!t || !y) return;
+    // Lines that aren't being looked at fade by colour. See-through ones would be painted over the trains.
+    const add = (g: T.BufferGeometry, color: string, h: number, order: number, faint = false) => { const q = new T.Mesh(g, new T.MeshBasicMaterial({ color: new T.Color(color).lerp(PaperScene.c1.set('#c3cdbd'), faint ? 0.65 : 0), depthTest: y.kind === 'bus' })); q.renderOrder = order; q.position.y = h; this.lines.add(q); return q; };
+    for (const l of t.lines) {
+      if (l.kind !== y.kind) continue;
+      const off = (l.colour - 2) * 0.24 * far, pts = linePath(s, l), wide = (y.kind === 'bus' ? 0.5 : 0.85) * far, pos: number[] = [], on = !y.line || y.line === l.id;
+      pts.forEach((b, i) => {
+        if (!i) return;
+        // Each stretch is a flat strip, a little too long so that corners meet.
+        const a = pts[i - 1], n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = ((b.x - a.x) / n) * (wide / 2), uz = ((b.y - a.y) / n) * (wide / 2), p = [[a, -1, -1], [b, 1, -1], [b, 1, 1], [a, -1, -1], [b, 1, 1], [a, -1, 1]] as const;
+        for (const [q, k, j] of p) pos.push(q.x * PITCH + off + ux * k - uz * j, 0, q.y * PITCH + off + uz * k + ux * j);
+      });
+      const q = add(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), LINE_COLOURS[l.kind][l.colour], this.deck + (on ? 0.02 : 0), on ? 5 : 4, !on);
+      (q.material as T.Material).side = T.DoubleSide;
+    }
+    for (const q of Object.values(t.stops)) {
+      if (q.kind !== y.kind) continue;
+      const at = linesAt(s, q.id), on = y.stop === q.id, dim = !!y.line && !at.some((l) => l.id === y.line), r = at.length > 1 ? 1.25 : 0.95, l = at.find((k) => k.id === y.line) ?? at[0];
+      for (const [k, c] of [[r + 0.35, on ? '#ffc629' : l ? LINE_COLOURS[l.kind][l.colour] : '#33283a'], [r, '#ffffff']] as const) { const d = add(new T.CircleGeometry(k, 24).rotateX(-Math.PI / 2), c, this.deck + (k > r ? 0.05 : 0.09), k > r ? 6 : 7, dim); d.position.x = q.x * PITCH; d.position.z = q.y * PITCH; this.dots.push(d); }
+    }
+    this.wake();
+  }
+  private drawCars(s: GameState, ease: number) {
+    for (const c of (s.transit?.cars ?? []) as Car[]) {
+      const l = lineOf(s, c.line)!, under = l.kind === 'subway';
+      // Trains are out of sight unless the subway map is open.
+      if (under && ui.layer?.kind !== 'subway') continue;
+      const q = this.mover(`c${c.id}`), key = `${l.kind}${l.colour}`;
+      // One that is standing at a stop stays where it pulled up.
+      if (c.trip || Number.isNaN(q.x)) this.travel(q, c.pos, c.trip, under ? 0 : 0.52, ease, c.pace);
+      if (q.key !== key) { q.mesh?.removeFromParent(); q.key = key; q.mesh = this.mesh(this.fold(`c${key}`, (m) => foldCar(m, l.kind, LINE_COLOURS[l.kind][l.colour])).card, this.m.lit, this.scene)!; q.mesh.renderOrder = under ? 8 : 0; }
+      q.mesh!.position.set(q.x, under ? this.deck + 0.1 : 0.02, q.z); q.mesh!.rotation.y = q.turn; q.mesh!.scale.setScalar(Math.max(1, 34 / this.view.unit));
+    }
+    for (const d of this.dots) d.scale.setScalar(Math.max(1, 52 / this.view.unit));
+  }
+  /** Above the bus or train someone is on, for their name. */
+  seatOf(p?: Person): [number, number, number] | null {
+    if (p?.ride?.car === undefined) return null;
+    const q = this.movers.get(`c${p.ride.car}`);
+    return q ? [q.x, 2.6, q.z] : [p.pos.x * PITCH, 0.6, p.pos.y * PITCH];
+  }
 
   // ---- everything that moves
   /** Keeps drawing for a while, for example after the camera moves in a paused game. */
@@ -334,9 +400,16 @@ export class PaperScene {
       this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h]);
       this.walkers.push({ id: p.id, x, y: y + 0.9 * size, z });
     };
-    const inside = new Map<number, number>();
+    const inside = new Map<number, number>(), queues = new Map<number, number>();
     for (const p of index(s).people) {
-      if (p.at === null && p.doing !== 'drive') {
+      if (p.ride && !p.trip) {
+        // On board they are out of sight. Waiting, they stand in rows beside the stop.
+        const stop: Stop | undefined = p.ride.car === undefined ? s.transit?.stops[p.ride.legs[0].from] : undefined;
+        if (!stop) continue;
+        const i = queues.get(stop.id) ?? 0, at = this.kerb(s, stop), q = this.mover(`p${p.id}`); queues.set(stop.id, i + 1);
+        q.x = at.x - 1.1 + (i % 6) * 0.55; q.z = at.z + at.way * (0.45 + Math.floor(i / 6) * 0.4);
+        if (i < 18) show(p, q.x, 0.1, q.z, false);
+      } else if (p.at === null && p.doing !== 'drive') {
         const q = this.mover(`p${p.id}`), bike = !!p.trip && p.trip.len > BIKE_FROM;
         this.travel(q, p.pos, p.trip, bike ? 0.95 : 1.34 + (p.id % 3) * 0.17, ease);
         show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike, p.trip ? q.turn : undefined);
@@ -418,6 +491,8 @@ export class PaperScene {
       if (q?.kind === 'structure' && s.structures[q.id]) at(m, s.structures[q.id].c, s.structures[q.id].r);
       if (q?.kind === 'district') { const d = DISTRICTS.find((k) => k.id === q.id)!; if (this.districts.has(d.id)) at(m, d.dc * COLS, d.dr * ROWS, COLS, ROWS); }
     };
+    const y = ui.layer, mark = y ? y.spot ?? (this.hover?.kind === 'corner' ? this.hover : null) : null;
+    if (y) { for (const f of Object.values(this.frames)) f.visible = false; this.ring.visible = !!mark; if (mark) { this.ring.position.set(mark.x * PITCH, this.deck + 0.12, mark.y * PITCH); this.ring.scale.setScalar(Math.max(1.5, 90 / this.view.unit)); } return; }
     show(this.frames.on, ui.selection); show(this.frames.hover, this.hover);
     const p = ui.selection?.kind === 'person' ? s.people[ui.selection.id] : undefined, w = p && this.walkers.find((q) => q.id === p.id);
     show(this.frames.spot, ui.spot ? { kind: 'lot', ...ui.spot } : p?.at ? { kind: 'structure', id: p.at } : null);
@@ -484,7 +559,11 @@ export class PaperScene {
   groundAt(px: number, py: number) { const r = this.cast(px, py), t = -r.origin.y / r.direction.y; return { x: r.origin.x + r.direction.x * t, z: r.origin.z + r.direction.z * t }; }
   /** What is under a pixel. While placing, buildings are ignored so that the block behind one can be chosen. */
   pick(px: number, py: number, near: number, placing = false): Hit {
-    const s = ui.game.state;
+    const s = ui.game.state, y = ui.layer;
+    if (y) {
+      const g = this.groundAt(px, py), at = { x: Math.round(g.x / PITCH), y: Math.round(g.z / PITCH) };
+      return roadOpen(s, at.x, at.y) && (y.adding || Object.values(s.transit?.stops ?? {}).some((q) => q.kind === y.kind && q.x === at.x && q.y === at.y)) ? { kind: 'corner', ...at } : null;
+    }
     if (!placing) {
       let id = 0;
       for (const w of this.walkers) { const p = this.project(w.x, w.y, w.z), d = Math.hypot(p.x - px, p.y - py); if (d < near) { near = d; id = w.id; } }
@@ -518,7 +597,7 @@ export class PaperScene {
     }
     this.aim();
     // Buildings fold down while the player is choosing a block, so none are hidden.
-    this.low += ((ui.placing ? 0.22 : 1) - this.low) * (1 - Math.exp(-dt * 9));
+    this.low += ((ui.layer?.kind === 'subway' ? 0.06 : ui.placing || ui.layer ? 0.22 : 1) - this.low) * (1 - Math.exp(-dt * 9));
     for (const e of this.entries.values()) {
       // A small spring, so card pops up and settles.
       e.speed += ((1 - e.up) * 210 - e.speed * 15) * Math.min(dt, 0.03); e.up = Math.max(0.02, e.up + e.speed * Math.min(dt, 0.03));
@@ -528,7 +607,7 @@ export class PaperScene {
     }
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawLines(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.render();
@@ -544,8 +623,9 @@ export class PaperScene {
     const key = `${def}:${level}:${crop ?? ''}${coatKey(coat)}`, known = this.pictures.get(key);
     if (known) return known;
     if (!this.studio) { const scene = new T.Scene(), sun = new T.DirectionalLight(LIGHTS.day.sun, 3); sun.position.set(-4, 8, 6); scene.add(sun, new T.HemisphereLight(LIGHTS.day.sky, LIGHTS.day.ground, 1.9)); this.studio = { scene, camera: new T.PerspectiveCamera(FOV, 1.25, 1, 300) }; }
-    const { scene, camera } = this.studio, group = new T.Group(), v = def === 'fairground' ? 2 : 0, f = this.fold(`b${def}:${level}:${v}${coatKey(coat)}`, (m) => foldStructure(m, def, level, v), 11 + v, dyeOf(coat)), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
-    this.mesh(f.card, this.m.card, group); this.mesh(f.cut, this.m.cut, group); this.mesh(pad.card, this.m.card, group);
+    const { scene, camera } = this.studio, group = new T.Group(), v = def === 'fairground' ? 2 : 0, ride = def === 'bus' || def === 'subway' ? def : null, f = ride ? this.fold(`c${ride}0`, (m) => foldCar(m, ride, LINE_COLOURS[ride][0])) : this.fold(`b${def}:${level}:${v}${coatKey(coat)}`, (m) => foldStructure(m, def, level, v), 11 + v, dyeOf(coat)), farm = STRUCTURES[def]?.crops, pad = this.fold('pad', (m) => m.box(0, -0.4, 0, 7.4, 0.5, 7.4, C.walk).sheetAt(0, 0.11, 0, 6.6, 6.6, '#ffffff', MARK.grass));
+    const body = this.mesh(f.card, this.m.card, group); if (ride && body) { body.scale.setScalar(1.7); body.rotation.y = 0.9; }
+    this.mesh(f.cut, this.m.cut, group); this.mesh(pad.card, this.m.card, group);
     if (farm) { const c = (crop ?? farm[0]) as (typeof farm)[number], q = this.fold(`f${def}:${c}:3`, (m) => foldField(m, def, c, Array(def === 'mushroom' || def === 'pasture' ? 3 : 4).fill(3)), 5); this.mesh(q.card, this.m.card, group); this.mesh(q.cut, this.m.cut, group); }
     scene.add(group);
     const w = 260, h = 208, tall = Math.max(4, f.top), d = Math.max(11.5, tall * 1.28 + 5.2) / (2 * HALF_TAN), tilt = 0.5, turn = 0.5, keep = { night: uniforms.uNight.value, snow: uniforms.uSnow.value, season: uniforms.uSeason.value, grass: uniforms.uGrass.value.getHex(), water: uniforms.uWater.value.getHex() }, ratio = this.renderer.getPixelRatio();

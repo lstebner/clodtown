@@ -175,6 +175,29 @@ The Town tab shows the limit and where people come from.
 
 **Friends** are made when residents visit the same place at the same time.
 
+## Buses and the subway
+The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `config.ts`.
+- **Each has its own map.** Buses come with a blueprint at level 9, and the subway with one at level 19 that grows out of
+  it. The player picks street corners for stops. A new stop joins its line wherever it adds the least distance, so stops
+  can be added in any order. Two lines can share a stop, and people change between them there.
+- **Price:** a bus stop is $400. A station is $9,000, plus $1,200 for each block of tunnel. Every line comes with one bus
+  or train. More cost extra, and each one has a daily running cost. Demolishing gives back the usual share.
+- **Spacing:** bus stops are at least 2 blocks apart and stations at least 3.
+- **Buses keep to the roads** and brake for ducks. **Trains run straight** between stations, more than twice as fast, and
+  are only seen on the subway map. Both run from 5:00 to midnight, along the line and back.
+- **Choosing to ride:** people compare the whole trip, walking to the stop, waiting and riding, with walking or cycling
+  all the way. Waiting is more tiring than riding, and rain and snow make walking worse. Trips under 3 blocks are always
+  on foot. Each person puts their own value on the effort saved, and never spends more than a small part of their wallet
+  on a ride. Visitors are more generous.
+- **Fares** are flat, paid on getting on, and set for each kind, from free to $12. People think $3 is fair. Someone who
+  would have ridden at $3 but not at the going fare is annoyed and says so. A cheaper fare cheers riders up.
+- **Places with a good ride feel closer,** so people choose shops and fun further from home.
+- **Waiting:** people give up after 100 minutes, annoyed. Someone who finds a full bus waits for the next. The line's
+  status suggests another bus when this happens a lot.
+- **Busy corners are greener** while adding stops: that is how many trips start or end within two blocks.
+- **Balance:** a route along busy streets covers its costs in a small town, and makes a few hundred dollars a day in a
+  middling one. A poorly placed one loses money. It is there to make the town work better, more than to earn.
+
 ## Goods and trucks
 **Farms** repeat four steps: till, plant, grow, harvest. Growing needs no staff, the others do. Growth is a repeated
 roll against the crop's rate, changed by daylight, weather, compost and perks. A field also improves the longer it
@@ -321,6 +344,7 @@ one tick must count them live.
 |---|---|
 | `game.ts` | Starting a town, prices, commands, the tick, saves and their upgrades |
 | `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
+| `transit.ts` | Bus and subway lines: laying them, who rides, fares, and moving the buses and trains |
 | `utilities.ts` | Power sold to the county, clean water, and what a monument draws |
 | `travel.ts` | Hotels, advertising, fairs, trains and flights, and the visitor limit |
 | `production.ts` | Farms, factories, building crews, fires |
@@ -342,6 +366,7 @@ one tick must count them live.
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Panel.tsx` | Tabs, and the panels for whatever is selected |
 | `Plans.tsx` | The blueprint tree |
+| `Transit.tsx` | Switching to the bus and subway maps, and their panels |
 | `History.tsx` | Records and charts |
 | `main.tsx` | Page layout, top bar, dialogs |
 
@@ -428,8 +453,8 @@ In this order, agreed with Luke:
 4. **New places.** Done: public pool, skate park, putt-putt, bakery, record store, go-karts, golf, zoo, statues, a monument,
    solar and wind farms, water works. Outdoor attractions close in winter. More can be added a few at a time.
 
-**Separately, late in the game: buses and a subway.** Much larger projects that take a lot of resources, possibly on
-their own map layer that the player builds out.
+**Buses and the subway:** done, see [Buses and the subway](#buses-and-the-subway). Prices, fares and how picky people are
+come from bot towns, and are waiting for Luke's playtesting.
 
 **Customizing buildings:** colours are done, see [Building](#building). Whether to add whole skins as well is still open.
 

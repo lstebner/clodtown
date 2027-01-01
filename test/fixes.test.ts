@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY, Game, cell, createState, crews, index, refundOf, statusOf, upgradeQuote } from '../src/sim';
-import { doorOf, makeTrip, roadDist } from '../src/sim/util';
+import { doorOf, makeTrip, roadDist, servings } from '../src/sim/util';
 
 const rich = () => { const g = new Game(createState(3)); g.state.cash = 1e6; return g; };
 const put = (g: Game, def: string, c: number, r: number) => { const q = g.dispatch({ type: 'build', def, c, r }); if (!q.ok) throw new Error(q.error); const x = g.state.structures[q.id!]; x.buildLeft = x.lumberDue = 0; g.state.rev++; return x; };
@@ -48,4 +48,12 @@ describe('an upgrade that is cut short', () => {
     g.dispatch({ type: 'buildFirst', id: x.id });
     expect(index(s).structures).toContain(x); expect(statusOf(s, x).long).toBe('Closed for its upgrade, 50% done');
   });
+});
+
+it('a Restaurant does not serve the lumber left over from building it', () => {
+  const g = rich(), s = g.state, x = put(g, 'diner', 3, 3); x.stock = { lumber: 12 };
+  s.time = 12 * 60; x.slots = 0;
+  expect(servings(x)).toEqual([]);
+  g.step(DAY * 2);
+  expect(Object.keys(x.stock)).not.toContain('undefined');
 });

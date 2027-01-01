@@ -1,11 +1,11 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Coat, type Point } from '../sim';
-import { districtSign } from './theme';
+import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, landCost, townBounds, statusOf, topLevel, type Coat, type Point } from '../sim';
+import { busyness, districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, PaperScene } from './paper-scene';
-import { isPhone, isTouch, onSim, pickLot, set, setLook, toast, ui, useUi } from './store';
+import { isPhone, isTouch, onSim, pickCorner, pickLot, set, setLook, toast, ui, useUi } from './store';
 
 let scene: PaperScene | null = null, tags: HTMLElement | null = null, floats: HTMLElement | null = null, handsOn = 0, frames = 0, fresh = true;
 /** Where each tag belongs in the town. */
@@ -41,7 +41,7 @@ export const paper = {
 function follow() {
   if (ui.selection?.kind !== 'person' || performance.now() - handsOn < 6000) return;
   const p = ui.game.state.people[ui.selection.id];
-  if (p?.trip) paper.lookAt(p.pos);
+  if (p?.trip || p?.ride) paper.lookAt(p.pos);
 }
 function place(box: HTMLElement | null) {
   if (box && scene) for (const el of box.children as unknown as Iterable<HTMLElement>) {
@@ -65,6 +65,22 @@ function Tags({ hover }: { hover: Hit }) {
   if (!scene) return null;
   const v = scene.view, w = scene.width / v.unit / 2 + 1, h = scene.height / v.unit / Math.sin(v.tilt) / 2 + 1.5, seen = (c: number, r: number) => Math.abs(c + 0.5 - v.x / PITCH) < w && Math.abs(r + 0.5 - v.z / PITCH) < h;
   const pin = (at: () => [number, number, number]) => (el: Element | null) => { if (el) spots.set(el, at); }, far = v.unit < 58;
+  const y = ui.layer, t = s.transit;
+  if (y && t) {
+    const waiting = crowds(s).waiting, line = t.lines.find((l) => l.id === y.line), over = (p: Point) => hover?.kind === 'corner' && hover.x === p.x && hover.y === p.y, at = (p: Point) => pin(() => [p.x * PITCH, scene!.deck + 0.9, p.y * PITCH]);
+    for (const q of Object.values(t.stops)) {
+      if (q.kind !== y.kind || !seen(q.x - 0.5, q.y - 0.5)) continue;
+      const n = waiting.get(q.id) ?? 0, join = y.adding && line && !line.stops.includes(q.id), on = y.stop === q.id || over(q) || (y.spot?.x === q.x && y.spot.y === q.y);
+      out.push(<button key={`t${q.id}`} class={`tag stop ${n || join ? 'loud' : ''} ${on ? 'open' : ''}`} ref={at(q)} aria-label={`${cornerName(s, q)}, ${n} waiting`} onClick={() => pickCorner(q.x, q.y)}><b>{cornerName(s, q)}</b><span>{join ? 'Share' : far && !on ? n : `${n} waiting`}</span></button>);
+    }
+    const trips = y.adding ? footfall(s) : new Map<string, number>(), most = Math.max(0, ...trips.values());
+    if (y.adding) for (let c = WORLD.c0; c <= WORLD.c0 + WORLD.cols; c++) for (let r = WORLD.r0; r <= WORLD.r0 + WORLD.rows; r++) {
+      const p = { x: c, y: r }, n = trips.get(`${c},${r}`) ?? 0, on = over(p) || (y.spot?.x === c && y.spot.y === r);
+      if (seen(c - 0.5, r - 0.5) && !stopWait(s, y.kind, c, r)) out.push(<button key={`q${c},${r}`} class={`tag corner loud b${busyness(n, most)} ${far ? 'small' : ''} ${on ? 'open' : ''}`} ref={pin(() => [c * PITCH, 0.1, r * PITCH])} aria-label={`Build at ${cornerName(s, p)}, ${n} trips a day nearby`} onClick={() => pickCorner(c, r)}><b>{cornerName(s, p)}</b><span>{on ? `$${stopPrice(s, y.kind, y.line, p).toLocaleString('en-US')}, ${n} trips a day nearby` : far ? '' : '+'}</span></button>);
+    }
+    fresh = true;
+    return <>{out}</>;
+  }
   for (const x of index(s).structures) {
     if (!seen(x.c, x.r)) continue;
     const st = statusOf(s, x), on = sel?.kind === 'structure' && sel.id === x.id, over = hover?.kind === 'structure' && hover.id === x.id, id = x.id, top = x.level >= topLevel(x);
@@ -88,7 +104,7 @@ function Tags({ hover }: { hover: Hit }) {
   }
   for (const p of index(s).people) if (p.at === null && (p.star || p.critic || (sel?.kind === 'person' && sel.id === p.id)) && p.doing !== 'drive' && seen(p.pos.x - 0.5, p.pos.y - 0.5)) {
     const id = p.id;
-    out.push(<div key={`p${id}`} class="tag name-tag loud" aria-hidden="true" ref={pin(() => { const q = scene!.walkers.find((k) => k.id === id); return q ? [q.x, q.y + 1.3, q.z] : [0, -9999, 0]; })}><span>{p.critic ? 'Critic' : p.name}</span></div>);
+    out.push(<div key={`p${id}`} class="tag name-tag loud" aria-hidden="true" ref={pin(() => { const q = scene!.walkers.find((k) => k.id === id); return q ? [q.x, q.y + 1.3, q.z] : scene!.seatOf(s.people[id]) ?? [0, -9999, 0]; })}><span>{p.critic ? 'Critic' : p.name}</span></div>);
   }
   fresh = true;
   return <>{out}</>;
@@ -166,7 +182,7 @@ export function PaperMap() {
     const point = (p: { x: number; y: number }) => { const hit = q.pick(p.x, p.y, 13, !!ui.placing), key = JSON.stringify(hit); el.style.cursor = hit ? 'pointer' : 'grab'; if (key === last) return; last = key; q.hover = hit; setHover(hit); q.wake(); };
     const choose = (hit: Hit) => {
       if (!hit) return;
-      if (hit.kind === 'lot') pickLot(hit.c, hit.r); else if (hit.kind === 'structure') set({ selection: { kind: 'structure', id: hit.id }, placing: null }); else set({ selection: hit, placing: null });
+      if (hit.kind === 'corner') pickCorner(hit.x, hit.y); else if (hit.kind === 'lot') pickLot(hit.c, hit.r); else if (hit.kind === 'structure') set({ selection: { kind: 'structure', id: hit.id }, placing: null }); else set({ selection: hit, placing: null });
       q.wake();
     };
     return () => off.forEach((f) => f());

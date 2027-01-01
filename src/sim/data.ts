@@ -1,5 +1,5 @@
 import { BUILD_SCALE, WAGES } from './config';
-import type { Category, Good, ModKey, Season, Shift, Tag, Paint } from './types';
+import type { Category, Good, ModKey, Season, Shift, Tag, Paint, TransitKind } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
   strawberry: { name: 'strawberries', price: 5, food: true, fruit: true },
@@ -266,7 +266,7 @@ export const CAMPAIGN: Record<string, CampaignDef> = Object.fromEntries(CAMPAIGN
 export const BRANCHES = { homes: 'Homes', crops: 'Crops', goods: 'Goods', shops: 'Food and shops', fun: 'Fun', services: 'Services', tourism: 'Tourism' } as const;
 export type Branch = keyof typeof BRANCHES;
 export interface PlanDef {
-  id: string; name: string; branch: Branch; text: string; unlock?: string[]; crop?: Good[];
+  id: string; name: string; branch: Branch; text: string; unlock?: string[]; crop?: Good[]; transit?: TransitKind;
   /** The blueprint it grows out of. */
   after?: string;
   /** Lowest town level. */
@@ -325,6 +325,8 @@ export const PLANS: PlanDef[] = [
 
   { id: 'warehouse', branch: 'services', name: 'On the Road', text: 'Trucks and shelves.', unlock: ['warehouse'], free: true },
   { id: 'depot', branch: 'services', after: 'warehouse', name: 'Big Logistics', text: 'Nine trucks and huge shelves.', unlock: ['depot'], level: 11 },
+  { id: 'buses', branch: 'services', after: 'warehouse', name: 'Next Stop', text: 'Lay out your own bus lines. People pay a fare to ride, and far corners of town feel closer.', transit: 'bus', level: 9 },
+  { id: 'subway', branch: 'services', after: 'buses', name: 'Mind the Gap', text: 'Fast trains in tunnels that go straight under everything. It costs a fortune to dig.', transit: 'subway', level: 19 },
   { id: 'crew', branch: 'services', name: 'Hard Hats', text: 'More sites at once, built faster.', unlock: ['builders'], level: 4, free: true },
   { id: 'fire', branch: 'services', name: 'Hook and Ladder', text: 'On call day and night.', unlock: ['fire'], level: 4, free: true },
   { id: 'dump', branch: 'services', name: 'Out of Sight', text: 'Keeps the streets clean.', unlock: ['dump'], level: 5, free: true },

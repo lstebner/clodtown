@@ -7,8 +7,9 @@ import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
 import { MAX_LEVEL } from './config';
+import { cornerName, lineOf, transitWord } from './transit';
 import { landmarkDraw, powerPay, waterSupply } from './utilities';
-import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt } from './util';
+import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -74,7 +75,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (d.fair && !fairOn(s.time)) { const { fair, days } = nextFair(s.time); return st('idle', `fair in ${days}d`, `An open field for now. The ${fair.name} comes in ${days === 1 ? '1 day' : `${days} days`}.`); }
     if (d.fair && !venueOpen(s, x)) return st('idle', 'closed', s.weather === 'storm' ? 'Closed for the storm' : `The ${nextFair(s.time).fair.name} opens again at 9:00`);
     if (d.fair) return st('good', `${n}/${seatsOf(s, x)} in`, `The ${nextFair(s.time).fair.name} is on, with ${n} of ${seatsOf(s, x)} places taken`);
-    if (d.venue.uses && stockTotal(x) < 1) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
+    if (d.venue.uses && !servings(x).length) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
     if (d.outdoor && s.weather === 'storm' && !venueOpen(s, x)) return st('idle', 'closed', 'Closed for the storm');
     if (!venueOpen(s, x)) return st('idle', 'closed', d.venue.free ? 'Closed for the night, or for the storm' : 'Closed until someone is on shift');
     return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
@@ -109,6 +110,10 @@ export function statusOf(s: GameState, x: Structure): Status {
 export function activityOf(s: GameState, p: Person): string {
   const name = (id: number | null) => (id && s.structures[id]?.name) || 'town';
   const going = p.trip !== null && p.trip.len > 0;
+  if (p.ride && s.transit) {
+    const { legs: [leg], car } = p.ride, l = lineOf(s, leg.line), stop = s.transit.stops[leg.from];
+    if (l && stop) return car !== undefined ? `On ${l.name}, on the way to ${p.target ? name(p.target) : 'the town gate'}` : `${going ? 'Walking to' : `Waiting for ${l.name} at`} the ${transitWord[l.kind].stop} at ${cornerName(s, stop)}`;
+  }
   switch (p.doing) {
     case 'work': return going ? `Walking to work at ${name(p.target)}` : `Working at ${name(p.at)}`;
     case 'drive': { const v = Object.values(s.vehicles).find((q) => q.crew.includes(p.id)); return v ? `In a truck, ${vehicleText(s, v).toLowerCase()}` : 'Driving'; }

@@ -12,6 +12,7 @@ export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { isKnown, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait } from './plans';
 export { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomRate, roomsOf, timesOf, venueOf, visitorNews } from './travel';
+export { cornerName, crowds, footfall, headway, inService, joinPrice, legTrip, lineCost, lineOf, linePath, linesAt, lineRefund, lineStatus, stopPrice, stopRefund, stopWait, transitOpen, transitWord } from './transit';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,

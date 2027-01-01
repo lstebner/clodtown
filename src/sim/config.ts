@@ -1,4 +1,4 @@
-import type { Category, Shift } from './types';
+import type { Category, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
 export const SAVE_VERSION = 8;
 export const DAY = 1440;
@@ -107,3 +107,36 @@ export const LOAN_DAYS = DAYS_PER_MONTH * 3;
 /** Loan payments never take the town's last $100. */
 export const LOAN_CUSHION = 100;
 export const DEFAULT_KEEP = 24;
+
+export interface TransitDef {
+  /** Prices of a stop, a block of tunnel, and each bus or train after the first, and what one costs to run for a day. */
+  stop: number; tunnel: number; car: number; run: number;
+  /** Blocks a minute, and minutes spent at each stop. */
+  speed: number; dwell: number;
+  seats: number;
+  /** Fewest blocks between two stops, and how far people will walk to one. */
+  gap: number; reach: number;
+  /** What people think is a normal fare. */
+  fare: number;
+  /** Most lines, and most vehicles on one line. */
+  lines: number; most: number;
+}
+export const TRANSIT: Record<TransitKind, TransitDef> = {
+  bus: { stop: 400, tunnel: 0, car: 2500, run: 70, speed: 0.26, dwell: 2, seats: 24, gap: 2, reach: 3, fare: 3, lines: 6, most: 8 },
+  subway: { stop: 9000, tunnel: 1200, car: 12000, run: 260, speed: 0.6, dwell: 2, seats: 90, gap: 3, reach: 4, fare: 3, lines: 4, most: 8 },
+};
+/** How people weigh up a ride. Effort is counted in minutes of walking. */
+export const RIDE = {
+  /** Running hours, and the last minute of the day anyone sets out for a stop. */
+  from: 5 * 60, last: 23 * 60,
+  /** Nobody takes a bus for fewer blocks than this. */
+  least: 3,
+  /** How tiring a minute of each is, next to a minute of walking. Boarding is added once for each ride. */
+  waiting: 0.6, riding: 0.4, cycling: 1.5, boarding: 12,
+  /** How much harder walking is in rain and snow. */
+  wet: 1.4,
+  /** Dollars a minute of effort is worth, how much more freely visitors spend, and the largest share of a wallet that goes on a fare. */
+  value: 0.09, holiday: 1.3, share: 0.15,
+  /** Minutes people wait before giving up, and the highest fare. */
+  patience: 100, most: 12,
+};

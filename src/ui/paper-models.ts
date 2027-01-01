@@ -1,6 +1,6 @@
 /** How to fold each thing in town. Restyle freely: no game rules live here.
     A block's middle is 0,0 and its street is at +z. Keep models within 3.1 of the middle, so the pavement stays clear. */
-import { STRUCTURES, type Farm, type Good, type VehicleKind } from '../sim';
+import { STRUCTURES, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
 import { GOOD_COLOR } from './theme';
 import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
 
@@ -512,5 +512,30 @@ export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'k
   if (kind === 'supplier') { if (cargo) for (let i = 0; i < 6; i++) m.box(-0.3 + (i % 3) * 0.3, 0.44 + Math.floor(i / 3) * 0.28, -0.4, 0.27, 0.25, 2.3, i % 2 ? C.kraft : C.wood); }
   else { for (const x of [-0.52, 0.52]) m.box(x, 0.44, -0.4, 0.07, 0.42, 1.9, C.white); if (cargo) for (const [x, z] of [[-0.24, -0.95], [0.24, -0.95], [-0.24, -0.35], [0.24, -0.35], [0, 0.2]]) m.box(x, 0.44, z, 0.46, 0.62, 0.52, cargo); }
   wheels(-0.9, 0.85 + long);
+  return m;
+}
+/** A town bus or a subway train, in the colour of its line. */
+export function foldCar(m: Model, kind: TransitKind, colour: string) {
+  const wheels = (...z: number[]) => { for (const q of z) for (const x of [-0.5, 0.5]) m.cyl(x, 0.02, q, 0.24, 0.24, 0.16, C.dark, { rz: HALF, seg: 9 }); }, windows = (z: number[], y: number, w: number) => { for (const q of z) for (const x of [1, -1]) m.win(x * 0.56, y, q, w, 0.46, x * HALF, { lit: true, bars: false }); };
+  if (kind === 'bus') {
+    m.box(0, 0.26, 0, 1.12, 0.62, 3.1, colour).box(0, 0.88, 0, 1.1, 0.56, 3.06, C.white).box(0, 1.44, 0, 1.16, 0.12, 3.14, colour).box(0, 1.56, -0.5, 0.6, 0.14, 0.9, C.white).box(0, 0.4, 1.56, 0.86, 0.12, 0.05, '#fff2c4', { glow: 1.2 });
+    windows([-1.05, -0.35, 0.35, 1.05], 1.15, 0.56); m.win(0, 1.14, 1.54, 0.9, 0.48, 0, { lit: true, bars: false }); wheels(-1, 1);
+  } else {
+    for (const z of [-1.7, 1.7]) { m.box(0, 0.1, z, 1.12, 1.15, 3.2, C.white).box(0, 0.42, z, 1.16, 0.26, 3.22, colour, { plain: true }).box(0, 1.25, z, 1, 0.1, 3.05, colour); windows([z - 1.05, z - 0.35, z + 0.35, z + 1.05], 0.98, 0.5); }
+    m.box(0, 0.2, 0, 0.7, 0.8, 0.3, C.dark); for (const z of [-3.31, 3.31]) m.box(0, 0.75, z, 0.8, 0.4, 0.04, C.glass).box(0, 0.25, z, 0.7, 0.12, 0.05, '#fff2c4', { glow: 1.2 });
+  }
+  return m;
+}
+/** A shelter with a flag, or the stairs down to a station. Both face the road. */
+export function foldStop(m: Model, kind: TransitKind) {
+  if (kind === 'bus') {
+    for (const x of [-0.95, 0.95]) m.box(x, 0, -0.1, 0.1, 1.5, 0.1, C.dark);
+    m.box(0, 1.5, 0, 2.2, 0.1, 0.75, C.red).box(0, 0.35, -0.16, 1.8, 0.95, 0.05, C.glass).box(0, 0.3, 0.02, 1.3, 0.1, 0.3, C.wood).box(1.45, 0, 0.1, 0.08, 2.3, 0.08, C.dark).box(1.45, 1.8, 0.16, 0.5, 0.5, 0.06, C.blue).box(1.45, 1.95, 0.2, 0.28, 0.2, 0.03, C.white);
+  } else {
+    m.box(0, 0, 0, 2, 0.06, 0.8, C.dark); for (let i = 0; i < 4; i++) m.box(-0.6 + i * 0.35, 0.02, 0, 0.3, 0.05 + i * 0.05, 0.66, C.walk);
+    m.box(0, 0, -0.36, 2.1, 0.6, 0.1, C.green).box(0, 0, 0.36, 2.1, 0.6, 0.1, C.green).box(-1, 0, 0, 0.1, 0.6, 0.8, C.green);
+    for (const z of [-0.36, 0.36]) m.box(1, 0, z, 0.1, 1.5, 0.1, C.green).ball(1, 1.62, z, 0.2, '#fff2c4', 1.2);
+    m.box(1, 1.15, 0, 0.1, 0.36, 0.66, C.white);
+  }
   return m;
 }

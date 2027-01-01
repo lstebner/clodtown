@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -47,6 +47,16 @@ export const ART: Record<string, string> = {
   | \| \||
   |  ~~  |
   |______|`,
+  bus: art`
+  _________
+ |[][][][]|\
+ |________|_|
+  (o)   (o)`,
+  subway: art`
+  ________
+ /[][][][]\
+ |________|
+ ==========`,
   compost: art`
    ~  ~  ~
   _.-^^-._
@@ -407,3 +417,9 @@ export function roadLabels(s: GameState): RoadLabel[] {
   }
   return [...out.values()];
 }
+
+export const RIDES: Record<TransitKind, string> = { bus: 'Buses', subway: 'Subway' };
+/** One for each line a town can have. White lettering has to show up on all of them. */
+export const LINE_COLOURS: Record<TransitKind, string[]> = { bus: ['#c8402f', '#2668b8', '#b8650c', '#7446ad', '#1b7d5c', '#b8367c'], subway: ['#0f76a8', '#bf3f3f', '#39803a', '#8a49a6'] };
+/** How green to make a corner, from 0 to 3, by how many trips start or end near it. */
+export const busyness = (trips: number, most: number) => (trips < 4 ? 0 : Math.ceil((trips / Math.max(most, 30)) * 3));

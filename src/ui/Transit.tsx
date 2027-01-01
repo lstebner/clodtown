@@ -1,0 +1,93 @@
+/** The bus and subway maps: switching between them, and the panel for laying lines. */
+import { RIDE, TRANSIT, cornerName, crowds, footfall, headway, joinPrice, lineOf, lineRefund, lineStatus, linesAt, stopPrice, stopRefund, transitOpen, transitWord, type Line, type Stop, type TransitKind } from '../sim';
+import { LINE_COLOURS, RIDES } from './theme';
+import { isTouch, pickCorner, send, set, tap, ui, useUi, type Layer } from './store';
+import { lookAt } from './Map';
+import { Confirm, NameField, Section, money, plural } from './Panel';
+
+const KINDS: TransitKind[] = ['bus', 'subway'];
+const st = () => ui.game.state;
+const go = (patch: Partial<Layer>) => set({ layer: { ...ui.layer!, spot: null, ...patch } });
+export const openLayer = (kind: TransitKind, adding = false) => set({ layer: { kind, line: null, stop: null, adding, spot: null }, selection: null, placing: null, dialog: null });
+const Chip = ({ l }: { l: Line }) => <i class="chip" style={{ '--c': LINE_COLOURS[l.kind][l.colour] }} aria-hidden="true">{l.kind === 'bus' ? l.colour + 1 : 'ABCD'[l.colour]}</i>;
+const lineWord = (k: TransitKind) => transitWord[k].line.toLowerCase();
+
+/** Floats over the map once the town has buses. */
+export function LayerSwitch() {
+  const s = useUi().game.state, now = ui.layer?.kind ?? null;
+  if (!s.transit?.open.length) return null;
+  return <div class="layers" role="group" aria-label="What the map shows">
+    <button aria-pressed={!now} onClick={() => set({ layer: null, sheet: 'closed' })}>Town</button>
+    {KINDS.filter((k) => transitOpen(s, k)).map((k) => <button key={k} aria-pressed={now === k} onClick={() => (now === k ? set({ layer: null, sheet: 'closed' }) : openLayer(k))}>{RIDES[k]}</button>)}
+  </div>;
+}
+
+/** Phones only: the corner that has been tapped, and a yes or no. */
+export function Laying() {
+  const s = st(), { kind, line, spot } = ui.layer!, l = line ? lineOf(s, line) : undefined, here = spot && Object.values(s.transit!.stops).find((q) => q.kind === kind && q.x === spot.x && q.y === spot.y);
+  return <div class="placing" role="status">
+    <p><b>{l?.name ?? `New ${lineWord(kind)}`}</b> {spot ? `${cornerName(s, spot)}, ${footfall(s).get(`${spot.x},${spot.y}`) ?? 0} trips nearby` : `${tap()} a street corner`}</p>
+    {spot && <button class="main" onClick={() => pickCorner(spot.x, spot.y)}>{here ? `Stop here${l && joinPrice(s, here, l) ? ` ${money(joinPrice(s, here, l))}` : ''}` : `Build ${money(stopPrice(s, kind, line, spot))}`}</button>}
+    <button onClick={() => go({ adding: false })}>{l ? 'Done' : 'Cancel'}</button>
+  </div>;
+}
+
+function Fare({ kind }: { kind: TransitKind }) {
+  const t = st().transit!, fare = t.fares[kind], usual = TRANSIT[kind].fare, dear = Math.max(t.dear[kind], t.dearLast[kind]), to = (n: number) => send({ type: 'setFare', kind, fare: n });
+  return <Section title="Fare">
+    <div class="step"><span>{fare ? 'For each ride' : 'Free to ride'}</span><button aria-label="Lower fare" disabled={fare <= 0} onClick={() => to(fare - 1)}>-</button><b>${fare}</b><button aria-label="Higher fare" disabled={fare >= RIDE.most} onClick={() => to(fare + 1)}>+</button></div>
+    <p class="hint gap">{dear ? `${plural(dear, 'person', 'people')} decided it was too expensive and went on foot, annoyed.` : fare < usual ? 'A bargain. It cheers people up a little each time they ride.' : fare === usual ? `People think $${usual} is fair.` : `People are used to paying $${usual}. Some won't pay more.`}</p>
+  </Section>;
+}
+function Overview({ kind }: { kind: TransitKind }) {
+  const s = st(), t = s.transit!, lines = t.lines.filter((l) => l.kind === kind), w = transitWord[kind], cfg = TRANSIT[kind], sum = (k: 'rides' | 'in' | 'out') => lines.reduce((n, l) => n + l.last[k], 0);
+  return <>
+    <h2>{RIDES[kind]}</h2>
+    {lines.length ? <div class="figures"><div><b>{sum('rides')}</b><small>rides yesterday</small></div><div><b>{money(sum('in'))}</b><small>fares</small></div><div><b>{money(sum('out'))}</b><small>running costs</small></div></div>
+      : <p>{kind === 'bus' ? 'Pick street corners for your stops and the buses will join them up. They keep to the roads.' : 'Pick street corners for your stations. Trains run straight between them, under everything, several times faster than a bus.'} People ride when it saves them enough effort to be worth the fare.</p>}
+    {lines.map((l) => { const q = lineStatus(s, l); return <button key={l.id} class="line" onClick={() => { go({ line: l.id }); const q = t.stops[l.stops[l.stops.length >> 1]]; if (q) setTimeout(() => lookAt(q), 60); }}><Chip l={l} /><span><b>{l.name}</b><small>{plural(l.stops.length, w.stop)}, {plural(l.cars, w.car, w.car === 'bus' ? 'buses' : 'trains')}</small></span><em>{q.tone === 'warn' ? 'crowded' : l.stops.length < 2 ? 'not running' : plural(Math.max(l.today.rides, l.last.rides), 'ride')}</em></button>; })}
+    {lines.length < cfg.lines ? <p class="gap"><button class="main" onClick={() => go({ adding: true })}>New {lineWord(kind)}</button></p> : <p class="hint">That is as many as the town can have.</p>}
+    <p class="hint">A {w.stop} costs {money(cfg.stop)}{cfg.tunnel ? `, plus ${money(cfg.tunnel)} for each block of tunnel` : ''}. Each {w.car} costs {money(cfg.run)} a day to run, and the first on every {lineWord(kind)} is included.</p>
+    <Fare kind={kind} />
+  </>;
+}
+function LineView({ l }: { l: Line }) {
+  const s = st(), w = transitWord[l.kind], cfg = TRANSIT[l.kind], q = lineStatus(s, l), cars = (n: number) => send({ type: 'setCars', id: l.id, cars: n });
+  return <>
+    <NameField value={l.name} label="Name" save={(name) => send({ type: 'renameLine', id: l.id, name })} />
+    <p class={`status ${q.tone}`}>{q.text}</p>
+    {ui.layer!.adding ? <><p>{tap()} a street corner to add a {w.stop}, or another {lineWord(l.kind)}'s {w.stop} to share it. The greener the corner, the more trips start or end nearby.</p><button class="main" onClick={() => go({ adding: false })}>Done adding {w.stop}s</button></>
+      : <button class="main" onClick={() => go({ adding: true })}>Add {w.stop}s</button>}
+    <div class="figures gap"><div><b>{l.today.rides}</b><small>rides today</small></div><div><b>{l.last.rides}</b><small>yesterday</small></div><div><b>{money(l.last.in - l.last.out)}</b><small>made yesterday</small></div></div>
+    <Section title={l.kind === 'bus' ? 'Buses' : 'Trains'}>
+      <div class="step"><span>{l.stops.length > 1 ? `One every ${headway(s, l)} min` : 'On this line'}</span><button aria-label={`Fewer ${w.car}s`} disabled={l.cars <= 1} onClick={() => cars(l.cars - 1)}>-</button><b>{l.cars}</b><button aria-label={`More ${w.car}s`} disabled={l.cars >= cfg.most} onClick={() => cars(l.cars + 1)}>+</button></div>
+      <p class="hint gap">Running {l.cars > 1 ? 'these' : 'this one'} costs {money(l.cars * cfg.run)} a day. Another {w.car} is {money(cfg.car)} to buy and carries {cfg.seats}. More of them means less waiting, so more people ride.</p>
+    </Section>
+    <Section title={l.kind === 'bus' ? 'Stops' : 'Stations'}>{l.stops.map((id) => { const p = s.transit!.stops[id]; return <button key={id} class="line" onClick={() => { go({ stop: id }); lookAt(p); }}><span><b>{cornerName(s, p)}</b></span><em>{plural(Math.max(p.today, p.last), 'rider')}</em></button>; })}
+      {!l.stops.length && <p class="hint">None yet.</p>}</Section>
+    <p><Confirm label={`Close this ${lineWord(l.kind)} for ${money(lineRefund(s, l))} back`} ask={`Demolish it and its ${w.stop}s?`} go={() => { send({ type: 'closeLine', id: l.id }); go({ line: null, adding: false }); }} /></p>
+  </>;
+}
+function StopView({ q }: { q: Stop }) {
+  const s = st(), w = transitWord[q.kind], at = linesAt(s, q.id), others = s.transit!.lines.filter((l) => l.kind === q.kind && !at.includes(l) && l.stops.length), waiting = crowds(s).waiting.get(q.id) ?? 0;
+  return <>
+    <h2>{cornerName(s, q)}</h2>
+    <p class="status good">{waiting ? `${plural(waiting, 'person', 'people')} waiting` : 'Nobody waiting'}</p>
+    <div class="figures"><div><b>{q.today}</b><small>got on today</small></div><div><b>{q.last}</b><small>yesterday</small></div></div>
+    <Section title={q.kind === 'bus' ? 'Routes' : 'Lines'}>
+      {at.map((l) => <div class="row" key={l.id}><span class="who-line"><Chip l={l} /> <button class="link" onClick={() => go({ line: l.id, stop: null })}>{l.name}</button></span>{at.length > 1 && <button onClick={() => send({ type: 'leaveLine', stop: q.id, line: l.id })}>Stop calling here</button>}</div>)}
+      {others.map((l) => { const cost = joinPrice(s, q, l); return <div class="row" key={l.id}><span class="who-line"><Chip l={l} /> {l.name}</span><button aria-disabled={s.cash < cost} onClick={() => send({ type: 'joinLine', stop: q.id, line: l.id })}>Call here too{cost ? ` for ${money(cost)}` : ''}</button></div>; })}
+      <p class="hint gap">{at.length > 1 ? 'People can change here. They pay a fare for each ride.' : others.length ? `Two that share a ${w.stop} let people change between them.` : null}</p>
+    </Section>
+    <p><Confirm label={`Demolish for ${money(stopRefund(s, q))} back`} ask="Demolish it for good?" go={() => { send({ type: 'demolishStop', id: q.id }); go({ stop: null }); }} /></p>
+  </>;
+}
+
+export function TransitPanel() {
+  const s = st(), y = ui.layer!, q = y.stop ? s.transit?.stops[y.stop] : undefined, l = y.line ? lineOf(s, y.line) : undefined, inner = q || l || y.adding;
+  return <>
+    <button class="link back" onClick={() => (inner ? go(q ? { stop: null } : { line: null, adding: false }) : set({ layer: null, sheet: 'closed' }))}>{inner ? 'Back' : 'Close'}</button>
+    {q ? <StopView q={q} /> : l ? <LineView key={l.id} l={l} /> : y.adding ? <><h2>New {lineWord(y.kind)}</h2><p>{tap()} a street corner for the first {transitWord[y.kind].stop}, then another. Add the rest in any order: each one joins where it fits best. The greener the corner, the more trips start or end nearby.</p><p class="hint">{isTouch() ? 'Each tap shows the price before you build.' : 'Point at a corner to see its price. Press Esc when you are done.'} Keep {transitWord[y.kind].stop}s at least {TRANSIT[y.kind].gap} blocks apart.</p><button onClick={() => go({ adding: false })}>Cancel</button></>
+      : <Overview kind={y.kind} />}
+  </>;
+}

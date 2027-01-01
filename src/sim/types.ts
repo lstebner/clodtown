@@ -74,6 +74,8 @@ export interface Person {
   via?: number;
   /** The kind of place that last lifted their mood, and when that wears off. */
   lift?: { def: string; until: number };
+  /** Taking the bus or subway: walking to the stop while there is a trip, then waiting since then, then in a car. */
+  ride?: { legs: Leg[]; since: number; car?: number; /** Already found one full. */ missed?: boolean };
   id: number; name: string; kind: 'visitor' | 'resident'; star?: string;
   wallet: number; likes: Tag[]; dislikes: Tag[]; jobLike: Category; jobDislike: Category;
   home: number | null; job: number | null; shift: Shift;
@@ -102,6 +104,26 @@ export interface Vehicle {
   /** What the town paid for a supplier's load, for refunds. */
   value?: number;
 }
+
+export type TransitKind = 'bus' | 'subway';
+/** Stands on a street corner. `today` and `last` count the people who got on. */
+export interface Stop { id: number; kind: TransitKind; x: number; y: number; today: number; last: number }
+/** rides: people who got on. in: their fares. out: what it cost to run, which is paid at midnight. left: people who gave up waiting or found no room. */
+export interface LineDay { rides: number; in: number; out: number; left: number }
+export interface Line { id: number; kind: TransitKind; colour: number; name: string; /** In the order they are called at. Every vehicle goes to the end and back. */ stops: number[]; /** Buses or trains. */ cars: number; today: LineDay; last: LineDay }
+/** A bus or train. `to` is the stop it is heading for, or standing at. */
+export interface Car { id: number; line: number; to: number; dir: 1 | -1; pos: Point; trip: Trip | null; until: number; pace?: number }
+export interface Transit {
+  /** What the town has the blueprints for. */
+  open: TransitKind[];
+  /** Goes up whenever a line changes. */
+  rev: number;
+  stops: Record<number, Stop>; lines: Line[]; cars: Car[]; fares: Record<TransitKind, number>;
+  /** People who would have ridden at the usual fare, today and yesterday. */
+  dear: Record<TransitKind, number>; dearLast: Record<TransitKind, number>;
+}
+/** One ride, from getting on to getting off. */
+export interface Leg { line: number; from: number; to: number }
 
 export type SceneKind = 'busker' | 'ducks' | 'balloon';
 export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | null; until: number }
@@ -144,6 +166,8 @@ export interface GameState {
   waitLumber?: boolean;
   /** Goods other towns asked for lately, newest first. */
   asked: Good[];
+  /** Buses and the subway, once there are any. */
+  transit?: Transit;
 }
 
 /** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
@@ -183,6 +207,15 @@ export type Command =
   | { type: 'buyLumber'; qty: number }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; id: number }
+  | { type: 'openLine'; kind: TransitKind }
+  | { type: 'buildStop'; kind: TransitKind; /** Null starts a new line. */ line: number | null; x: number; y: number }
+  | { type: 'joinLine'; stop: number; line: number }
+  | { type: 'leaveLine'; stop: number; line: number }
+  | { type: 'demolishStop'; id: number }
+  | { type: 'closeLine'; id: number }
+  | { type: 'renameLine'; id: number; name: string }
+  | { type: 'setCars'; id: number; cars: number }
+  | { type: 'setFare'; kind: TransitKind; fare: number }
   | { type: 'acceptOrder'; id: number }
   | { type: 'declineOrder'; id: number };
 export type Result = { ok: true; id?: number } | { ok: false; error: string };

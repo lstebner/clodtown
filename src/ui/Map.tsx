@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
-import { FLAMES, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
-import { isPhone, isTouch, onSim, pickLot, send, set, tap, ui, useUi } from './store';
+import { FLAMES, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
+import { isPhone, isTouch, onSim, pickCorner, pickLot, send, set, tap, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
+import { Laying, LayerSwitch } from './Transit';
 
 const ROAD = 0.2;
 /** Pixels per block, shared with the movement layer. */
@@ -105,6 +106,21 @@ const Tiles = () => {
   return <>{out}</>;
 };
 
+/** Bus stops and stations, and in the bus or subway map the lines that join them. */
+function Lines() {
+  const s = useUi().game.state, t = s.transit, l = ui.layer;
+  if (!t) return null;
+  const at = (p: Point) => { const q = px(p); return { left: `${q.x}px`, top: `${q.y}px` }; }, stops = Object.values(t.stops), waiting = l ? crowds(s).waiting : null, line = t.lines.find((q) => q.id === l?.line);
+  if (!l) return <>{stops.map((q) => inView(q.x, q.y) && <i key={q.id} class={`stopmark ${q.kind}`} style={at(q)}>{q.kind === 'bus' ? 'B' : 'M'}</i>)}</>;
+  const corners: Point[] = [], trips = l.adding ? footfall(s) : new Map<string, number>(), most = Math.max(0, ...trips.values()), near = (p: Point) => trips.get(`${p.x},${p.y}`) ?? 0;
+  if (l.adding) for (let y = Math.max(LAND.r0, view.r0); y <= Math.min(LAND.r1, view.r1); y++) for (let x = Math.max(LAND.c0, view.c0); x <= Math.min(LAND.c1, view.c1); x++) if (!stopWait(s, l.kind, x, y)) corners.push({ x, y });
+  return <div class="lines">
+    <svg aria-hidden="true">{t.lines.filter((q) => q.kind === l.kind).map((q) => { const off = (q.colour - 2) * 0.022, pts = linePath(s, q).map((p) => px({ x: p.x + off, y: p.y + off })); return <polyline key={q.id} points={pts.map((p) => `${p.x},${p.y}`).join(' ')} stroke={LINE_COLOURS[q.kind][q.colour]} opacity={line && line !== q ? 0.3 : 1} />; })}</svg>
+    {corners.map((p) => <button key={`${p.x},${p.y}`} class={`corner b${busyness(near(p), most)} ${l.spot?.x === p.x && l.spot.y === p.y ? 'on' : ''}`} style={at(p)} title={`$${stopPrice(s, l.kind, l.line, p).toLocaleString('en-US')}, ${near(p)} trips a day nearby`} aria-label={`Build at ${cornerName(s, p)}, ${near(p)} trips a day nearby`} onClick={() => pickCorner(p.x, p.y)}>+</button>)}
+    {stops.map((q) => q.kind === l.kind && <button key={q.id} class={`stopdot ${l.stop === q.id ? 'on' : ''}`} style={{ ...at(q), '--c': LINE_COLOURS[q.kind][linesAt(s, q.id)[0]?.colour ?? 0] }} title={cornerName(s, q)} aria-label={`${cornerName(s, q)}, ${waiting!.get(q.id) ?? 0} waiting`} onClick={() => pickCorner(q.x, q.y)}>{waiting!.get(q.id) || ''}</button>)}
+  </div>;
+}
+
 // ---- the movement layer: plain DOM, updated every frame, outside Preact
 let layer: HTMLElement | null = null;
 interface Sprite { el: HTMLElement; x: number; y: number; seen: number }
@@ -157,7 +173,12 @@ export function drawFrame() {
   if (!layer) return;
   const s = ui.game.state;
   frameNo++;
-  for (const p of Object.values(s.people)) if (p.at === null && p.doing !== 'drive' && inView(p.pos.x, p.pos.y)) drawPerson(p);
+  for (const c of s.transit?.cars ?? []) {
+    const l = lineOf(s, c.line)!;
+    if ((l.kind === 'subway' && ui.layer?.kind !== 'subway') || !inView(c.pos.x, c.pos.y)) continue;
+    const q = sprite(`c${c.id}`, `vehicle transit ${l.kind}`); q.el.style.setProperty('--c', LINE_COLOURS[l.kind][l.colour]); place(q, c.pos, c.trip, l.kind === 'bus' ? 0.025 : 0, c.pace);
+  }
+  for (const p of Object.values(s.people)) if (p.at === null && p.doing !== 'drive' && p.ride?.car === undefined && inView(p.pos.x, p.pos.y)) drawPerson(p);
   for (const v of Object.values(s.vehicles)) if (v.state !== 'idle' && inView(v.pos.x, v.pos.y)) drawVehicle(v);
   for (const c of s.scenes) place(sprite(`s${c.id}`, `scene ${c.kind}`, SCENE[c.kind]), c.pos, c.trip, 0);
   for (const x of index(s).structures) {
@@ -282,6 +303,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
     drag.current = null;
     if (ui.placing || !layer || !e.detail) return;
     const q0 = layer.getBoundingClientRect(), x = e.clientX - q0.left, y = e.clientY - q0.top;
+    if (ui.layer) { if (!(e.target as Element).closest('.corner, .stopdot')) { e.stopPropagation(); pickCorner(Math.round(x / unit - ROAD / 2) + origin.c, Math.round(y / unit - ROAD / 2) + origin.r); } return; }
     let hit = 0, near = isTouch() ? 18 : 13;
     for (const [k, q] of sprites) if (k[0] === 'p') { const d = Math.hypot(q.x - x, q.y - y); if (d < near) { near = d; hit = +k.slice(1); } }
     if (hit) { e.stopPropagation(); set({ selection: { kind: 'person', id: hit } }); }
@@ -293,11 +315,12 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   const night = nightness(s.time);
   return (
     <div class={`viewport ${seasonOf(s.time)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
-      <div class={`map ${s.weather} ${night > 0.45 ? 'night' : ''} ${u < 62 ? 'far' : ''}`}
+      <div class={`map ${s.weather} ${night > 0.45 ? 'night' : ''} ${u < 62 ? 'far' : ''} ${ui.layer ? 'layered' : ''}`}
         style={{ '--u': `${u}px`, width: `${(b.c1 - b.c0 + ROAD) * u}px`, height: `${(b.r1 - b.r0 + ROAD) * u}px` }}>
         <Roads />
         <RoadNames />
         <Tiles />
+        <Lines />
         <div class="gate" style={{ top: `calc(var(--u) * ${3 - b.r0 + ROAD / 2})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
         <div class="movers" ref={over} aria-hidden="true" />
         <div class="sky" aria-hidden="true" />
@@ -362,7 +385,8 @@ export function Stage() {
     <div class="mapwrap">
       {folded ? <PaperMap /> : <TownMap zoom={zoom} setZoom={setZoom} />}
       <div class="toasts" role="status">{ui.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div>
-      <div class="thumbs">{ui.placing ? <Placing /> : <><Speeds />{zoomer}</>}</div>
+      <LayerSwitch />
+      <div class="thumbs">{ui.layer?.adding ? <Laying /> : ui.placing ? <Placing /> : <><Speeds />{zoomer}</>}</div>
     </div>
     <div class={`getabout ${s.districts.length > 1 || s.cash >= districtCost(s) ? '' : 'early'}`}>
       <div class="places">{DISTRICTS.map((d) => {
