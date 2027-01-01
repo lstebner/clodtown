@@ -5,8 +5,8 @@ import { defOf, earn, index, isTop, isUsable, minuteOf, sunOf, type Index } from
 const sizeOf = (x: Structure) => LEVEL_SIZE[x.level - 1];
 
 // ---- power: sold to the county by the hour, so what it earns follows the weather
-const SKY: Record<Weather, number> = { clear: 1, cloudy: 0.45, rain: 0.2, snow: 0.15, storm: 0.05 };
-const WIND: Record<Weather, number> = { clear: 0.45, cloudy: 0.8, rain: 1, snow: 1.1, storm: 1.6 };
+const SKY: Record<Weather, number> = { clear: 1, cloudy: 0.45, fog: 0.3, rain: 0.2, snow: 0.15, storm: 0.05 };
+const WIND: Record<Weather, number> = { clear: 0.45, cloudy: 0.8, fog: 0.25, rain: 1, snow: 1.1, storm: 1.6 };
 /** How hard a solar or wind farm is working right now, where 1 is full sun or a good wind. */
 export function powerShare(s: GameState, x: Structure): number {
   if (!isUsable(x)) return 0;

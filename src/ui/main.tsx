@@ -10,6 +10,7 @@ import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
 import './title.css';
+import { GAME } from './brand';
 import { SPEEDS, cell, districtState } from '../sim';
 import { isPhone, isTouch, refresh, send, set, startLoop, ui, useUi } from './store';
 import { Stage, drawFrame } from './Map';
@@ -84,4 +85,5 @@ addEventListener('keydown', (e) => {
 document.fonts.ready.then(refresh);
 render(<App />, document.getElementById('app')!);
 startLoop(() => { drawFrame(); placePins(); });
+document.title = GAME.name;
 if (import.meta.env.DEV) Object.assign(window, { modtown: ui, modtownSet: set, modtownSend: send });

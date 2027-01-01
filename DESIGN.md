@@ -17,6 +17,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | What the UI is allowed to use | `src/sim/index.ts` |
 | How each building is folded from card | `src/ui/paper-models.ts` |
 | Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
+| What the game is called, and who made it | `src/ui/brand.ts` |
 | ASCII art, interface colours, icons | `src/ui/theme.ts` |
 | What notable people look like | `src/ui/notables.tsx` |
 | Where saves are kept, and what a save file must pass | `src/ui/saves.ts` |
@@ -76,6 +77,10 @@ and land.
 - Day length follows the seasons. Crops, parks and street lights follow the sun. It averages out over a year.
 - Weather is drawn from odds that depend on the season. It affects crops, visitor numbers, walking speed, parks
   and fires.
+- **Fog** only comes in spring and autumn, in place of some of the cloudy days. It is mostly for looks: a few visitors stay away, and there is little
+  sun or wind to sell. On the papercraft map it is thicker further off, with strips of mist between the buildings, so the middle of the screen stays readable.
+- **A rainbow** comes out when the sky clears soon after rain, or the next morning if that happens at night. One in eight is double, with the colours of the
+  second the other way round. It changes nothing but the view. It comes up wherever the player is looking, then stays put in town.
 - There are two shifts, early and late, which overlap in the afternoon. Some workplaces only run the early one.
 - Nothing happens while the game is closed. The town waits.
 
@@ -233,7 +238,7 @@ The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `co
   or train. More cost extra, and each one has a daily running cost. Demolishing gives back 30%, as for
   a building that hasn't been upgraded.
 - **Spacing:** bus stops are at least 2 blocks apart and stations at least 3.
-- **Buses keep to the roads** and brake for ducks. **Trains run straight** between stations, more than twice as fast, and
+- **Buses keep to the roads** and brake for the cow. **Trains run straight** between stations, more than twice as fast, and
   are only seen on the subway map. Both run from 5:00 to midnight, along the line and back.
 - **Loops:** any line with three stops or more can be joined end to end, and undone again. Everything on it then goes round
   one way, which the player can reverse. Going both ways would mean longer waits. Joining is free for buses. Trains need the
@@ -377,7 +382,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 - **Critics** visit top-level food places. A good review fills the town for a day. Litter or high prices spoil it.
 - **Festivals** come once a season for a day and draw a crowd. They need nothing built. Fairs last a month and need a
   fairground. The two overlap, which makes for the busiest day of the season.
-- **Street life:** tour buses, buskers, balloons, and ducks. Traffic brakes for ducks, except fire engines.
+- **Street life:** tour buses, buskers, balloons, and the Rainbow Cow, who wanders from corner to corner for a few hours. Traffic brakes for her, except
+  fire engines. She took over from a family of ducks, who now keep to the lakes.
 - **Lakes** change with the season: swimming, fishing, skating.
 - **Open-air places close in winter:** the pool, skate park, putt-putt, go-karts, golf club and zoo (`outdoor` in `data.ts`). They close for
   storms too. Their specialty is a roof, or something like it, which keeps them open all year. While they are shut nobody comes to town for them,
@@ -406,6 +412,9 @@ carries on with the last town played.
 - **One thing is always chosen,** with a wooden figure standing beside it. Arrow keys, mouse and touch all work. Escape goes back.
 - **Three towns** can be kept, each on a road sign. Each one can be saved to a file or deleted, which asks first. A file
   becomes a town again in any empty lot. Nothing ever takes the place of a town, so with three the player has to delete one first.
+- **The name** on it is Farmhand: Sprawling Acres, which Luke is trying out. The ModTown logo is kept in `Logo.tsx`, and one word in `brand.ts` brings
+  it back. The code, the saves and the repository still say modtown.
+- **About Rainbow Cow** says who made the game and links to their others. The cow is their logo, redrawn in card from the pixel art in Farmhand.
 - **Going in and out** has no loading screen. The menu slides away and the camera glides to where the game begins. The town menu
   leads back to the title screen, and won't if the town can't be saved.
 
@@ -507,7 +516,8 @@ one tick must count them live.
 |---|---|
 | `main.tsx` | What is on the screen when, and the keyboard |
 | `store.ts` | UI-only state, the clock, opening, saving and leaving a town, sending commands, and which part of the map is clear |
-| `Title.tsx`, `title.css`, `Logo.tsx` | The title screen |
+| `Title.tsx`, `title.css` | The title screen |
+| `brand.ts`, `FarmhandLogo.tsx`, `Logo.tsx`, `Cow.tsx` | The game's name and logo, the ModTown logo in case it comes back, and the Rainbow Cow |
 | `saves.ts` | The three places for towns, which was played last, and save files |
 | `Hud.tsx` | The sign, card pack, guide, money and time, buttons, zoom, speech bubbles, news |
 | `Hand.tsx` | The hammer, the hand of cards, and placing a building |
@@ -523,7 +533,7 @@ one tick must count them live.
 | `Map.tsx` | The whole classic map, and zooming and finding places on either map |
 | `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
-| `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
+| `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and the Rainbow Cow, and what a two-in-one place wears on its roof |
 | `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
@@ -579,6 +589,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
 - **Adding a rule that can block something:** add its status message, and a way out for the player.
+- **Name every animation in full** in the `animation` shorthand. The build turns one without a name into `none`, even if the name is set elsewhere.
 - **Balance:** run `npm run balance`. The bot plays an unhurried game on several seeds. Compare population, cash,
   wallets and happiness before and after. Results vary a lot by seed, so look at more than one.
 - **Tests** cover the rules, long games on several seeds, old saves, and the boundary between sim and UI. Building takes
@@ -622,7 +633,8 @@ Settled with Luke. Ask before going against one.
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 
 **Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
-several towns (the three saved towns know nothing of each other), and whether to rename the game Clodtown, like its repository.
+several towns (the three saved towns know nothing of each other), and the game's name: whether Farmhand: Sprawling Acres stays, or it goes back to
+ModTown, or becomes Clodtown like its repository.
 
 ## Known limits
 - **Only the web version exists.** Suggested for the rest, but not settled: Capacitor for iOS and Android, Electron for

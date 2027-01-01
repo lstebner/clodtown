@@ -1,4 +1,4 @@
-/** The game's name, cut from card. The outlines are Lilita One's, kept as shapes so that they are there from the first frame. */
+/** ModTown, cut from card. Not in use while the game goes by another name: see brand.ts. The outlines are Lilita One's, kept as shapes so that they are there from the first frame. */
 const M = 'M106.5.1Q93.9.1 93.9-2.7L90.9-59.7L73.6-2Q73-.3 63.9-.3Q54.8-.3 54.5-1.8L36.6-60.2L34.7-3.6Q34.5-1.4 29.3-.6Q24 .1 20.5 .1Q17 .1 13.8-.3Q7-1.3 7.1-3.8L10.4-96.2Q10.4-99.6 27.7-99.6Q32.8-99.6 40.2-98.8Q47.6-98 48.4-95.7L64.3-51L78.3-95.9Q79.5-99.6 97.9-99.6Q103.1-99.6 110.4-98.8Q117.8-98 117.8-96L121.9-2.8Q121.9-1.3 116.3-.6Q110.8 .1 106.5 .1Z';
 const O = 'M49.4 1.4Q29.4 1.4 16.8-11.6Q4.3-24.7 4.3-49.8Q4.3-74.9 17-87.8Q29.7-100.7 49.8-100.7Q69.9-100.7 82.2-88Q94.6-75.3 94.6-49.5Q94.6-23.7 82-11.2Q69.3 1.4 49.4 1.4ZM49.4-73.4Q42.6-73.4 38-67.2Q33.4-60.9 33.4-49.6Q33.4-38.4 37.8-32.3Q42.2-26.3 49.4-26.3Q56.5-26.3 61-32.4Q65.5-38.5 65.5-49.9Q65.5-61.2 60.9-67.3Q56.3-73.4 49.4-73.4Z';
 const D = 'M7.1-6.5V-91.8Q7.1-95.3 8.9-97.4Q10.7-99.4 13.5-99.4H37.2Q59.8-99.4 71.5-88.1Q83.2-76.7 83.2-52.3Q83.2 0 38.6 0H14.3Q7.1 0 7.1-6.5ZM34.4-72.4V-30Q34.4-27 34.8-26.2Q35.2-25.4 37.4-25.4Q45.2-25.4 49.2-31.3Q53.3-37.1 53.3-50.6Q53.3-64.2 49.1-68.3Q44.9-72.4 35.8-72.4Z';
@@ -10,7 +10,7 @@ const LETTERS: [string, number, number, number, string][] = [
   [M, 34, 132, -3, '#c9544a'], [O, 168, 129, 2, '#f3b53f'], [D, 272, 133, -2, '#5b90b8'],
   [T, 2, 262, -4, '#4f9768'], [O, 74, 265, 3, '#ee8d3c'], [W, 176, 261, -2, '#9674b0'], [N, 315, 264, 3, '#3f9c8e'],
 ];
-const PAPER = '#fffdf5', EDGE = '#d9c595';
+export const PAPER = '#fffdf5', EDGE = '#d9c595';
 
 export const Logo = () => <h1 class="logo"><svg viewBox="-14 0 436 290" role="img" aria-label="ModTown">
   <defs><linearGradient id="crease" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#fff" stop-opacity=".2" /><stop offset=".5" stop-color="#fff" stop-opacity="0" /></linearGradient></defs>

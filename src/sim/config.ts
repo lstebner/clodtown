@@ -1,6 +1,6 @@
 import type { Category, LandformKind, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */
@@ -35,6 +35,8 @@ export const START_CASH = 5500;
 /** In a new town the first few buildings go up in at most this many minutes. */
 export const QUICK_BUILDS = 4;
 export const QUICK_BUILD_TIME = 90;
+/** How long a rainbow stays, how long after sunrise one shows if the rain stopped overnight, and how many of them are double. */
+export const RAINBOW_LUCK = { lasts: 200, dawn: 20, double: 1 / 8 };
 export const WALK_SPEED = 0.05;
 export const DRIVE_SPEED = 0.15;
 /** What a shift pays, by kind of work. A structure can set its own `wage` instead. */

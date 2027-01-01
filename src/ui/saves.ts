@@ -56,10 +56,10 @@ const TOO_BIG = 20e6;
 export const fileName = (a: About) => `${a.town.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'town'}-level-${a.level}.modtown.json`;
 /** Checks that a file really is a town, and that the town works, before it is let in. Returns its text, or what is wrong with it. */
 export function checkFile(text: string): { json: string; about: About } | { error: string } {
-  const no = { error: "That file isn't a ModTown town." };
+  const no = { error: "That file isn't a saved town." };
   let version: unknown;
   try { version = (JSON.parse(text) as { version?: unknown } | null)?.version; } catch { return no; }
-  if (typeof version === 'number' && version > SAVE_VERSION) return { error: 'That town is from a newer ModTown. Reload the page and try again.' };
+  if (typeof version === 'number' && version > SAVE_VERSION) return { error: 'That town is from a newer version of the game. Reload the page and try again.' };
   try {
     // An hour of its life, on a copy, finds files that are damaged or were never towns.
     const g = Game.load(text), about = g && aboutTown(g.state);
@@ -68,7 +68,7 @@ export function checkFile(text: string): { json: string; about: About } | { erro
     return Number.isFinite(g.state.cash) ? { json: text, about } : no;
   } catch { return { error: "That town is damaged, so it can't be opened." }; }
 }
-export const readFile = async (file: File) => (file.size > TOO_BIG ? { error: "That file isn't a ModTown town." } : checkFile(await file.text()));
+export const readFile = async (file: File) => (file.size > TOO_BIG ? { error: "That file isn't a saved town." } : checkFile(await file.text()));
 /** Hands the player a town as a file. */
 export function saveFile(n: Slot) {
   const json = readTown(n), g = loadTown(n);

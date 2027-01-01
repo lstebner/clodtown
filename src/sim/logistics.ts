@@ -225,15 +225,15 @@ function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
   s.stats.deliveries++;
 }
 
-/** Ducks have right of way: slow down as they get close, then pull away gently once they have passed. */
+/** The cow has right of way: slow down as she gets close, then pull away gently once she has passed. */
 export function paceFor(s: GameState, v: { pos: Point; trip: Trip | null; pace?: number; kind?: VehicleKind }): number {
   let limit = 1;
   if (v.trip && v.kind !== 'fire') {
     const ahead = along(v.trip, Math.min(v.trip.len, v.trip.d + 0.05));
     for (const q of s.scenes) {
-      if (q.kind !== 'ducks') continue;
+      if (q.kind !== 'cow') continue;
       const gap = dist(q.pos, v.pos);
-      if (dist(q.pos, ahead) < gap) limit = Math.min(limit, clamp((gap - 0.3) / 0.6, 0, 1));
+      if (dist(q.pos, ahead) < gap) limit = Math.min(limit, clamp((gap - 0.36) / 0.6, 0, 1));
     }
   }
   return Math.min(limit, (v.pace ?? 1) + 0.06);

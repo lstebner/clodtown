@@ -10,7 +10,7 @@ const ideasOf = (s: GameState): Ideas => (s.ideas ??= { made: [], tried: [], lov
 
 // ---- taste. It follows from the town's seed, so it is never stored and never changes.
 /** A number from 0 to 1 that is always the same for the same words. */
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);

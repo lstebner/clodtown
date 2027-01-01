@@ -44,6 +44,8 @@ export function sunOf(t: number) {
   return { rise: Math.round(SUN.rise - SUN.riseShift * tilt), set: Math.round(SUN.set + SUN.setShift * tilt) };
 }
 export const clockText = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
+/** The rainbow over town right now, if there is one. */
+export const rainbowNow = (s: GameState) => (s.rainbow && s.weather === 'clear' && s.time >= s.rainbow.from && s.time < s.rainbow.until && isDaytime(s.time) ? s.rainbow : null);
 export const isDaytime = (t: number) => { const sun = sunOf(t), m = minuteOf(t); return m >= sun.rise && m < sun.set; };
 
 // ---- geometry: blocks are 1x1, roads run along whole-number coordinates

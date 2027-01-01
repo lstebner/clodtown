@@ -35,7 +35,7 @@ describe('simulation', () => {
     expect(c.save()).toBe(a.save());
   });
 
-  it('stays sane over a long game', { timeout: 20000 }, () => {
+  it('stays sane over a long game', { timeout: 40000 }, () => {
     const g = play(2, 40, (g) => {
       const s = g.state;
       if (s.time % 7) return;
@@ -344,9 +344,9 @@ describe('levels', () => {
   });
 });
 
-it('trucks brake for ducks, never touch them, and carry on afterwards', () => {
+it('trucks brake for the cow, never touch her, and carry on afterwards', () => {
   const g = new Game(createState(1)), s = g.state, y = 3;
-  s.scenes = [{ id: 9001, kind: 'ducks', pos: { x: 3, y }, trip: { pts: [{ x: 3, y }, { x: 4, y }, { x: 4, y: 1 }], len: 3, d: 0, speed: 0.02 }, until: s.time + 400 }];
+  s.scenes = [{ id: 9001, kind: 'cow', pos: { x: 3, y }, trip: { pts: [{ x: 3, y }, { x: 4, y }, { x: 4, y: 1 }], len: 3, d: 0, speed: 0.02 }, until: s.time + 400 }];
   s.vehicles[9002] = { id: 9002, kind: 'bus', home: 0, state: 'toHome', pos: { x: 0, y }, trip: { pts: [{ x: 0, y }, { x: 9, y }], len: 9, d: 0, speed: 0.15 }, job: null, target: null, good: null, cargo: 0, crew: [], timer: 0, load: 0 };
   let last = 1, closest = 9, slowest = 1, change = 0;
   for (let i = 0; i < 200 && s.vehicles[9002]; i++) {

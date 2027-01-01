@@ -8,7 +8,7 @@ export type Tag =
   | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair'
   | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
-export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
+export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
 /** What was here before the town. */
@@ -109,7 +109,7 @@ export type VehicleState = 'idle' | 'toSource' | 'loading' | 'toDest' | 'unloadi
 export interface Vehicle {
   id: number; kind: VehicleKind; home: number; state: VehicleState; pos: Point; trip: Trip | null;
   job: number | null; target: number | null; good: Good | null; cargo: number; crew: number[]; timer: number; load: number;
-  /** Share of full speed right now, 0 to 1. Eases down behind ducks. */
+  /** Share of full speed right now, 0 to 1. Eases down behind the cow. */
   pace?: number;
   /** What the town paid for a supplier's load, for refunds. */
   value?: number;
@@ -135,7 +135,7 @@ export interface Transit {
 /** One ride, from getting on to getting off. */
 export interface Leg { line: number; from: number; to: number }
 
-export type SceneKind = 'busker' | 'ducks' | 'balloon';
+export type SceneKind = 'busker' | 'cow' | 'balloon';
 export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | null; until: number }
 
 export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean; /** A bigger order, which only comes to towns with a train station. */ rail?: boolean }
@@ -193,6 +193,8 @@ export interface GameState {
   version: number; seed: number; rng: number; nextId: number; rev: number;
   town: string; time: number; cash: number;
   weather: Weather; weatherUntil: number; rainedUntil: number;
+  /** The last rainbow, or the next one if the rain stopped at night. It only shows while the sun is out: see `rainbowNow`. */
+  rainbow?: { from: number; until: number; double?: boolean };
   /** Districts the town has the rights to, by id. */
   districts: string[];
   /** Blocks that have been developed, so they can be built on and have roads around them. */

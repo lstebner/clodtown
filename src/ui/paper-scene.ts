@@ -1,17 +1,17 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
+  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
   lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
-} from '../sim';
+type Scene } from '../sim';
 import { isPaused, ui } from './store';
-import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { ARC, arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { foldLake, foldMountain } from './paper-land';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { pride } from './vessels';
-import { KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { COW, KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldCow, foldCowHead, foldCowLeg, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -26,7 +26,7 @@ const LIGHTS = {
   night: { back: '#10304a', sun: '#8fa8ff', power: 0.75, sky: '#6474c8', ground: '#30336b', fill: 1.05 },
 };
 /** How much sun gets through, by weather. */
-const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, rain: 0.42, storm: 0.26, snow: 0.6 };
+const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, fog: 0.66, rain: 0.42, storm: 0.26, snow: 0.6 };
 /** Picture quality, best first. It steps down by itself if the device can't keep up. */
 const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
 
@@ -47,6 +47,10 @@ export interface Lens { ink: CanvasRenderingContext2D; aim: () => { x: number; z
 const BLIMP = { first: 45, rest: 200, cross: 34, high: 15 };
 /** How tall a hot air balloon is. */
 const BALLOON = 6.5;
+/** How many pieces a rainbow is drawn in. */
+const ARC_STEPS = 72;
+/** How much wider the second rainbow is. */
+const SECOND = 1.28;
 export class PaperScene {
   readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
   /** Where the camera is gliding to, if anywhere. */
@@ -59,6 +63,7 @@ export class PaperScene {
   private town = new T.Group(); private land = new T.Group(); private landKey = ''; private owned = ''; private felled: { mesh: T.Mesh; up: number }[] = []; private districts = new Map<string, { key: string; group: T.Group; /** Mountains, which fold down like buildings. */ hills: T.Mesh | null }>(); private wild: Landform[] = []; private entries = new Map<number, Entry>();
   private movers = new Map<string, Mover>(); private folded = new Map<string, Folded>(); private pictures = new Map<string, string>();
   private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
+  private fog = new T.Fog('#dfe7ea', 1e5, 2e5); private foggy = 0; private wisps: T.Mesh[] = []; private bow: { group: T.Group; arcs: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[]; grown: number; faded: number } | null = null;
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
   private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private busyUntil = 0; private low = 1; private snow = 0;
   private stops = new T.Group(); private stopsKey = ''; private lines = new T.Group(); private linesKey = ''; private dots: T.Object3D[] = [];
@@ -83,6 +88,8 @@ export class PaperScene {
     this.frames = { on: frame('#ffffff', 1), spot: frame('#ffc629', 1), hover: frame('#ffffff', 0.45) };
     this.ring = new T.Mesh(new T.RingGeometry(0.75, 1.05, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffc629' })); this.ring.visible = false; this.scene.add(this.ring);
     this.weather = this.makeWeather(); this.scene.add(this.weather);
+    // Always there, only too far off to see, because adding it later would mean building every material again.
+    this.scene.fog = this.fog;
     // Phones may drop the picture while the game is in the background. three.js rebuilds it, and it then needs drawing again.
     canvas.addEventListener('webglcontextrestored', () => { this.renderer.shadowMap.needsUpdate = true; this.wake(1000); });
     this.makeTable(); this.setQuality(0);
@@ -124,6 +131,58 @@ export class PaperScene {
     });
     const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3;
     return mesh;
+  }
+  /** Long strips of mist that drift between the buildings, cut like the clouds are. */
+  private makeWisps() {
+    const q = new Model(this.m.sheet); q.cut('cloud', 0, 0, 0, 1);
+    const g = q.done().cut!, m = new T.MeshBasicMaterial({ map: this.m.sheet.texture, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, fog: false });
+    return Array.from({ length: 14 }, () => { const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; this.scene.add(mesh); return mesh; });
+  }
+  /** Fog lies thicker the further off it is, and rolls in and out of the distance. */
+  private drawFog(s: GameState, n: number, dt: number, r: number) {
+    const want = s.weather === 'fog' ? 1 : 0;
+    // A town that opens in fog starts out in it.
+    this.foggy = this.fogFor === ui.game ? this.foggy + (want - this.foggy) * Math.min(1, dt * 0.5) : want; this.fogFor = ui.game;
+    const k = this.foggy, d = this.camera.position.distanceTo(PaperScene.v1.set(this.view.x, 0, this.view.z)), on = k > 0.01;
+    this.fog.near = on ? d * (0.72 + (1 - k) * 0.9) : 1e5; this.fog.far = on ? this.fog.near + d * 0.72 : 2e5; this.fog.color.set('#dde6ea').lerp(PaperScene.c1.set('#39456b'), n);
+    if (on && !this.wisps.length) this.wisps = this.makeWisps();
+    const t = uniforms.uTime.value, wide = r * 2.2;
+    this.wisps.forEach((q, i) => {
+      q.visible = on; if (!on) return;
+      const a = (i * 0.618) % 1, b = (i * 0.381 + 0.2) % 1, big = (r / 42) * (4 + (i % 4)), x = (((a * wide + t * (0.7 + (i % 3) * 0.35) - this.view.x) % wide) + wide) % wide;
+      q.position.set(this.view.x + x - wide / 2, 0.3 + (i % 3) * 0.9, this.view.z + (((b * wide - this.view.z) % wide) + wide) % wide - wide / 2);
+      q.rotation.y = this.view.turn; q.scale.set(big * 1.5, big * 0.8, 1);
+    });
+    if (on) { const m = this.wisps[0].material as T.MeshBasicMaterial; m.opacity = 0.38 * k; m.color.set('#ffffff').lerp(PaperScene.c1.set('#6a779c'), n); }
+  }
+  private fogFor: unknown;
+  /** Half a ring of card strips with a white border, drawn from left to right so that it can unroll. */
+  private makeArc(outer: number, colours: string[], opacity: number) {
+    const band = 0.024, rim = 0.009, rings: [number, number, string][] = [[outer, outer - rim, '#fffdf5'], ...colours.map((c, i): [number, number, string] => [outer - rim - i * band, outer - rim - (i + 1) * band, c]), [outer - rim - colours.length * band, outer - rim * 2 - colours.length * band, '#fffdf5']];
+    const pos: number[] = [], col: number[] = [], c = new T.Color();
+    for (let i = 0; i < ARC_STEPS; i++) for (const [a, b, paint] of rings) {
+      const at = (k: number, q: number) => { const u = Math.PI * (1 - k / ARC_STEPS); return [Math.cos(u) * q, Math.sin(u) * q, 0]; }; c.set(paint);
+      for (const p of [at(i, a), at(i, b), at(i + 1, a), at(i + 1, a), at(i, b), at(i + 1, b)]) { pos.push(...p); col.push(c.r, c.g, c.b); }
+    }
+    const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)).setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, fog: false }));
+    mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.userData = { opacity, each: rings.length * 6 };
+    return mesh;
+  }
+  /** Comes up wherever the player is looking, and then stays put in town. If they wander off until it is out of sight, it is waiting there too. */
+  private drawRainbow(s: GameState, dt: number, r: number) {
+    const q = rainbowNow(s);
+    if (!q && !this.bow) return;
+    this.bow ??= (() => { const group = new T.Group(), arcs = [this.makeArc(1, ARC, 0.68), this.makeArc(SECOND, [...ARC].reverse(), 0.36)]; group.add(...arcs); group.visible = false; this.scene.add(group); return { group, arcs, grown: 0, faded: 1 }; })();
+    const b = this.bow, v = this.view, g = b.group;
+    b.faded = q ? Math.max(0, b.faded - dt) : Math.min(1, b.faded + dt * 0.5); if (b.faded >= 1) { g.visible = false; b.grown = 0; return; }
+    if (!g.visible || Math.hypot(g.position.x - v.x, g.position.z - v.z) > r * 2.2 + g.scale.x) {
+      // Its top lands a little below the top of the screen, whatever the screen and the zoom.
+      const px = PITCH / v.unit, all = q?.double ? SECOND : 1, big = Math.min(this.width * 0.4, (this.height * 0.5) / Math.cos(v.tilt)) / all, foot = this.height * 0.3 - big * all * Math.cos(v.tilt), back = (foot * px) / Math.sin(v.tilt);
+      g.scale.setScalar(big * px); g.position.set(v.x - Math.sin(v.turn) * back, 0, v.z - Math.cos(v.turn) * back); b.grown = 0; g.visible = true;
+    }
+    b.grown = Math.min(1.4, b.grown + dt * 0.45); g.rotation.y = v.turn;
+    b.arcs.forEach((m, i) => { m.visible = !i || !!q?.double || (!q && m.visible); const k = Math.max(0, Math.min(1, b.grown - i * 0.4)); m.geometry.setDrawRange(0, Math.round((1 - (1 - k) ** 2) * ARC_STEPS) * m.userData.each); m.material.opacity = m.userData.opacity * (1 - b.faded); });
   }
   private fold(key: string, make: (m: Model) => unknown, seed = 1, dye?: Dye): Folded {
     let f = this.folded.get(key);
@@ -557,16 +616,30 @@ export class PaperScene {
   }
   private drawScenes(s: GameState, ease: number, now: number) {
     for (const c of s.scenes) {
+      if (c.kind === 'cow') { this.drawCow(c, ease, now); continue; }
       const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, c.kind === 'busker' ? 1.6 : 0, ease);
       if (!q.mesh) {
-        const f = this.fold(`scene${c.kind}`, (m) => c.kind === 'ducks' ? [1, 0.62, 0.62, 0.62].forEach((h, i) => m.cut('duck', -i * 0.95 - (i ? 0.2 : 0), 0, 0, h)) : c.kind === 'balloon' ? m.cut('balloon', 0, 0, 0, BALLOON) : m.cut('guitar', 0.05, 0.5, 0.14, 0.75).cut('note', -0.95, 1.5, 0, 0.75, { sway: 0.14 }).cut('note', 0.95, 1.9, 0, 0.6, { sway: 0.16 }));
+        const f = this.fold(`scene${c.kind}`, (m) => c.kind === 'balloon' ? m.cut('balloon', 0, 0, 0, BALLOON) : m.cut('guitar', 0.05, 0.5, 0.14, 0.75).cut('note', -0.95, 1.5, 0, 0.75, { sway: 0.14 }).cut('note', 0.95, 1.9, 0, 0.6, { sway: 0.16 }));
         q.mesh = this.mesh(f.cut, this.m.cut, this.scene)!;
       }
       const m = q.mesh;
-      // Ducks are drawn facing right, so turn them round when they walk left.
-      m.rotation.set(-0.25, this.view.turn, c.kind === 'ducks' ? Math.sin(now * 0.012) * 0.05 : 0, 'YXZ'); m.scale.x = c.kind === 'ducks' && Math.sin(q.turn) < -0.3 ? -1 : 1;
+      m.rotation.set(-0.25, this.view.turn, 0, 'YXZ');
       m.position.set(q.x, c.kind === 'balloon' ? 11 + Math.sin(now * 0.0007) * 0.7 : 0.03, q.z);
     }
+  }
+  /** The Rainbow Cow plods along, and looks round at whoever is watching. */
+  private drawCow(c: Scene, ease: number, now: number) {
+    const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, 0.9, ease);
+    if (!q.mesh) {
+      q.mesh = this.mesh(this.fold('cow', foldCow).card, this.m.lit, this.scene)!;
+      const head = this.mesh(this.fold('cow-head', foldCowHead).card, this.m.lit, q.mesh)!; head.position.set(0, ...COW.neck);
+      for (const [x, z, colour] of COW.legs) this.mesh(this.fold(`cow-leg${colour}`, (m) => foldCowLeg(m, colour)).card, this.m.lit, q.mesh)!.position.set(x, COW.hip, z);
+    }
+    const m = q.mesh, [head, ...legs] = m.children, step = isPaused() ? 0 : Math.sin(now * 0.006), look = Math.atan2(Math.sin(this.view.turn - q.turn), Math.cos(this.view.turn - q.turn));
+    m.position.set(q.x, 0.02 + Math.abs(step) * 0.05, q.z); m.rotation.set(0, q.turn, step * 0.025, 'YXZ'); m.scale.setScalar(Math.max(1.25, 150 / this.view.unit));
+    head.rotation.set(step * 0.04, Math.max(-1.1, Math.min(1.1, look)), 0, 'YXZ');
+    // Opposite corners step together.
+    legs.forEach((leg, i) => { leg.rotation.x = step * (i === 0 || i === 3 ? 0.4 : -0.4); });
   }
   private highlight(s: GameState) {
     const at = (m: T.Mesh, c: number, r: number, w = 1, h = 1) => { m.visible = true; m.position.set((c + w / 2) * PITCH, 0, (r + h / 2) * PITCH); m.scale.set((w * PITCH - 2.1) / 7.9, 1, (h * PITCH - 2.1) / 7.9); };
@@ -610,6 +683,7 @@ export class PaperScene {
     const wet = s.weather === 'rain' || s.weather === 'storm', w = this.weather.material.uniforms;
     this.weather.visible = wet || s.weather === 'snow'; w.snow.value = wet ? 0 : 1; w.at.value.set(this.view.x, 0, this.view.z); w.size.value = r * 2; w.turn.value = this.view.turn;
     this.weather.geometry.instanceCount = s.weather === 'storm' ? 420 : 260;
+    this.drawFog(s, n, dt, r); this.drawRainbow(s, dt, r);
   }
   private static c1 = new T.Color(); private static v1 = new T.Vector3();
 

@@ -2,7 +2,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { seedFrom, type Opening } from '../sim';
-import { Logo } from './Logo';
+import { GAME, STUDIO } from './brand';
+import { Cow } from './Cow';
 import { Icon, Pawn } from './icons';
 import { money, plural } from './bits';
 import { forgetTown, freeSlot, keepTown, keptTowns, lastTown, readFile, saveFile, SLOTS, type Kept, type Slot } from './saves';
@@ -80,17 +81,18 @@ export function TitleScreen() {
     addEventListener('keydown', keys); return () => removeEventListener('keydown', keys);
   });
   /** The mouse moves the figure too, so there is only ever one thing chosen. A list that opens under a mouse at rest doesn't count. */
-  const point = (e: PointerEvent) => { const q = e.pointerType === 'mouse' && !!(e.movementX || e.movementY) && (e.target as HTMLElement).closest<HTMLElement>('button[data-row]'); if (q && q !== document.activeElement && !document.activeElement?.matches('input')) q.focus({ preventScroll: true }); };
+  const point = (e: PointerEvent) => { const q = e.pointerType === 'mouse' && !!(e.movementX || e.movementY) && (e.target as HTMLElement).closest<HTMLElement>('button[data-row], a[data-row]'); if (q && q !== document.activeElement && !document.activeElement?.matches('input')) q.focus({ preventScroll: true }); };
   const seen = (e: FocusEvent) => { const n = Number((e.target as HTMLElement).closest<HTMLElement>('[data-slot]')?.dataset.slot); if (n && kept[n - 1]?.about) setPointed(n as Slot); };
 
   return <main class={`title ${view} ${ui.leaving ? 'leaving' : ''}`} ref={box} inert={!!ui.leaving} onPointerMove={point} onFocusIn={seen}>
-    <Logo />
+    <GAME.Logo />
     <input type="file" ref={file} hidden accept=".json,application/json" onChange={(e) => { const q = e.currentTarget; void take(q.files?.[0]); q.value = ''; }} />
     {view === 'menu' && <nav class="choices" key="menu" aria-label="Main menu">
       {note && <p class="note" role="status">{note}</p>}
       {last && latest && <Strip row={0} first kind="big" go={() => open(last)}><b>Continue</b><small>{latest.town}, level {latest.level}</small></Strip>}
       <span data-to="new" class="wrap"><Strip row={1} first={!latest} kind={latest ? '' : 'big'} go={start}><b>New town</b></Strip></span>
       <span data-to="towns" class="wrap"><Strip row={2} go={() => (any ? to('towns') : file.current!.click())}><b>{any ? 'Load a town' : 'Import a town'}</b></Strip></span>
+      <div class="foot"><span data-to="studio" class="wrap"><Strip row={3} kind="small" go={() => to('studio')}><Cow width={42} /> About {STUDIO.name}</Strip></span></div>
     </nav>}
     {view === 'towns' && <section class="choices" key="towns" aria-label="Your towns">
       <h2>Your towns</h2>
@@ -99,6 +101,7 @@ export function TitleScreen() {
       <div class="foot"><Strip row={9} kind="small" go={back}>Back</Strip><Strip row={9} col={1} kind="small" go={() => (freeSlot() ? file.current!.click() : setNote(FULL))}><Icon of="import" size={17} /> Import a town</Strip></div>
     </section>}
     {view === 'new' && <Founding key="new" names={kept.flatMap((k) => (k?.about ? [k.about.town] : []))} back={back} full={() => to('towns', FULL)} />}
+    {view === 'studio' && <About key="studio" back={back} />}
   </main>;
 }
 
@@ -117,6 +120,18 @@ function Doomed({ k, yes, no }: { k: Kept; yes: () => void; no: () => void }) {
   const pop = k.about?.pop ?? 0;
   return <div class="doomed" role="alertdialog" aria-label={`Delete ${k.about?.town ?? 'this town'}?`}><b>Bulldoze {k.about?.town ?? `town ${k.slot}`}?</b><p>{pop ? `${plural(pop, 'resident')} and every last building, gone for good.` : 'It will be gone for good.'}</p>
     <div><button type="button" data-row={k.slot} data-col={0} data-first onClick={no}>Keep it</button><button type="button" class="danger" data-row={k.slot} data-col={1} onClick={yes}>Delete forever</button></div></div>;
+}
+
+/** Who made the game, and where to find their others. */
+function About({ back }: { back: () => void }) {
+  return <section class="choices credits" aria-label={`About ${STUDIO.name}`}>
+    <Cow width={230} />
+    <h2>{STUDIO.name}</h2>
+    <p>{GAME.name} is a {STUDIO.name} game.</p>
+    <h3>More from the herd</h3>
+    <div class="games">{STUDIO.games.map((g, i) => <a key={g.url} class="strip" href={g.url} target="_blank" rel="noopener noreferrer" data-row={i} data-col={0}><b>{g.name}</b><small>{g.text}</small></a>)}</div>
+    <div class="foot"><Strip row={9} first kind="small" go={back}>Back</Strip></div>
+  </section>;
 }
 
 const OPENINGS: [Opening, string, string][] = [['fresh', 'From scratch', 'Four founders and their tents'], ['settled', 'Head start', 'A farm and some apartments']];

@@ -1,9 +1,9 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { drawOffer, paySponsors } from './cards';
-import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
+import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER, RAINBOW_LUCK } from './config';
 import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
-import { menuNight, pitchIdeas } from './ideas';
+import { hash, menuNight, pitchIdeas } from './ideas';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { bankNight, canBorrow, isBehind } from './bank';
@@ -13,14 +13,15 @@ import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, rainbowNow, streetName, sunOf } from './util';
 
 // ---- weather
+/** Fog takes some of the cloudy days in spring and autumn, so those are no wetter than before. */
 function nextWeather(s: GameState) {
   const odds: Record<string, [Weather, number][]> = {
-    spring: [['clear', 4], ['cloudy', 3], ['rain', 3]],
+    spring: [['clear', 4], ['cloudy', 1.8], ['fog', 1.2], ['rain', 3]],
     summer: [['clear', 7], ['cloudy', 2], ['rain', 1], ['storm', 1]],
-    autumn: [['clear', 3], ['cloudy', 4], ['rain', 3], ['storm', 1]],
+    autumn: [['clear', 3], ['cloudy', 2.4], ['fog', 1.6], ['rain', 3], ['storm', 1]],
     winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
   };
   const table = odds[seasonOf(s.time)];
@@ -29,6 +30,20 @@ function nextWeather(s: GameState) {
   s.weather = table.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'clear';
   s.weatherUntil = s.time + randInt(s, 180, s.weather === 'clear' ? 900 : 480);
   if ((was === 'rain' || was === 'storm') && s.weather !== 'rain' && s.weather !== 'storm') s.rainedUntil = s.time + 360;
+  // The sun coming out soon after rain brings a rainbow. If it is dark by then, it waits for the morning.
+  // Whether it is double comes from the seed and the time, so that it takes nothing from the luck everything else runs on.
+  delete s.rainbow;
+  if (s.weather === 'clear' && s.rainedUntil > s.time) {
+    const m = minuteOf(s.time), sun = sunOf(s.time), from = m >= sun.rise && m < sun.set - 60 ? s.time : s.time - m + (m < sun.rise ? 0 : DAY) + sun.rise + RAINBOW_LUCK.dawn;
+    s.rainbow = { from, until: from + RAINBOW_LUCK.lasts, ...(hash(`${s.seed}:rainbow:${from}`) < RAINBOW_LUCK.double && { double: true }) };
+  }
+}
+/** Tells the town when one comes out. */
+function noticeRainbow(s: GameState, emit: Emit) {
+  const q = rainbowNow(s);
+  if (!q || s.time !== q.from) return;
+  log(s, q.double ? 'A double rainbow! All the way across the sky!' : "The rain has stopped, and there's a rainbow over town.", 'good');
+  if (q.double) emit({ type: 'toast', text: 'Whoa, a double rainbow!', mood: 'good' });
 }
 
 // ---- rating
@@ -115,7 +130,8 @@ function owned(s: GameState) {
   const at = cellPos(pick(s, cells));
   return { x: at.c, y: at.r + 1 };
 }
-export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'ducks' | 'balloon') {
+const COW_SPEED = WALK_SPEED * 0.4;
+export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'cow' | 'balloon') {
   if (kind === 'bus') {
     const id = s.nextId++, pos = { ...GATE };
     s.vehicles[id] = { id, kind: 'bus', home: 0, state: 'toDest', pos, trip: makeTrip(s, pos, owned(s), DRIVE_SPEED), job: null, target: null, good: null, cargo: 0, crew: [], timer: 0, load: randInt(s, 7, 13) };
@@ -124,10 +140,10 @@ export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'ducks' | 'bal
     const pos = owned(s);
     s.scenes.push({ id: s.nextId++, kind, pos, trip: null, until: s.time + 240 });
     log(s, `A busker is setting up on the corner of ${streetName(s, pos.y)} and ${avenueName(s, pos.x)}.`, 'good');
-  } else if (kind === 'ducks') {
+  } else if (kind === 'cow') {
     const a = owned(s), b = owned(s);
-    s.scenes.push({ id: s.nextId++, kind, pos: a, trip: makeTrip(s, a, b, WALK_SPEED * 0.4), until: s.time + 400 });
-    log(s, `A family of ducks is waddling along ${streetName(s, a.y)}. Trucks will wait.`, 'meh');
+    s.scenes.push({ id: s.nextId++, kind, pos: a, trip: makeTrip(s, a, b, COW_SPEED), until: s.time + 400 });
+    log(s, `The Rainbow Cow is out for a wander near ${streetName(s, a.y)}. Trucks will wait.`, 'good');
   } else {
     const b = townBounds(s), y = b.r0 + rand(s) * (b.r1 - b.r0);
     const pts = [{ x: -1, y }, { x: b.c1 + 1, y: clamp(y + rand(s) * 3 - 1.5, b.r0, b.r1) }];
@@ -137,7 +153,8 @@ export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'ducks' | 'bal
 }
 function updateScenes(s: GameState) {
   for (const q of s.scenes) {
-    if (q.trip) { if (advance(q)) q.until = s.time; }
+    // The cow has nowhere to be, so she picks another corner until she has had enough.
+    if (q.trip && advance(q)) { if (q.kind === 'cow') q.trip = makeTrip(s, q.pos, owned(s), COW_SPEED); else q.until = s.time; }
     if (q.kind === 'busker') for (const p of index(s).people) {
       if (p.trip && Math.abs(p.pos.x - q.pos.x) + Math.abs(p.pos.y - q.pos.y) < 0.5) {
         p.fun = Math.max(0, p.fun - 1.2); p.happiness = Math.min(100, p.happiness + 0.15);
@@ -246,13 +263,14 @@ function hourly(s: GameState, emit: Emit) {
   if (h === 10) sendCritic(s);
   if (h === 9 && s.orders.length < (hasStation(s) ? 3 : 2) && rand(s) < 0.4) offerOrder(s);
   if (h >= 9 && h <= 17 && rand(s) < 0.09 && !s.scenes.length) {
-    const kinds = ['busker', 'ducks', 'balloon', ...(s.rating > 45 ? ['bus', 'bus'] : [])] as const;
+    const kinds = ['busker', 'cow', 'balloon', ...(s.rating > 45 ? ['bus', 'bus'] : [])] as const;
     startEvent(s, pick(s, kinds) as 'bus');
   }
 }
 
 export function updateTown(s: GameState, emit: Emit) {
   if (s.time >= s.weatherUntil) nextWeather(s);
+  noticeRainbow(s, emit);
   updateScenes(s);
   updateTravel(s, emit);
   if (s.time % 10 === 0) { checkGoals(s, emit);

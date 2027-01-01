@@ -490,6 +490,12 @@ function migrate10(s: GameState) {
   s.wild = layLand(s, DISTRICTS.map((d) => d.id).filter((id) => !s.districts.includes(id) && !s.owned.some((own, i) => own && districtAt(cellPos(i).c, cellPos(i).r)?.id === id)));
 }
 
+/** Version 12 put the Rainbow Cow on the streets in place of the ducks. Any that are out for a walk right now turn into her. */
+function migrate11(s: GameState) {
+  s.version = 12;
+  for (const q of s.scenes) if ((q.kind as string) === 'ducks') q.kind = 'cow';
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -516,6 +522,7 @@ export class Game {
       if (s?.version === 8) migrate8(s);
       if (s?.version === 9) migrate9(s);
       if (s?.version === 10) migrate10(s);
+      if (s?.version === 11) migrate11(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

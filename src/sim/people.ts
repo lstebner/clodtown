@@ -507,7 +507,7 @@ export function expectedVisitors(s: GameState): number {
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
   n += (s.rating / 100) * 7 * index(s).structures.reduce((k, x) => k + (x.def === 'statue' && isTop(x) && isUsable(x) ? 1 : 0), 0);
   n *= pull(s) * classicPull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
-  n *= { clear: 1.1, cloudy: 1, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
+  n *= { clear: 1.1, cloudy: 1, fog: 0.9, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
   if ((s.reviewUntil ?? 0) > s.time) n *= 1.4;
   return s.festivalUntil > s.time ? n * 2.2 : n;
 }

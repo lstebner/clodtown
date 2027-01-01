@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, wildAt, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
+  rainbowNow,
 } from '../sim';
 import { Dish } from './dishes';
 import { Icon } from './icons';
 import { pride } from './vessels';
-import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
+import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -338,7 +339,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
         <Lines />
         <div class="gate" style={{ top: `calc(var(--u) * ${3 - b.r0 + ROAD / 2})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
         <div class="movers" ref={over} aria-hidden="true" />
-        <div class="sky" aria-hidden="true" />
+        <div class="sky" aria-hidden="true">{rainbowNow(s) && <div class="arcs">{[0, 1].slice(0, rainbowNow(s)!.double ? 2 : 1).map((k) => <svg key={k} class={`arc ${k ? 'second' : ''}`} viewBox="0 0 200 104">{(k ? [...ARC].reverse() : ARC).map((c, i) => <path key={c} d={`M${6 + i * 4} 104a${94 - i * 4} ${94 - i * 4} 0 0 1 ${188 - i * 8} 0`} fill="none" stroke={c} stroke-width="4.200" />)}</svg>)}</div>}</div>
       </div>
     </div>
   );

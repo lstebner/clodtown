@@ -5,6 +5,8 @@
 .title h1 { margin: 0; }
 .logo { flex: none; width: clamp(300px, 31vw, 470px); filter: drop-shadow(0 12px 10px #0006); transition: width .35s cubic-bezier(.3, 1.2, .5, 1); } .logo svg { width: 100%; height: auto; overflow: visible; }
 .title:not(.menu) .logo { width: clamp(190px, 17vw, 250px); }
+/* Farmhand's is nearly as tall as it is wide, so it has to fit the height as well */
+.logo.farmhand { width: clamp(250px, min(29vw, 44vh), 440px); } .title:not(.menu) .farmhand { width: clamp(150px, 14vw, 210px); }
 /* each letter folds up from its foot, like the buildings do */
 .letter { transform-box: fill-box; transform-origin: 50% 100%; animation: unfold .7s calc(var(--i) * .07s + .1s) cubic-bezier(.25, 1.6, .5, 1) backwards; } @keyframes unfold { from { transform: scaleY(0) skewX(-14deg); } }
 
@@ -35,6 +37,11 @@
 .founding .strip.small:focus-visible, .founding .main:focus-visible, .openings button:focus-visible, .doomed button:focus-visible, .tools button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: none !important; }
 .wide-btn.quit { margin: 12px 0 0; } .seed { user-select: all; }
 
+/* who made it: the cow stands on top of her card */
+.credits { margin-top: 110px; padding: 18px 24px 22px; gap: 10px; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 7px #fff7e2, 0 16px 30px #0007; } .credits .cow { margin: -142px auto -6px; filter: drop-shadow(0 5px 4px #0004); } .credits h2 { color: inherit; text-shadow: none; font-size: 36px; text-align: center; } .credits p { margin: 0 0 6px; text-align: center; text-wrap: balance; font-size: 17px; }
+.credits h3 { margin: 4px 0 0; } .games { display: grid; gap: 12px; } .credits a { text-decoration: none; background: var(--slot); box-shadow: 0 4px 0 #bfa978; } .credits a:hover { background: #f5e8c8; } .credits a:focus { background: var(--line); } .credits a b { font-size: 21px; } .credits .strip.small { background: var(--slot); box-shadow: 0 3px 0 #bfa978; } .credits .strip.small:focus { background: var(--line); }
+.menu .strip.small { justify-self: start; gap: 7px; padding: 5px 15px 4px 12px; font-size: 16px; white-space: nowrap; } .menu .foot { gap: 9px; } a.strip { text-decoration: none; }
+
 /* into the game: the menu leaves the way it came, and everything else drops in from the edges */
 .title.leaving { pointer-events: none; } .title.leaving::before { animation: fade .5s both; } .title.leaving .choices { animation: slide-out .36s cubic-bezier(.6, -.2, .8, .4) both; } .title.leaving .logo { animation: lift .46s .06s cubic-bezier(.6, -.2, .8, .4) both; } .title.leaving .letter { animation: none; }
 @keyframes fade { to { opacity: 0; } } @keyframes slide-out { to { transform: translateX(calc(-100% - 180px)); } } @keyframes lift { to { transform: translateY(calc(-100% - 50vh)); } }
@@ -45,14 +52,17 @@
 @media (max-width: 600px), (max-width: 860px) and (orientation: portrait) {
   .title { justify-content: space-between; align-items: center; gap: 14px; padding: calc(22px + var(--top)) 18px calc(26px + var(--foot)); overflow-y: auto; } .title::before { position: fixed; background: linear-gradient(#0d2b3380, #0d2b3300 34%, #0d2b3300 52%, #0d2b3399); }
   .logo { width: min(74vw, 340px); } .title:not(.menu) .logo { width: min(44vw, 200px); } .choices, .menu .choices, .choices:has(.lot-row) { width: min(400px, 100%); gap: 12px; animation-name: climb-in; } @keyframes climb-in { from { transform: translateY(60px); opacity: 0; } }
-  .menu .strip { text-align: center; } .strip:focus { transform: none; } .cursor { left: 16px; } .towns .cursor { display: none; } .founding { padding: 16px 18px 18px; } .lot-row { gap: 10px; } .strip.town > span { gap: 0 11px; font-size: 14px; }
+  .menu .strip { text-align: center; } .menu .foot { justify-content: center; } .strip:focus { transform: none; } .cursor { left: 16px; } .towns .cursor { display: none; } .founding { padding: 16px 18px 18px; } .lot-row { gap: 10px; } .strip.town > span { gap: 0 11px; font-size: 14px; }
   .title.leaving .choices { animation-name: sink; } @keyframes sink { to { transform: translateY(calc(100% + 60px)); } }
 }
+/* a short phone: her card takes the logo's place */
+@media (max-width: 600px) and (max-height: 760px) { .title.studio .logo { display: none; } .title.studio { justify-content: flex-end; } }
 /* a phone on its side */
 @media (max-height: 500px) and (orientation: landscape) and (min-width: 601px) {
   .title { flex-direction: row; align-items: center; justify-content: flex-start; gap: 64px; padding: 12px 24px 12px calc(28px + env(safe-area-inset-left, 0px)); } .logo { width: 34vw; } .title:not(.menu) .logo { width: 20vw; } .title:not(.menu) { gap: 30px; } .choices { gap: 9px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 8px; scrollbar-width: none; } .menu .choices { overflow: visible; width: 270px; }
+  .credits { margin: 0; padding: 14px 20px 16px; overflow: visible; } .credits .cow { display: none; } .games { grid-template-columns: 1fr 1fr; }
   .choices h2 { font-size: 22px; } .strip.big { padding: 9px 20px 7px; } .strip.big b { font-size: 27px; } .strip b { font-size: 21px; } .towns .cursor { display: none; } .founding { padding: 12px 18px 14px; } .tools { grid-auto-flow: column; } .strip.town { padding: 7px 14px 6px; } .strip.town b { font-size: 19px; }
 }
 /* a short window: everything a size down, so the menu is never cut off */
-@media (min-height: 501px) and (max-height: 720px) and (min-width: 861px) { .title { gap: 16px; } .logo { width: 300px; } .title:not(.menu) .logo { width: 150px; } .choices { gap: 11px; } .strip.town { padding: 7px 14px 6px; } .founding { padding: 14px 20px 16px; } }
+@media (min-height: 501px) and (max-height: 720px) and (min-width: 861px) { .title { gap: 16px; } .logo { width: 300px; } .title:not(.menu) .logo { width: 150px; } .choices { gap: 11px; } .strip.town { padding: 7px 14px 6px; } .founding { padding: 14px 20px 16px; } .logo.farmhand { width: 270px; } .title:not(.menu) .farmhand { width: 150px; } .credits { margin-top: 64px; padding: 14px 20px 16px; } .credits .cow { width: 150px; height: 96px; margin-top: -88px; } .credits .strip { padding-block: 8px 6px; } }
 @media (prefers-reduced-motion: reduce) { .stage { transition: none; } }

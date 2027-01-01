@@ -1,6 +1,6 @@
 /** What floats over the town: the sign, what people are saying, money, time and the buttons for everything else. */
 import { useEffect, useRef } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideSteps, index, isBehind, levelProgress, minuteOf, owed, sunOf, type GameState } from '../sim';
+import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState } from '../sim';
 import { WEATHER, nightness } from './theme';
 import { DECKS, answer, deckOf, saying } from './decks';
 import { isCalm, isPhone, isShort, send, set, showCard, ui, useUi, type Board } from './store';
@@ -51,17 +51,19 @@ export function Guide() {
 
 /** Sky, sun or moon, and weather, in a round window. */
 function Dial() {
-  const s = st(), day = sunOf(s.time), m = minuteOf(s.time), up = m >= day.rise && m < day.set, f = up ? (m - day.rise) / (day.set - day.rise) : ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise), n = nightness(s.time), w = s.weather;
-  return <svg class="dial" aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill={`color-mix(in srgb, ${w === 'clear' || w === 'snow' ? '#58b4dc' : '#8fa6b5'}, #26356b ${Math.round(n * 100)}%)`} />
+  const s = st(), day = sunOf(s.time), m = minuteOf(s.time), up = m >= day.rise && m < day.set, f = up ? (m - day.rise) / (day.set - day.rise) : ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise), n = nightness(s.time), w = s.weather, bow = rainbowNow(s);
+  return <svg class="dial" aria-hidden="true" viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill={`color-mix(in srgb, ${w === 'clear' || w === 'snow' ? '#58b4dc' : w === 'fog' ? '#b9c6cd' : '#8fa6b5'}, #26356b ${Math.round(n * 100)}%)`} />
     <circle cx={(8 + f * 44).toFixed(1)} cy={(36 - Math.sin(f * Math.PI) * 22).toFixed(1)} r="9" fill={up ? '#ffc629' : '#fff3c4'} />
-    {w !== 'clear' && <path d="M14 34a8 8 0 0 1 3-15 11 11 0 0 1 21-1 8 8 0 0 1 4 16z" fill={w === 'storm' ? '#5d6878' : '#fffdf5'} />}
+    {bow && ['#d9534a', '#f6cf4f', '#4a86cf'].map((c, i) => <circle key={c} cx="30" cy="50" r={25 - i * 3.5} fill="none" stroke={c} stroke-width="3.500" />)}
+    {w === 'fog' && <path d="M10 25h28M18 33h34M8 41h30" stroke="#fffdf5" stroke-width="5" stroke-linecap="round" />}
+    {w !== 'clear' && w !== 'fog' && <path d="M14 34a8 8 0 0 1 3-15 11 11 0 0 1 21-1 8 8 0 0 1 4 16z" fill={w === 'storm' ? '#5d6878' : '#fffdf5'} />}
     {(w === 'rain' || w === 'storm') && <path d="M20 37l-3 7M29 37l-3 7M38 37l-3 7" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" />}{w === 'storm' && <path d="M31 30l-6 9h5l-2 8 8-11h-5l3-6z" fill="#ffd24a" />}{w === 'snow' && <path d="M19 41h.1M28 45h.1M37 41h.1M33 38h.1" stroke="#fff" stroke-width="5" stroke-linecap="round" />}
     <ellipse cx="30" cy="60" rx="34" ry="14" fill={`color-mix(in srgb, ${calendar(s.time).season === 'winter' ? '#e8f1f3' : '#62a846'}, #16264a ${Math.round(n * 45)}%)`} /></svg>;
 }
 /** Money and the time. */
 export function Puck() {
   const s = useUi().game.state, c = calendar(s.time);
-  return <div class="puck glass" title={`${WEATHER[s.weather]}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{owed(s) > 0 && <small class="owes">owes {money(owed(s))}</small>}</span></div>;
+  return <div class="puck glass" title={`${WEATHER[s.weather]}${rainbowNow(s) ? ', with a rainbow' : ''}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{owed(s) > 0 && <small class="owes">owes {money(owed(s))}</small>}</span></div>;
 }
 
 const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge === '!' ? `${label}, needs attention` : badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;

@@ -355,9 +355,13 @@ export const GOOD_COLOR: Record<Good, string> = {
   mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', clothes: '#4d7fd6',
 };
 export const SCENE: Record<SceneKind, string> = {
-  busker: '♪ \\o/ ♪', ducks: '>o) >o >o >o', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
+  busker: '♪ \\o/ ♪', cow: '        (__)\n /------(oo)\n/ |    |(..)\n* ||--||', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
 };
-export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', storm: 'Storm', snow: 'Snow' };
+/** The Rainbow Cow, in paper colours. Her stripes run from tail to nose. */
+export const RAINBOW = { orange: '#ee8d3c', yellow: '#f6cf4f', green: '#72bd62', cyan: '#56c5d8', blue: '#4a86cf', indigo: '#3f45a8', violet: '#9b57c9', black: '#33283a', pink: '#f4b0b4', paper: '#fffdf5', edge: '#d9c595' };
+/** The rainbow in the sky, from the outside in. */
+export const ARC = ['#d9534a', RAINBOW.orange, RAINBOW.yellow, RAINBOW.green, RAINBOW.blue, RAINBOW.violet];
+export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', storm: 'Storm', snow: 'Snow' };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
 /** Natural lakes and mountains on the classic map, two of each. */
 export const LAND_ART: Record<LandformKind, string[]> = {
