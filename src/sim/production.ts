@@ -137,7 +137,7 @@ export function updateStructures(s: GameState, emit: Emit) {
       if (!x.workLeft) finishUpgrade(s, x, emit);
     }
     // Statues and monuments are stone and bronze, so they never burn.
-    if (canBurn && !isShut(x) && !isCamp(x) && !defOf(x).auraUp && s.weather !== 'rain' && rand(s) < 0.012 / DAY && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
+    if (canBurn && !isShut(x) && !isCamp(x) && !defOf(x).auraUp && s.weather !== 'rain' && rand(s) < (0.012 / DAY) * mod(s, 'fire') && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
       x.fire = 1;
       log(s, `Fire at ${x.name} on ${streetName(s, x.r + 1)}!`, 'bad');
       emit({ type: 'toast', text: `Fire at ${x.name}!`, mood: 'bad' });
@@ -146,7 +146,7 @@ export function updateStructures(s: GameState, emit: Emit) {
     if (x.farm) updateFarm(s, x, emit);
     else if (defOf(x).recipe) updateFactory(s, x);
     sellPower(s, x);
-    if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6, 0, 100);
+    if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6 * mod(s, 'litter'), 0, 100);
     if (!s.unlocked.includes('dump')) x.trash = Math.min(x.trash, 40);
   }
 }

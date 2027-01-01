@@ -126,7 +126,7 @@ export function checkIn(s: GameState, p: Person, x: Structure, emit: Emit) {
   p.wallet -= rate; s.stats.sales += rate;
   earn(s, rate, x);
   emit({ type: 'cash', at: doorOf(x), amount: rate });
-  x.today.visits++; x.trash = Math.min(100, x.trash + 0.8);
+  x.today.visits++; x.trash = Math.min(100, x.trash + 0.8 * mod(s, 'litter'));
   p.happiness = Math.max(0, Math.min(100, p.happiness + 3 + x.level * 2 - (dear ? 6 : 0)));
   if (dear && rand(s) < 0.4) think(s, p, `${x.name} is pricey.`, 'bad', `price-${x.id}`);
   const m = minuteOf(s.time);

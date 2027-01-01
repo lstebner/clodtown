@@ -6,7 +6,8 @@ import {
 } from '../sim';
 import { isPaused, ui } from './store';
 import { LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
-import { LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
+import { NOTABLE_IDS } from './notables';
+import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { KART, TURBINES, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
@@ -437,15 +438,15 @@ export class PaperScene {
     if (step) (mesh.geometry.attributes.stride as T.InstancedBufferAttribute).setXY(i, step[0], step[1]);
   }
   private drawPeople(s: GameState, ease: number, now: number) {
-    const { first: { w, h }, across } = this.m.sheet.people, reach = this.reach() * 1.5, max = this.people.instanceMatrix.count;
+    const { first: { w, h }, across, stars } = this.m.sheet.people, reach = this.reach() * 1.5, max = this.people.instanceMatrix.count;
     // Far away, people are drawn a little larger so they can still be seen.
     const size = Math.max(1, 10 / ((1.75 * this.view.unit) / PITCH)); let n = 0, bikes = 0;
     this.walkers = [];
     /** `way` is where they are heading, if anywhere. Those going away from the camera are seen from behind. */
     const show = (p: Person, x: number, y: number, z: number, moving: boolean, way?: number, k = 1) => {
       if (n >= max || Math.abs(x - this.view.x) > reach || Math.abs(z - this.view.z) > reach) return;
-      const star = p.star || p.critic ? 1.22 : 1, back = way !== undefined && Math.cos(way - this.view.turn) < -0.35 ? 4 : 0;
-      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h]);
+      const star = p.star || p.critic ? 1.22 : 1, back = way !== undefined && Math.cos(way - this.view.turn) < -0.35 ? 4 : 0, who = p.star ? NOTABLE_IDS.indexOf(p.star) : -1;
+      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, who < 0 ? [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h] : [(stars + (who % STAR_ROW)) * w, -(Math.floor(who / STAR_ROW) + back) * h]);
       this.walkers.push({ id: p.id, x, y: y + 0.9 * size, z });
     };
     const inside = new Map<number, number>(), queues = new Map<number, number>();

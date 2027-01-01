@@ -1,12 +1,13 @@
+import { NOTABLE_IDS, notablePieces } from '../src/ui/notables';
 import { describe, expect, it } from 'vitest';
-import { STRUCTURE_LIST, type Farm, type Good } from '../src/sim';
+import { CARDS, STRUCTURE_LIST, type Farm, type Good } from '../src/sim';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
 import { paintable } from '../src/ui/theme';
 import { foldField, foldSite, foldStructure, foldVehicle, hasRecipe, rowsOf } from '../src/ui/paper-models';
 
 // Drawing the real sheet of cut-outs needs a browser. Here every cut-out is a plain square.
 const square = { u: 0, v: 0, w: 0.1, h: 0.1, ratio: 1 };
-const sheet = { cells: new Proxy({}, { get: () => square }), people: { first: square, across: 1 } } as unknown as Sheet;
+const sheet = { cells: new Proxy({}, { get: () => square }), people: { first: square, across: 1, stars: 2 } } as unknown as Sheet;
 const fold = (make: (m: Model) => unknown) => { const m = new Model(sheet, dice(4)); make(m); return m.done(); };
 /** Checks that a model is made of real numbers, and stays on its own block. */
 function check(name: string, f: ReturnType<typeof fold>, mayBeEmpty = false) {
@@ -54,4 +55,9 @@ describe('papercraft', () => {
     for (const stage of ['waiting', 'ready', 'working'] as const) check(stage, fold((m) => foldSite(m, stage, 6)));
     for (const kind of ['truck', 'garbage', 'fire', 'bus', 'train', 'plane', 'kart'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
   });
+});
+
+it('every notable person has a look of their own, from the front and behind', () => {
+  expect([...NOTABLE_IDS].sort()).toEqual(CARDS.filter((c) => c.person).map((c) => c.id).sort());
+  for (const back of [false, true]) expect(new Set(NOTABLE_IDS.map((id) => JSON.stringify(notablePieces(id, back)))).size).toBe(NOTABLE_IDS.length);
 });

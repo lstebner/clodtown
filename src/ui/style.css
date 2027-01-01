@@ -230,6 +230,22 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
 .pic { display: block; object-fit: contain; } .option .pic { flex: none; width: 84px; height: auto; align-self: stretch; object-fit: cover; background: linear-gradient(#cfe5e2, #b4d3cd); } .plate:has(.pic) { padding: 4px; background: linear-gradient(#d5e8e6, #aecfc9); } .plate .pic { width: 100%; max-width: 270px; }
 .card .pic { width: 100%; height: 132px; border-radius: 7px; background: linear-gradient(#e4f0ee, #bcd8d3); }
 
+/* notable people: their portraits, and the board their stamps go on */
+.portrait { display: block; width: 100%; height: 100%; } .portrait.hidden { color: #a9b8ae; }
+.card .who-pic { display: block; height: 116px; border-radius: 7px; background: #fff; padding-top: 6px; overflow: hidden; }
+.face.notable { overflow: hidden; background: var(--c); border-color: #fff; outline: 2px solid var(--c); } .face .portrait { transform: scale(1.25) translateY(1px); }
+dialog.stamps { width: min(620px, calc(100vw - 32px)); padding-bottom: 0; overflow-x: hidden; }
+.board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px 8px; margin: 0 -8px 14px; padding: 14px 10px 10px; border-radius: 10px; background: #efe4cb; box-shadow: inset 0 0 0 2px #d9c9a3; }
+.slot { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 0; border: 0; background: none; border-radius: 8px; } .slot small { font-weight: 700; line-height: 1.15; text-align: center; font-size: 13px; } .slot.unknown small { color: var(--soft); }
+.stamp { position: relative; display: block; width: 84px; height: 94px; padding: 8px; background: #fffdf5; rotate: var(--lean); filter: drop-shadow(0 2px 2px #0004); transition: scale .15s;
+  -webkit-mask: linear-gradient(#000 0 0) center / calc(100% - 9px) calc(100% - 9px) no-repeat, radial-gradient(circle 2.8px, #0000 94%, #000) -4px -4px / 8px 8px round; mask: linear-gradient(#000 0 0) center / calc(100% - 9px) calc(100% - 9px) no-repeat, radial-gradient(circle 2.8px, #0000 94%, #000) -4px -4px / 8px 8px round; }
+.stamp .portrait { background: var(--k); } .stamp i { position: absolute; right: 11px; top: 9px; font: 700 12px var(--mono); color: #0009; }
+.unknown .stamp { background: none; border: 2px dashed #b9a87f; border-radius: 4px; rotate: none; filter: none; -webkit-mask: none; mask: none; } .unknown .portrait { background: none; color: #d3c5a0; } .unknown .stamp i { color: #7d6f4c; }
+.gone .stamp { filter: grayscale(.8) opacity(.6); } .slot:hover .stamp { scale: 1.04; } .slot[aria-pressed=true] .stamp { scale: 1.08; } .slot[aria-pressed=true] small { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.fresh .stamp { animation: press .7s .35s cubic-bezier(.5, 0, .9, .6) backwards; } .fresh small { animation: fade .3s 1s backwards; }
+@keyframes press { from { transform: translateY(-50px) scale(2.3) rotate(14deg); opacity: 0; } 55% { opacity: 1; } 70% { transform: scale(.9); } 84% { transform: scale(1.05); } to { transform: none; } } @keyframes fade { from { opacity: 0; } }
+.about { min-height: 84px; margin-bottom: 8px; } .about p { margin: 0; } .about b { font-size: 17px; } .stamps .acts { display: flex; gap: 8px; }
+
 /* buses and the subway */
 .layers { position: absolute; top: 10px; right: 12px; z-index: 4; display: flex; gap: 2px; padding: 3px; background: var(--sign-deep); border-radius: 9px; box-shadow: 0 2px 8px #0005; }
 .layers button { border: 0; background: none; color: #fff; font-weight: 700; padding: 6px 12px 4px; } .layers [aria-pressed=true] { background: var(--line); color: var(--ink); }
@@ -287,6 +303,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
   .tag.loud:not(.name-tag):not(.corner) { padding: 4px 9px 3px; }
   .hand { grid-template-columns: 1fr; gap: 10px; margin: 10px 0 4px; } .card { display: grid; grid-template-columns: 104px 1fr; gap: 1px 12px; padding: 9px; align-content: center; } .card pre { grid-row: 1 / 4; grid-column: 1; height: 88px; font-size: 11px; } .card small, .card b, .card span { grid-column: 2; } .card small { align-self: end; } .card b { font-size: 18px; } .card span { font-size: 14px; line-height: 1.3; }
   .plot text { font-size: 14px; }
+  .board { gap: 9px 4px; padding: 11px 6px 8px; } .stamp { width: 70px; height: 78px; padding: 7px; } .stamp i { right: 9px; top: 7px; } .slot small { font-size: 12px; } .card .who-pic { grid-row: 1 / 4; grid-column: 1; height: 88px; } dialog.stamps { padding-bottom: 0; } .stamps .foot { padding: 8px 6px 12px; }
   .banner { left: 50%; top: 120px; padding: 14px 32px 11px; width: max-content; } .banner b { font-size: 34px; }
 }
 @media (max-width: 350px) { .thumbs .speeds button { min-width: 36px; } .thumbs .zoom button { min-width: 38px; } header { column-gap: 10px; } }
@@ -295,7 +312,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
   #app { height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sign-deep); }
   header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; } .cardbtn.draft::after { content: 'Blueprint'; }
   footer { display: none; } .panel { width: 290px; } .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; } .getabout { padding: 4px 8px; } .getabout button { min-height: 38px; } .guide { padding: 5px 10px; font-size: 14px; } .guide ol { display: none; }
-  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .table { min-height: 190px; } .won { margin-bottom: 4px; padding: 4px 10px 2px; } .pack { zoom: .78; } .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
+  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .table { min-height: 190px; } .won { margin-bottom: 4px; padding: 4px 10px 2px; } .pack { zoom: .78; } .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; } .card pre, .card .who-pic { height: 84px; font-size: 11px; } dialog.stamps { width: min(760px, 94vw); padding-bottom: 0; } .board { grid-template-columns: repeat(8, 1fr); gap: 6px 2px; padding: 8px 4px 6px; } .stamp { width: 62px; height: 66px; padding: 7px; } .stamp i { display: none; } .slot small { font-size: 11.5px; } .stamps .foot { padding: 6px; display: flex; gap: 14px; align-items: center; } .stamps .about { flex: 1; margin: 0; min-height: 62px; font-size: 14px; line-height: 1.3; } .stamps .acts { flex: none; } .stamps .foot button { width: auto; } .stamps h2 { margin: 0; } .stamps h2 + p { margin: 0 0 6px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
   input:not([type=checkbox]), select { font-size: 16px; }
 }
 @media (hover: none) { .card:hover { transform: none; } .tile:hover, .lot.buy:hover, .lot.ready:hover { filter: none; } .night .tile.build:hover { filter: brightness(.55); } }

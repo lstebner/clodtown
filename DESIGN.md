@@ -15,6 +15,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | How each building is folded from card | `src/ui/paper-models.ts` |
 | Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
 | ASCII art, interface colours, icons | `src/ui/theme.ts` |
+| What notable people look like | `src/ui/notables.tsx` |
 
 Update this file when a rule or a decision changes, not when a number does.
 
@@ -275,6 +276,10 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 - **What is in a pack:** two perks, a perk and a person, or two money cards (nearly two packs in five). Money and perks are
   never in the same pack, because the perk would nearly always win. Money is there so that collecting every perk and
   person takes longer. What it pays grows with the town's level when the pack is dealt.
+- **Notable people** are the ones to collect. There are sixteen, each with their own look on the map, their card and their
+  stamp. The stamp board shows who has come, who is on the way, who has left, and only an outline of anyone not met yet.
+  A new person's stamp is pressed on as soon as their card is picked. Someone who leaves takes the perk along, but the
+  stamp stays. Some of them change things no perk card does: fires, litter, running costs and what money cards pay.
 - **Bad luck only goes so far.** After three packs without a person, the next one has one, until everyone has been
   asked. No more than two money packs come in a row.
 - **Perks stack, so cards never run out.** Different cards multiply. Another copy of the same card adds less than the
@@ -415,6 +420,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 ## Working on it
 - **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a blueprint in `PLANS` that unlocks it. Most of
   the rest follows from its category and fields. Add it to the bot's list too, or balance runs will never build it.
+- **Adding a notable person:** a row in `CARDS` in `data.ts` and a look in `notables.tsx`. The stamp board is laid out for sixteen.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
 - **Adding a rule that can block something:** add its status message, and a way out for the player.

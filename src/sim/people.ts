@@ -322,7 +322,7 @@ function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
     emit({ type: 'cash', at: doorOf(x), amount: price });
   }
   x.today.visits++;
-  x.trash = Math.min(100, x.trash + (v.free ? 0.6 : 1.1));
+  x.trash = Math.min(100, x.trash + (v.free ? 0.6 : 1.1) * mod(s, 'litter'));
   p.until = s.time + Math.round(v.stay * (0.8 + rand(s) * 0.4));
   if (defOf(x).lift && p.kind === 'resident') p.lift = { def: x.def, until: s.time + LIFT_DAYS * DAY };
   return true;

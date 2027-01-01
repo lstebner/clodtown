@@ -1,7 +1,7 @@
 import { CARD_CASH, HAND, MONEY_CHANCE, MONEY_RUN, PERSON_CHANCE, PERSON_WAIT } from './config';
 import { CARD, CARDS, type CardDef } from './data';
-import type { GameState } from './types';
-import { earn, log, rand, sample } from './util';
+import type { GameState, Person } from './types';
+import { earn, log, mod, rand, sample } from './util';
 
 const perks = (s: GameState, n: number, not: string[] = []) => sample(s, CARDS.filter((c) => c.kind === 'perk' && !not.includes(c.id)), n).map((c) => c.id);
 
@@ -16,7 +16,7 @@ export function drawOffer(s: GameState, reason: string) {
   const person = people.length > 0 && (dry.person >= PERSON_WAIT || luck < PERSON_CHANCE), cash = !person && dry.perk < MONEY_RUN && luck >= 1 - MONEY_CHANCE;
   dry.person = person ? 0 : dry.person + 1; dry.perk = cash ? dry.perk + 1 : 0;
   const cards = cash ? sample(s, CARDS.filter((c) => c.cash), HAND).map((c) => c.id) : person ? [...perks(s, HAND - 1), sample(s, people, 1)[0].id] : perks(s, HAND);
-  s.offers.push({ id: s.nextId++, reason, cards, ...(cash ? { cash: s.level * CARD_CASH } : {}) });
+  s.offers.push({ id: s.nextId++, reason, cards, ...(cash ? { cash: Math.round(s.level * CARD_CASH * mod(s, 'luck')) } : {}) });
 }
 /** Fills a hand from an older save up to the usual size with perks. */
 export const fillHand = (s: GameState, hand: string[]) => [...hand, ...perks(s, Math.max(0, HAND - hand.length), hand)];
@@ -41,6 +41,16 @@ export function takeCard(s: GameState, id: string, cash = 0) {
   s.taken.push(id);
   if (c.kind === 'notable') { s.waitingStars.push(id); log(s, `${c.name} will move in as soon as there is a free bed.`, 'good'); }
   else s.perks.push(id);
+}
+export interface Notable { card: CardDef; /** Not met, waiting for a bed, living here, or moved away again. */ state: 'unknown' | 'coming' | 'here' | 'gone'; person?: Person }
+/** Every notable person there is, and how things stand with them. */
+export function notables(s: GameState): Notable[] {
+  // Read afresh, because the index doesn't know about someone until the minute after they arrive.
+  const here = new Map(Object.values(s.people).filter((p) => p.star).map((p) => [p.star, p]));
+  return CARDS.filter((c) => c.person).map((card) => {
+    const person = here.get(card.id);
+    return { card, person, state: person ? 'here' : s.waitingStars.includes(card.id) ? 'coming' : s.taken.includes(card.id) ? 'gone' : 'unknown' };
+  });
 }
 /** Each midnight, every sponsor pays its share. */
 export function paySponsors(s: GameState) {

@@ -11,6 +11,8 @@ import { isTouch, send, set, tap, ui, useUi, type Tab } from './store';
 import { lakePicture, lookAt } from './Map';
 import { Picture } from './Paper';
 import { moreToCome, plansButton } from './Plans';
+import { stampsButton } from './Stamps';
+import { Portrait, notableColour } from './notables';
 import { TransitPanel, openLayer } from './Transit';
 
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -119,7 +121,7 @@ function Visitors() {
 function Town() {
   const s = st(), days = s.history.slice(-14), top = Math.max(1, ...days.flatMap((d) => [d.in, d.out]));
   const buzz = Object.entries(s.buzz).sort((a, b) => b[1].n - a[1].n).slice(0, 7);
-  const lv = levelProgress(s), held = [...new Set(s.taken)].map((id) => ({ ...CARD[id], n: s.taken.filter((q) => q === id).length }));
+  const lv = levelProgress(s), held = [...new Set(s.taken)].filter((id) => !CARD[id].person).map((id) => ({ ...CARD[id], n: s.taken.filter((q) => q === id).length }));
   const touring = guideSteps(s).some((q) => q.state !== 'done');
   return <>
     <Section title={`Level ${lv.level}`}>
@@ -127,6 +129,7 @@ function Town() {
       <p class="gap"><b>{lv.need - lv.now} XP to level {lv.level + 1}.</b> Every level brings a card{moreToCome() ? ' and a blueprint' : ''}.{lv.unlocks.length ? ` Level ${lv.level + 1} also unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
       {s.offers.length > 0 && <p><button class="main" onClick={() => set({ dialog: 'cards' })}>Pick {s.offers.length > 1 ? `your ${s.offers.length} cards` : 'your card'}</button></p>}
       <p>{plansButton()}</p>
+      <p>{stampsButton()}</p>
       <p class="hint">How the town earns XP:</p>
       {xpParts(s).map((p) => <div class="row" key={p.label}><span>{p.label}<small class="each"> {p.each}</small></span><em>{p.value.toLocaleString('en-US')}</em></div>)}
     </Section>
@@ -156,7 +159,7 @@ function Town() {
       <p class="hint">Some neighbours bring out the best in each other. Try things.</p>
     </Section>
     {perkTotals(s).length > 0 && <Section title="Perks in total">{perkTotals(s).map((q) => <div class="row" key={q.key}><span>{MOD_NAMES[q.key]}</span><em>{modText(q.key, q.value)}</em></div>)}</Section>}
-    {held.length > 0 && <Section title="Cards played">{held.map((c) => <div class="row" key={c.id}><span>{c.name}{c.n > 1 ? ` x${c.n}` : ''}</span><em>{c.text}</em></div>)}</Section>}
+    {held.length > 0 && <Section title="Perk cards">{held.map((c) => <div class="row" key={c.id}><span>{c.name}{c.n > 1 ? ` x${c.n}` : ''}</span><em>{c.text}</em></div>)}</Section>}
     <Section title="Town news">
       <ul class="news">{s.log.slice(0, 25).map((l, i) => <li key={`${l.t}-${i}`} class={l.mood}><time>{stamp(l.t)}</time>{l.text}</li>)}</ul>
     </Section>
@@ -164,7 +167,7 @@ function Town() {
 }
 const stamp = (t: number) => { const c = calendar(t); return `${c.month.slice(0, 3)} ${c.day}, ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}`; };
 
-const Face = ({ p }: { p: Person }) => <i class={`face ${p.kind}`} style={{ '--c': shirt(p.id) }} aria-hidden="true">{p.happiness > 70 ? ':)' : p.happiness > 45 ? ':|' : ':('}</i>;
+const Face = ({ p }: { p: Person }) => p.star ? <i class="face notable" style={{ '--c': notableColour(p.star) }}><Portrait id={p.star} /></i> : <i class={`face ${p.kind}`} style={{ '--c': shirt(p.id) }} aria-hidden="true">{p.happiness > 70 ? ':)' : p.happiness > 45 ? ':|' : ':('}</i>;
 function PersonRow({ p }: { p: Person }) {
   return <button class="who" onClick={() => openThing('person', p.id)}><Face p={p} /><span><b>{p.name}</b><small>{activityOf(st(), p)}</small></span></button>;
 }
@@ -178,6 +181,7 @@ function People() {
       <div class="figures"><div><b>{hj.beds}</b><small>free beds</small></div><div><b>{hj.jobs}</b><small>open jobs</small></div><div><b>{hj.idle}</b><small>out of work</small></div></div>
       <p class={`status ${hj.need ? 'warn' : 'good'}`}>{hj.text}</p>
     </Section>
+    <p>{stampsButton()}</p>
     <button class="main" onClick={follow}>Follow someone at random</button>
     <Section title="Residents, least happy first">{[...res].sort((a, b) => a.happiness - b.happiness).slice(0, 60).map((p) => <PersonRow key={p.id} p={p} />)}</Section>
     {vis.length > 0 && <Section title="Visitors">{vis.slice(0, 40).map((p) => <PersonRow key={p.id} p={p} />)}</Section>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_CASH, HAND, MONEY_RUN, PERSON_WAIT, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, cashText, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
+import { CARD_CASH, HAND, MONEY_RUN, PERSON_WAIT, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, cashText, notables, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
 import { transitOf } from '../src/sim/transit';
 import { drawOffer, trimHand } from '../src/sim/cards';
 import { botTurn } from '../scripts/bot';
@@ -122,6 +122,21 @@ describe('cards', () => {
     expect(Game.load(JSON.stringify(s))!.state.offers).toMatchObject([{ cards: ['p-walk', 'n-dj'], open: true }, { cards: ['p-walk', 'p-land'] }]);
     for (const hand of [['n-dj', 'p-walk', 'p-land'], ['p-walk', 'n-dj', 'p-land']]) expect(trimHand(hand)).toContain('n-dj');
     expect(trimHand(['p-walk', 'p-land', 'p-growth'])).toHaveLength(HAND);
+  });
+  it('track every notable person from unmet to gone, with the perk only while they live here', () => {
+    const g = town(), s = g.state, how = () => notables(s).find((q) => q.card.id === 'n-tools')!;
+    expect(notables(s)).toHaveLength(16); expect(notables(s).every((q) => q.state === 'unknown')).toBe(true);
+    s.offers = [{ id: 901, reason: 'x', cards: ['n-tools', 'p-walk'] }]; g.dispatch({ type: 'pickCard', offer: 901, card: 'n-tools' });
+    expect(how().state).toBe('coming'); expect(mod(s, 'upkeep')).toBe(1);
+    for (let i = 0; i < 2 * DAY && how().state === 'coming'; i++) g.step();
+    expect(how().state).toBe('here'); expect(how().person!.name).toBe('Nana Spanner'); expect(mod(s, 'upkeep')).toBe(0.8);
+    g.dispatch({ type: 'evict', person: how().person!.id });
+    expect(how()).toMatchObject({ state: 'gone', person: undefined }); expect(mod(s, 'upkeep')).toBe(1);
+  });
+  it('are worth more in money packs with Lucky Clover in town', () => {
+    const s = town(10).state; s.perks = ['n-clover'];
+    for (let i = 0; i < 40; i++) drawOffer(s, 'x');
+    const packs = s.offers.filter((o) => o.cash); expect(packs.length).toBeGreaterThan(5); expect(packs.every((o) => o.cash === 10 * CARD_CASH * 1.5)).toBe(true);
   });
   it('add up when repeated, by less each time, and multiply across different cards', () => {
     const s = town().state;

@@ -1,5 +1,6 @@
 /** The papercraft look: colours, cut-out drawings, the two paper materials, and a builder that folds card into models.
     Units: a block is PITCH wide, and y is up. Nothing here knows about the town. */
+import { NOTABLE_IDS, notablePieces } from './notables';
 import * as T from 'three';
 import { PITCH } from './paper-size';
 
@@ -25,6 +26,8 @@ type Path = Path2D;
 type Layer = [Colour, (p: Path) => void];
 export interface Cell { u: number; v: number; w: number; h: number; /** Width over height. */ ratio: number }
 const SHEET = 2048;
+/** Notable people to a row on the sheet. */
+export const STAR_ROW = 8;
 const blobs = (list: [number, number, number][]) => (p: Path) => { for (const [x, y, r] of list) { p.moveTo(x + r, y); p.arc(x, y, r, 0, 7); } };
 const oval = (x: number, y: number, a: number, b: number, turn = 0) => (p: Path) => { p.moveTo(x + a * Math.cos(turn), y + a * Math.sin(turn)); p.ellipse(x, y, a, b, turn, 0, 7); };
 const poly = (...q: number[]) => (p: Path) => { for (let i = 0; i < q.length; i += 2) p[i ? 'lineTo' : 'moveTo'](q[i], q[i + 1]); p.closePath(); };
@@ -70,7 +73,7 @@ const CROPS: Record<string, Layer[]> = {
 export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], airport: ['AIRPORT', '#40627f'] } as const;
 export type SignName = keyof typeof SIGNS;
 
-export interface Sheet { texture: T.Texture; cells: Record<string, Cell>; people: { first: Cell; across: number } }
+export interface Sheet { texture: T.Texture; cells: Record<string, Cell>; people: { first: Cell; across: number; /** Steps across to the first notable person. Their backs are four rows further down, like everyone's. */ stars: number } }
 /** Draws every cut-out once. Each gets a white border first, as if snipped from card. */
 export function makeSheet(shirts: string[]): Sheet {
   const canvas = document.createElement('canvas');
@@ -129,10 +132,13 @@ export function makeSheet(shirts: string[]): Sheet {
   x = 4; y += row + 6; row = 0;
   const px = 64, py = 94, top = y;
   shirts.forEach((shirt, i) => { for (let look = 0; look < 8; look++) for (const hat of [0, 1]) draw({ x: 4 + (i + hat * shirts.length) * px, y: top + look * py }, px, py, drawPerson(shirt, look % 4, !!hat, look > 3), 3); });
-  if (top + 8 * py > SHEET) throw new Error('The cut-out sheet is full');
+  // Notable people stand to the right of everyone else, eight to a row.
+  const stars = shirts.length * 2, path = (d: string) => (p: Path) => p.addPath(new Path2D(d));
+  NOTABLE_IDS.forEach((id, i) => { for (const back of [0, 1]) draw({ x: 4 + (stars + (i % STAR_ROW)) * px, y: top + (Math.floor(i / STAR_ROW) + back * 4) * py }, px, py, notablePieces(id, !!back).map(([c, d]) => [c, path(d)]), 3); });
+  if (top + 8 * py > SHEET || NOTABLE_IDS.length > STAR_ROW * 4) throw new Error('The cut-out sheet is full');
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
-  return { texture, cells, people: { first: cell({ x: 4, y: top }, px, py), across: shirts.length } };
+  return { texture, cells, people: { first: cell({ x: 4, y: top }, px, py), across: shirts.length, stars } };
 }
 /** Fibres and flecks, so card doesn't look like plastic. */
 function makeGrain() {

@@ -14,7 +14,7 @@ export type Shift = 'early' | 'late';
 export type Mood = 'good' | 'bad' | 'meh';
 export type ModKey =
   | 'growth' | 'yield' | 'build' | 'walk' | 'truck' | 'arrivals' | 'wallet'
-  | 'sale' | 'export' | 'happy' | 'land';
+  | 'sale' | 'export' | 'happy' | 'land' | 'fire' | 'litter' | 'upkeep' | 'luck';
 export type Stock = Partial<Record<Good, number>>;
 
 export interface Point { x: number; y: number }

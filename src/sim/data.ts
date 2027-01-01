@@ -352,6 +352,7 @@ export interface CardDef {
 export const MOD_NAMES: Record<ModKey, string> = {
   growth: 'Crop growth', yield: 'Harvest size', build: 'Building speed', walk: 'Walking speed', truck: 'Truck loads', arrivals: 'Visitors', wallet: "Visitors' money",
   sale: 'Shop and ticket prices', export: 'Export prices', happy: 'Resident happiness', land: 'Land prices',
+  fire: 'Fires', litter: 'Litter', upkeep: 'Running costs', luck: 'Money cards',
 };
 /** Multipliers, except happy, which is added. A town can hold many copies of a perk, but there is only one of each person. */
 export const CARDS: CardDef[] = [
@@ -369,6 +370,17 @@ export const CARDS: CardDef[] = [
   { id: 'n-chef', kind: 'notable', name: 'Chef Marzipan', person: 'Chef Marzipan', text: 'Food and fun sell for 10% more.', mods: { sale: 1.1 } },
   { id: 'n-dj', kind: 'notable', name: 'DJ Gravel', person: 'DJ Gravel', text: 'People travel to hear it: 15% more visitors.', mods: { arrivals: 1.15 } },
   { id: 'n-foreman', kind: 'notable', name: 'Two-Hammers Lou', person: 'Two-Hammers Lou', text: 'Building goes 40% faster.', mods: { build: 1.4 } },
+  { id: 'n-bees', kind: 'notable', name: 'Auntie Bumble', person: 'Auntie Bumble', text: 'Brings forty hives and no spare veils. Harvests are 15% bigger.', mods: { yield: 1.15 } },
+  { id: 'n-coach', kind: 'notable', name: 'Coach Whistle', person: 'Coach Whistle', text: 'Nobody dawdles any more. Everyone walks 15% faster.', mods: { walk: 1.15 } },
+  { id: 'n-trucker', kind: 'notable', name: 'Big Rig Mabel', person: 'Big Rig Mabel', text: 'Can fit anything in anything. Trucks carry 25% more.', mods: { truck: 1.25 } },
+  { id: 'n-duchess', kind: 'notable', name: 'Duchess of Crumb', person: 'Duchess of Crumb', text: 'Has wealthy friends to stay. Visitors bring 15% more money.', mods: { wallet: 1.15 } },
+  { id: 'n-captain', kind: 'notable', name: 'Captain Barnacle', person: 'Captain Barnacle', text: 'Knows every port. Exports pay 15% more.', mods: { export: 1.15 } },
+  { id: 'n-maps', kind: 'notable', name: 'Professor Contour', person: 'Professor Contour', text: 'Has drawn the forest twice. Land costs 20% less.', mods: { land: 0.8 } },
+  { id: 'n-chief', kind: 'notable', name: 'Chief Ember', person: 'Chief Ember', text: 'Checks every toaster in town. Half as many fires.', mods: { fire: 0.5 } },
+  { id: 'n-broom', kind: 'notable', name: 'Dusty Broom', person: 'Dusty Broom', text: 'Up before the birds. Litter builds up 30% slower.', mods: { litter: 0.7 } },
+  { id: 'n-tools', kind: 'notable', name: 'Nana Spanner', person: 'Nana Spanner', text: 'Mends it before it breaks. Buildings cost 20% less to run.', mods: { upkeep: 0.8 } },
+  { id: 'n-opera', kind: 'notable', name: 'Madame Encore', person: 'Madame Encore', text: 'Sings with the windows open. Happier residents and 8% more visitors.', mods: { happy: 3, arrivals: 1.08 } },
+  { id: 'n-clover', kind: 'notable', name: 'Lucky Clover', person: 'Lucky Clover', text: 'Finds coins everywhere. Money cards are worth 50% more.', mods: { luck: 1.5 } },
   { id: 'm-grant', kind: 'money', name: 'County Grant', text: 'Money right away.', mods: {}, cash: { low: 1, high: 1 } },
   { id: 'm-sponsor', kind: 'money', name: 'Local Sponsor', text: 'More money, a little each night.', mods: {}, cash: { low: 1.6, high: 1.6, days: 8 } },
   { id: 'm-envelope', kind: 'money', name: 'Sealed Envelope', text: 'It could be a lot, or not.', mods: {}, cash: { low: 0.5, high: 2 } },

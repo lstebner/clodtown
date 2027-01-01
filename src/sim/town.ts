@@ -12,7 +12,7 @@ import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, streetName, sunOf } from './util';
 
 // ---- weather
 function nextWeather(s: GameState) {
@@ -171,7 +171,7 @@ function daily(s: GameState, emit: Emit) {
   for (const x of ix.structures) {
     if (!isBuilt(x)) continue;
     if (x.ruined) continue; // nothing to run, and no rent for living in it
-    earn(s, -defOf(x).upkeep * x.level, x);
+    earn(s, -Math.round(defOf(x).upkeep * x.level * mod(s, 'upkeep')), x);
     for (const p of ix.homes.get(x.id) ?? []) {
       const rent = Math.min(Math.floor(p.wallet), rentOf(x));
       if (rent > 0) { p.wallet -= rent; earn(s, rent, x); }

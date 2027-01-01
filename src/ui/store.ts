@@ -27,7 +27,9 @@ export const ui = {
   sheet: 'closed' as 'closed' | 'half' | 'full',
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'plans' | 'menu' | 'history' | null,
+  dialog: (loaded ? null : 'welcome') as 'welcome' | 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | null,
+  /** A notable person who has just been picked, whose stamp is about to go on the board. */
+  stamped: null as string | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
   look: (storedLook === 'ascii' ? 'ascii' : 'paper') as Look,
   /** Blueprints the player has looked at and decided to save. */
@@ -122,7 +124,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: SPEEDS[0], sheet: 'closed', spot: null, putOff: 0 });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: SPEEDS[0], sheet: 'closed', spot: null, putOff: 0, stamped: null });
   save(); refresh();
 }
 

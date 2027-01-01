@@ -14,6 +14,8 @@ import { LookChoice } from './Paper';
 import { Panel, money } from './Panel';
 import { History } from './History';
 import { Plans, toChoose } from './Plans';
+import { Stamps } from './Stamps';
+import { Portrait, notableColour } from './notables';
 
 function TopBar() {
   const s = ui.game.state, c = calendar(s.time), w = WEATHER[s.weather], lv = levelProgress(s), pop = index(s).people.filter((p) => p.kind === 'resident').length;
@@ -33,7 +35,7 @@ function TopBar() {
 }
 
 /** A wrapped pack, which the player tears open to find the cards to choose from. Once it is open it stays open. */
-function Cards({ offer, done }: { offer: Offer; done: (news: string) => void }) {
+function Cards({ offer, done }: { offer: Offer; done: (news: string, card: string) => void }) {
   const [torn, setTorn] = useState(0), [gone, setGone] = useState(false), hand = useRef<HTMLDivElement>(null);
   // The pack had the focus and is gone now. Focus the cards rather than one of them, so that neither looks chosen.
   useEffect(() => { if (torn) hand.current?.focus({ preventScroll: true }); }, [torn]);
@@ -44,7 +46,7 @@ function Cards({ offer, done }: { offer: Offer; done: (news: string) => void }) 
     // The log says how much it came to, which for an envelope nobody knew until now.
     const news = CARD[card].cash ? ui.game.state.log[0].text : '';
     if (news) toast(news, 'good');
-    done(news);
+    done(news, card);
   };
   const wrap = <><i class="strip" /><i class="sleeve"><b>{offer.reason}</b><em>*</em><small>{offer.cards.length} cards inside</small></i></>;
   return <>
@@ -58,12 +60,12 @@ function Cards({ offer, done }: { offer: Offer; done: (news: string) => void }) 
   </>;
 }
 const FACES: Record<string, string> = {
-  notable: '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/', perk: '     *\n   * | *\n  -- + --\n   * | *\n     *',
+  perk: '     *\n   * | *\n  -- + --\n   * | *\n     *',
   'm-grant': ' ___________\n|$    _    $|\n|    (_)    |\n|$_________$|', 'm-sponsor': '  ___   ___\n / $ \\ / $ \\\n \\___/ \\___/\n   / $ \\\n   \\___/', 'm-envelope': ' ___________\n|\\         /|\n|  \\  ?  /  |\n|____\\_/____|',
 };
 function CardFace({ c, cash, go }: { c: CardDef; cash: number; go: () => void }) {
   const s = ui.game.state, perks = Object.entries(c.mods) as [ModKey, number][], held = s.taken.filter((id) => id === c.id).length;
-  return <button class={`card ${c.kind}`} onClick={go}><small>{c.cash ? 'Money' : c.kind === 'notable' ? 'Notable person' : held ? `Perk, you have ${held}` : 'Perk'}</small><pre aria-hidden="true">{FACES[c.id] ?? FACES[c.kind]}</pre><b>{c.name}</b><span>{c.cash ? cashText(c, cash) : c.text}{perks.map(([k]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, c.id))} with this</small>)}</span></button>;
+  return <button class={`card ${c.kind}`} onClick={go}><small>{c.cash ? 'Money' : c.kind === 'notable' ? 'Notable person' : held ? `Perk, you have ${held}` : 'Perk'}</small>{c.person ? <span class="who-pic" style={{ '--k': notableColour(c.id) }}><Portrait id={c.id} /></span> : <pre aria-hidden="true">{FACES[c.id] ?? FACES[c.kind]}</pre>}<b>{c.name}</b><span>{c.cash ? cashText(c, cash) : c.text}{perks.map(([k]) => <small key={k} class="total">{MOD_NAMES[k]}: {mod(s, k) === (k === 'happy' ? 0 : 1) ? 'no bonus yet' : `${modText(k, mod(s, k))} now`}, {modText(k, modWith(s, k, c.id))} with this</small>)}</span></button>;
 }
 
 function Dialog() {
@@ -74,16 +76,18 @@ function Dialog() {
     if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card, .pack')?.focus({ preventScroll: true });
   }, []);
   // Closing the tree with blueprints left means saving them, so stop asking until there is another.
-  const close = () => set({ dialog: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
+  const next = () => { if (s.offers.length) set({ dialog: 'cards' }); else if (toChoose()) set({ dialog: 'plans' }); else close(); };
+  const close = () => set({ dialog: null, stamped: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
   const start = () => { const town = name.current?.value ?? ''; if (settled.current?.checked) return newTown(town, 'settled'); close(); send({ type: 'renameTown', name: town }); };
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
     {/* An open dialog covers the toasts. */}
     {!!news && (ui.dialog === 'cards' || ui.dialog === 'plans') && <p class="won" role="status">{news}</p>}
     {ui.dialog === 'cards' && offer && <>
-      <Cards key={offer.id} offer={offer} done={(text) => { setNews(text); if (s.offers.length) return; if (toChoose()) set({ dialog: 'plans' }); else close(); }} />
+      <Cards key={offer.id} offer={offer} done={(text, card) => { setNews(text); if (CARD[card].person) set({ dialog: 'stamps', stamped: card }); else if (!s.offers.length) next(); }} />
       <button class="quiet" onClick={close}>Decide later</button>
     </>}
+    {ui.dialog === 'stamps' && <Stamps fresh={ui.stamped} close={() => { if (!ui.stamped) return close(); set({ stamped: null }); next(); }} />}
     {ui.dialog === 'plans' && <Plans close={close} />}
     {ui.dialog === 'welcome' && <form onSubmit={(e) => { e.preventDefault(); start(); }}>
       <h2>Welcome, planner</h2>
