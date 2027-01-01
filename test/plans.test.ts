@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
+import { HAND, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
 import { transitOf } from '../src/sim/transit';
 import { drawOffer } from '../src/sim/town';
 import { botTurn } from '../scripts/bot';
@@ -74,13 +74,29 @@ describe('cards', () => {
       // Several offers can wait at once, and all of them may be taken.
       for (let k = 0; k < 3; k++) drawOffer(s, 'x');
       for (const o of [...s.offers]) {
-        expect(o.cards).toHaveLength(3);
-        expect(new Set(o.cards).size).toBe(3);
-        expect(g.dispatch({ type: 'pickCard', offer: o.id, card: o.cards[2 - (i % 3)] }).ok).toBe(true);
+        expect(o.cards).toHaveLength(HAND);
+        expect(new Set(o.cards).size).toBe(HAND);
+        expect(g.dispatch({ type: 'pickCard', offer: o.id, card: o.cards[i % HAND] }).ok).toBe(true);
       }
     }
     for (const c of CARDS) if (c.person) expect(s.taken.filter((id) => id === c.id)).toHaveLength(1);
     expect(s.taken).toHaveLength(450);
+  });
+  it('hold a person about half the time, while there are people left to ask', () => {
+    const s = town().state; let people = 0;
+    for (let i = 0; i < 400; i++) { s.offers = []; drawOffer(s, 'x'); people += +s.offers[0].cards.some((id) => CARD[id].person); }
+    expect(people).toBeGreaterThan(150); expect(people).toBeLessThan(250);
+  });
+  it('come wrapped, and stay unwrapped once the player has looked', () => {
+    const g = town(), s = g.state; drawOffer(s, 'x');
+    const [o] = s.offers, cards = [...o.cards]; expect(o.open).toBeFalsy();
+    expect(g.dispatch({ type: 'unwrap', offer: o.id }).ok).toBe(true); expect(g.dispatch({ type: 'unwrap', offer: -1 }).ok).toBe(false);
+    expect(Game.load(g.save())!.state.offers[0]).toMatchObject({ open: true, cards });
+  });
+  it('keep all three when an older save had three waiting', () => {
+    const g = town(), s = g.state; s.offers = [{ id: 901, reason: 'Level 9', cards: ['p-walk', 'p-growth', 'n-dj'] }];
+    const back = Game.load(g.save())!; expect(back.state.offers[0].cards).toEqual(['p-walk', 'p-growth', 'n-dj']);
+    expect(back.dispatch({ type: 'pickCard', offer: 901, card: 'n-dj' }).ok).toBe(true);
   });
   it('add up when repeated, by less each time, and multiply across different cards', () => {
     const s = town().state;
@@ -121,7 +137,7 @@ describe('a version 6 save', () => {
       expect(s.offers.map((o) => o.reason)).toEqual(['Level 3', 'Level 4', 'Level 5']);
       expect(s.offers[0].cards).toContain('p-walk'); expect(s.offers[1].cards).toContain('n-dj');
       const all = s.offers.flatMap((o) => o.cards), people = all.filter((id) => CARD[id].person);
-      for (const o of s.offers) { expect(o.cards).toHaveLength(3); expect(new Set(o.cards).size).toBe(3); }
+      for (const o of s.offers) { expect(o.cards).toHaveLength(HAND); expect(new Set(o.cards).size).toBe(HAND); }
       expect(new Set(people).size).toBe(people.length);
     }
   });

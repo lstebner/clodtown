@@ -62,8 +62,8 @@ runs out. The People tab says which one is short. Behind that come trucks (goods
 and land.
 
 ## Time and weather
-- One tick is one game minute. A day passes in a couple of real minutes at normal speed. The player can pause
-  or speed up, and the UI runs the small hours faster unless that is switched off.
+- One tick is one game minute. A day passes in four real minutes at normal speed, which is slow enough to follow
+  what people are doing. The player can pause or speed up (`SPEEDS`), and the UI runs the small hours faster unless that is switched off.
 - Months have their real names but last only a few days, so a player sees the seasons change. Games start in spring.
 - Day length follows the seasons. Crops, parks and street lights follow the sun. It averages out over a year.
 - Weather is drawn from odds that depend on the season. It affects crops, visitor numbers, walking speed, parks
@@ -268,7 +268,8 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   tree can hold more than there are left.
 - **The Build tab** lists only what is unlocked. Tourism has its own section there, as it does in the tree, though its
   buildings still work as entertainment or infrastructure.
-- **Cards** are dealt at random: two perks and a notable person, or three perks once everyone has been asked. Perks
+- **Cards** come in a wrapped pack at each level. The player unwraps it and keeps one of the two cards inside, dealt at
+  random: two perks, or about half the time a perk and a notable person, until everyone has been asked. Perks
   change a town-wide number. Notable people move in and bring a perk that lasts while they live here.
 - **Perks stack, so cards never run out.** Different cards multiply. Another copy of the same card adds less than the
   last: a half, then a third, and so on. Adding the full amount each time made bot towns run away with the economy.
@@ -434,8 +435,10 @@ Settled with Luke. Ask before going against one.
 | How much does demolishing pay back? | 30% of the building's price, plus 10% for each upgrade. |
 | Can a fire destroy a building? | No. It wrecks it, and the player pays to get it back at the same level, or demolishes it for 10%. |
 | Do places close for upgrades? | Businesses do. Homes don't. |
-| How long should building take? | At normal speed and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. |
+| How long should building take? | On Fast and without a Construction Co, about two real minutes for Apartments and ten or more for a Theme Park. Fast was the normal speed when this was decided. |
 | Cards or a tree? | Both: a tree for buildings, random cards for perks and people. Each level gives one of each. |
+| How many cards to choose from? | Two, in a pack the player unwraps. It was three before the tree took over the buildings. |
+| How fast is normal speed? | A little slower than it first was, so that the player can see what is going on. The old normal is now Fast. |
 | What should it look like? | Papercraft, in 3D. Chosen over toon shading, pixel art in 3D, a glass tank and a Nintendo 64 look. |
 | Where will it be released? | iOS, Android, the web and desktop. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |

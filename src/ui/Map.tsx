@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  SPEEDS,
   BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, addressOf, cellPos, quote, guideNow, guideSteps, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, districtCost, districtState, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
@@ -335,8 +336,8 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   );
 }
 
-const SPEEDS: [number, string, string][] = [[0, '||', 'Pause'], [1, '>', 'Normal speed'], [3, '>>', 'Fast'], [8, '>>>', 'Very fast']];
-export const Speeds = () => <div class="speeds" role="group" aria-label="Game speed">{SPEEDS.map(([v, l, t]) =>
+const SPEED_BUTTONS: [number, string, string][] = [[0, '||', 'Pause'], [SPEEDS[0], '>', 'Normal speed'], [SPEEDS[1], '>>', 'Fast'], [SPEEDS[2], '>>>', 'Very fast']];
+export const Speeds = () => <div class="speeds" role="group" aria-label="Game speed">{SPEED_BUTTONS.map(([v, l, t]) =>
   <button key={v} aria-pressed={ui.speed === v} aria-label={t} title={t} onClick={() => set({ speed: v })}>{l}</button>)}</div>;
 
 /** Phones only: what is being placed, and a yes or no once a block is chosen. */

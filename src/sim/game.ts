@@ -264,6 +264,12 @@ export function apply(s: GameState, cmd: Command): Result {
       settle(s, p, home);
       return OK;
     }
+    case 'unwrap': {
+      const o = s.offers.find((q) => q.id === cmd.offer);
+      if (!o) return no('That offer is gone.');
+      o.open = true;
+      return OK;
+    }
     case 'pickCard': {
       const o = s.offers.find((q) => q.id === cmd.offer);
       if (!o || !o.cards.includes(cmd.card)) return no('That offer is gone.');

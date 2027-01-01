@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, createState, minuteOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
+import { Game, cell, SAVE_VERSION, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
 
 export type Tab = 'build' | 'town' | 'people' | 'trade' | 'bank';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
@@ -20,7 +20,7 @@ try { if (saved && !saved.startsWith(`{"version":${SAVE_VERSION},`)) localStorag
 /** UI-only state. Nothing here is saved with the town. */
 export const ui = {
   game: loaded ?? new Game(createState((Math.random() * 2 ** 31) | 0, 'Modtown', 'fresh')),
-  speed: 1, fastNights: true,
+  speed: SPEEDS[0], fastNights: true,
   tab: 'build' as Tab, selection: null as Selection, placing: null as string | null,
   layer: null as Layer | null,
   /** How far the panel is pulled up on a phone. Wide screens always show it. */
@@ -122,7 +122,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: 1, sheet: 'closed', spot: null, putOff: 0 });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, tab: 'build', speed: SPEEDS[0], sheet: 'closed', spot: null, putOff: 0 });
   save(); refresh();
 }
 

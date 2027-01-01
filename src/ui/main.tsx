@@ -6,7 +6,7 @@ import '@fontsource/overpass/800.css';
 import '@fontsource/overpass-mono/400.css';
 import '@fontsource/overpass-mono/700.css';
 import './style.css';
-import { CARD, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, type CardDef, type ModKey } from '../sim';
+import { CARD, clockText, sunOf, calendar, index, levelProgress, mod, modText, modWith, owed, MOD_NAMES, SPEEDS, type CardDef, type ModKey, type Offer } from '../sim';
 import { WEATHER } from './theme';
 import { isTouch, newTown, send, set, startLoop, ui, useUi } from './store';
 import { Speeds, Stage, drawFrame } from './Map';
@@ -26,12 +26,34 @@ function TopBar() {
     <div class="stat rate"><b>{Math.round(s.rating)}</b><small>rating</small></div>
     <div class="stat clock" title={`Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}`}><b>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}</b><small>{c.month} {c.day}, year {c.year}</small></div>
     <div class="stat sky-now"><b class="mono">{w.icon}</b><small>{w.label}, {c.season}</small></div>
-    {s.offers.length > 0 && <button class="cardbtn" onClick={() => set({ dialog: 'cards' })}>{s.offers[0].reason}! Pick a card{s.offers.length > 1 ? ` (${s.offers.length})` : ''}</button>}
+    {s.offers.length > 0 && <button class="cardbtn" onClick={() => set({ dialog: 'cards' })}>{s.offers[0].reason}! {s.offers[0].open ? 'Pick a card' : 'Unwrap your cards'}{s.offers.length > 1 ? ` (${s.offers.length})` : ''}</button>}
     {!s.offers.length && toChoose() > ui.putOff && <button class="cardbtn draft" onClick={() => set({ dialog: 'plans' })}>Choose a blueprint</button>}
     <Speeds />
   </header>;
 }
 
+/** A wrapped pack, which the player tears open to find the cards to choose from. Once it is open it stays open. */
+function Cards({ offer, done }: { offer: Offer; done: () => void }) {
+  const [torn, setTorn] = useState(0), [gone, setGone] = useState(false), hand = useRef<HTMLDivElement>(null);
+  // The pack had the focus and is gone now. Focus the cards rather than one of them, so that neither looks chosen.
+  useEffect(() => { if (torn) hand.current?.focus({ preventScroll: true }); }, [torn]);
+  const pick = (card: string) => {
+    // A second tap on the pack would land on whichever card comes out under it.
+    if (performance.now() - torn < 1100) return;
+    send({ type: 'pickCard', offer: offer.id, card });
+    if (!ui.game.state.offers.length) done();
+  };
+  const wrap = <><i class="strip" /><i class="sleeve"><b>{offer.reason}</b><em>*</em><small>{offer.cards.length} cards inside</small></i></>;
+  return <>
+    <h2>{offer.reason}! {offer.open ? 'Pick a card' : 'A pack of cards'}</h2>
+    <p>{offer.open ? `Keep one. ${offer.cards.length > 2 ? 'The others' : 'The other'} may come round again.` : 'You get one every time the town levels up. Unwrap it, then keep one card.'}</p>
+    <div class="table">
+      {!offer.open && <button class="pack" onClick={() => { if (send({ type: 'unwrap', offer: offer.id }).ok) setTorn(performance.now()); }} aria-label="Unwrap the cards">{wrap}<span>Unwrap</span></button>}
+      {!!offer.open && <div class={`hand ${torn ? 'dealt' : ''}`} ref={hand} tabIndex={-1} role="group" aria-label="Cards to choose from">{offer.cards.map((id, i) => <div class={CARD[id].kind} style={{ '--i': String(i) }} key={id}><CardFace c={CARD[id]} go={() => pick(id)} /></div>)}</div>}
+      {!!torn && !gone && <div class="pack torn" aria-hidden="true" onAnimationEnd={(e) => { if (e.animationName === 'slip') setGone(true); }}>{wrap}</div>}
+    </div>
+  </>;
+}
 function CardFace({ c, go }: { c: CardDef; go: () => void }) {
   const s = ui.game.state, perks = Object.entries(c.mods) as [ModKey, number][], held = s.taken.filter((id) => id === c.id).length;
   const pic = c.kind === 'notable' ? '   _____\n  /     \\\n | o   o |\n |   u   |\n  \\_____/' : '     *\n   * | *\n  -- + --\n   * | *\n     *';
@@ -43,7 +65,7 @@ function Dialog() {
   useEffect(() => {
     ref.current?.showModal();
     // Focusing the name field would throw up a keyboard over the welcome.
-    if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card')?.focus({ preventScroll: true });
+    if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card, .pack')?.focus({ preventScroll: true });
   }, []);
   // Closing the tree with blueprints left means saving them, so stop asking until there is another.
   const close = () => set({ dialog: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
@@ -51,8 +73,7 @@ function Dialog() {
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (ui.dialog === 'welcome') start(); else close(); }} class={ui.dialog!}>
     {ui.dialog === 'cards' && offer && <>
-      <h2>{offer.reason}! Pick a card</h2><p>You get one every time the town levels up. The other two may come round again.</p>
-      <div class="hand">{offer.cards.map((id) => <CardFace key={`${offer.id}${id}`} c={CARD[id]} go={() => { send({ type: 'pickCard', offer: offer.id, card: id }); if (!ui.game.state.offers.length) { if (toChoose()) set({ dialog: 'plans' }); else close(); } }} />)}</div>
+      <Cards key={offer.id} offer={offer} done={() => { if (toChoose()) set({ dialog: 'plans' }); else close(); }} />
       <button class="quiet" onClick={close}>Decide later</button>
     </>}
     {ui.dialog === 'plans' && <Plans close={close} />}
@@ -100,8 +121,8 @@ addEventListener('keydown', (e) => {
     const l = ui.layer;
     set(!l ? { placing: null, selection: null } : { layer: l.adding ? { ...l, adding: false, spot: null } : l.stop ? { ...l, stop: null } : l.line ? { ...l, line: null } : null });
   }
-  else if (e.key === ' ') { e.preventDefault(); set({ speed: ui.speed ? 0 : 1 }); }
-  else if ('123'.includes(e.key)) set({ speed: [1, 3, 8][Number(e.key) - 1] });
+  else if (e.key === ' ') { e.preventDefault(); set({ speed: ui.speed ? 0 : SPEEDS[0] }); }
+  else if ('123'.includes(e.key)) set({ speed: SPEEDS[Number(e.key) - 1] });
 });
 render(<App />, document.getElementById('app')!);
 startLoop(drawFrame);

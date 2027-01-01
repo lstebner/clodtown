@@ -3,6 +3,11 @@ import type { Category, Shift, TransitKind } from './types';
 export const SAVE_VERSION = 8;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
+/** What the three speed buttons multiply that by. The first is the normal speed. */
+export const SPEEDS = [0.6, 1, 8];
+/** Cards to choose from at each level, and how often one of them is a person. */
+export const HAND = 2;
+export const PERSON_CHANCE = 0.5;
 export const DAYS_PER_MONTH = 4;
 /** Size of one district. The town starts with one. */
 export const COLS = 10;

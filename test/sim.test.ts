@@ -231,7 +231,7 @@ it('upgrades saves from version 1', () => {
   const g = Game.load(JSON.stringify(s))!;
   g.step(2 * DAY);
   expect(g.state).toMatchObject({ version: SAVE_VERSION, loans: [] });
-  expect(g.state.offers[0].cards).toHaveLength(3);
+  expect(g.state.offers[0].cards).toHaveLength(2);
   expect(g.state.offers[0].cards).toContain('p-walk');
   expect(g.state.offers[0].cards.every((id) => CARD[id])).toBe(true);
   expect(g.state.unlocked).toContain('mill');

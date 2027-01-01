@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  repairCost, DAY,
+  repairCost, DAY, SPEEDS,
   addressOf, auraOf, LEVEL_SIZE, BRANCHES, PAINTS, PLANS, CAMPAIGNS, bookedAt, buildWait, campaignCost, lineWait, nextFair, ridersOf, roomRate, roomsOf, timesOf, visitorNews, clockText, sunOf, guideNow, guideSteps, isCamp, ALL_GOODS, COMBOS, CARD, GOODS, MAX_LEVEL, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, CROPS, activeGoals, activityOf, appealAt, bedsAt, bedsOf, rentOf, topLevel, calendar, comboOf, dayOf, defOf,
   expectedVisitors, exportPrice, happinessTarget, index, isBuilt, landCost, maxJobs, priceAt, quote, ratingParts, refundOf, salvage, statusOf, upgradeQuote, campOptions, homesAndJobs, crews, lumberGap, upgradeNews, upgradeTime, isUsable, CREWS_PER_COMPANY, QUICK_BUILD_TIME, TICKS_PER_SECOND, perkTotals, modText, trucksOf, MOD_NAMES, wageOf, DISTRICTS, cell, districtCost, districtState, districtWait, canBuyLand, DEVELOP, isDepot, outputOf, XP, levelProgress, xpParts, canBorrow, creditLimit, isBehind, lumberPrice, lumberRoom, owed, repayment, LOAN_DAYS, LEVEL_RENT, LEVEL_PRICE, isTop, specialtyOf,
   type Category, type Good, type Person, type Quote, type Structure,
@@ -54,7 +54,7 @@ function LumberChoice() {
     <button aria-pressed={!wait} onClick={() => pick(false)}>Import</button><button aria-pressed={wait} onClick={() => pick(true)}>Wait</button></div></div>;
 }
 /** Real minutes at normal speed, as things stand. */
-const timeText = (min: number) => { const real = min / TICKS_PER_SECOND / 60; return real < 0.75 ? 'under a minute' : `about ${Math.round(real)} min`; };
+const timeText = (min: number) => { const real = min / (TICKS_PER_SECOND * SPEEDS[0]) / 60; return real < 0.75 ? 'under a minute' : `about ${Math.round(real)} min`; };
 /** Buttons for a site that is held up. */
 function SiteButtons({ x }: { x: Structure }) {
   const s = st(), gap = lumberGap(s, x), held = crews(s).waiting.includes(x);

@@ -1,6 +1,6 @@
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
-import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
+import { HAND, PERSON_CHANCE, DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
 import { ALL_GOODS, CARD, CARDS, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
@@ -65,16 +65,16 @@ export function milestoneAt(i: number): Milestone {
     { metric: 'exports' as const, target: far(5000, 8000, k), text: `Export $${far(5000, 8000, k).toLocaleString('en-US')} of goods`, cash: 1000 + k * 200 },
   ][n % 3];
 }
-/** Two perks and a person, or three perks once everyone has been asked. */
+/** Two perks, or about half the time a perk and a person, until everyone has been asked. */
 export function drawOffer(s: GameState, reason: string) {
   s.offers.push({ id: s.nextId++, reason, cards: dealCards(s) });
 }
-/** Fills a hand up to three. Nobody is in two offers at once, as both may be taken. */
+/** Fills a hand up to its usual size, and leaves a bigger one from an older save alone. Nobody is in two offers at once, as both may be taken. */
 export function dealCards(s: GameState, hand: string[] = []) {
   const asked = new Set([...s.taken, ...s.offers.flatMap((o) => o.cards)]);
-  const people = hand.some((id) => CARD[id].person) ? [] : sample(s, CARDS.filter((c) => c.person && !asked.has(c.id)), 1);
-  const perks = sample(s, CARDS.filter((c) => !c.person && !hand.includes(c.id)), Math.max(0, 3 - hand.length - people.length));
-  return [...hand, ...perks.map((c) => c.id), ...people.map((c) => c.id)].slice(0, 3);
+  const people = hand.length >= HAND || hand.some((id) => CARD[id].person) || rand(s) >= PERSON_CHANCE ? [] : sample(s, CARDS.filter((c) => c.person && !asked.has(c.id)), 1);
+  const perks = sample(s, CARDS.filter((c) => !c.person && !hand.includes(c.id)), Math.max(0, HAND - hand.length - people.length));
+  return [...hand, ...perks.map((c) => c.id), ...people.map((c) => c.id)];
 }
 export function takeCard(s: GameState, id: string) {
   const c = CARD[id];

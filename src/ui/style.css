@@ -172,7 +172,7 @@ footer { background: #1d2a24; color: #fff; padding: 6px 14px; display: flex; gap
 .mapwrap { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .toasts { position: absolute; left: 16px; bottom: 14px; display: grid; gap: 7px; justify-items: start; pointer-events: none; z-index: 5; } .toasts div { background: var(--ink); color: #fff; font-weight: 700; padding: 9px 14px; border-radius: 7px; border-left: 7px solid #9fb0a6; box-shadow: 0 3px 10px #0004; } .toasts .good { border-color: #6fcf6b; } .toasts .bad { border-color: #ff7b5c; }
 
-dialog { border: 0; border-radius: 14px; padding: 26px 28px; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: inherit; box-shadow: 0 16px 60px #0007; } dialog::backdrop { background: #0a2018a0; } dialog.cards { width: min(780px, calc(100vw - 32px)); }
+dialog { border: 0; border-radius: 14px; padding: 26px 28px; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: inherit; box-shadow: 0 16px 60px #0007; } dialog::backdrop { background: #0a2018a0; } dialog.cards { width: min(620px, calc(100vw - 32px)); overflow-x: hidden; }
 dialog label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; } dialog .check { display: flex; align-items: center; gap: 9px; font-weight: 400; } dialog > .quiet { display: block; margin-top: 10px; }
 /* The blueprint tree. Lines join each one to those that grow out of it. */
 dialog.plans { width: min(1080px, calc(100vw - 32px)); } .plans { width: 100%; margin-bottom: 10px; } dialog.plans { margin: auto; padding-bottom: 0; }
@@ -188,7 +188,25 @@ dialog.plans { width: min(1080px, calc(100vw - 32px)); } .plans { width: 100%; m
 dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin: 0 -6px; padding: 12px 6px 18px; border-top: 1px solid var(--rule); } .foot button { width: 100%; }
 @media (max-width: 960px) { .tree { grid-template-columns: repeat(2, 1fr); } } @media (max-width: 600px) { .tree { grid-template-columns: 1fr; } }
 .hand { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0 6px; }
-.card { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #ffd967; } .card.notable { --k: #f7b6a0; }
+/* a wrapped pack: a paper sleeve with a crimped strip along the top, which tears off */
+.table { position: relative; display: grid; place-items: center; min-height: 262px; } .table .hand { width: 100%; outline: 0; box-shadow: none; } .hand > div { display: grid; position: relative; }
+.pack { position: relative; width: 178px; height: 236px; padding: 0; border: 0; background: none; animation: wiggle 2.8s infinite; } .pack i { position: absolute; left: 0; right: 0; font-style: normal; color: #fff; }
+.pack .strip { top: 0; height: 32px; background: repeating-linear-gradient(90deg, #ffe08a 0 5px, var(--line) 5px 10px); clip-path: polygon(0 20%, 5% 0, 10% 20%, 15% 0, 20% 20%, 25% 0, 30% 20%, 35% 0, 40% 20%, 45% 0, 50% 20%, 55% 0, 60% 20%, 65% 0, 70% 20%, 75% 0, 80% 20%, 85% 0, 90% 20%, 95% 0, 100% 20%, 100% 100%, 0 100%); }
+.pack .sleeve { top: 32px; bottom: 0; display: grid; align-content: start; justify-items: center; gap: 2px; padding-top: 18px; border-radius: 0 0 8px 8px; background: linear-gradient(105deg, #fff0 38%, #ffffff38 46% 54%, #fff0 62%), repeating-linear-gradient(45deg, var(--sign) 0 12px, #007a58 12px 24px); box-shadow: 0 6px 0 var(--sign-deep), 0 12px 24px #0004; }
+.pack .sleeve b { font-size: 23px; line-height: 1.1; } .pack .sleeve em { font: 700 76px/74px var(--mono); height: 52px; color: var(--line); } .pack .sleeve small { font-weight: 700; }
+.pack > span { position: absolute; bottom: 16px; left: 50%; translate: -50%; padding: 6px 18px; border-radius: 99px; background: var(--line); color: var(--ink); font-weight: 800; } .pack:hover { scale: 1.04; } .pack:active { scale: .95; }
+.pack.torn { position: absolute; top: 13px; left: calc(50% - 89px); z-index: 2; animation: none; pointer-events: none; } .torn .strip { animation: tear .6s .05s ease-in both; transform-origin: 0 100%; } .torn .sleeve { animation: slip .55s .28s ease-in both; }
+/* the cards come out face down, then turn over one by one */
+.dealt > div { perspective: 900px; } .dealt .card { animation: deal .75s calc(.3s + var(--i) * .2s) cubic-bezier(.25, .8, .35, 1) both; }
+.dealt .card::before { content: '*'; position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; border: 6px solid #fff; border-radius: inherit; background: repeating-linear-gradient(45deg, var(--sign) 0 12px, #007a58 12px 24px); color: var(--line); font: 700 80px/1 var(--mono); pointer-events: none; opacity: 0; animation: back .75s calc(.3s + var(--i) * .2s) both; }
+.dealt > .notable::before { content: ''; position: absolute; inset: -14px; border-radius: 24px; background: conic-gradient(#ffc62900, #ffc629, #ffc62900, #f0886a, #ffc62900, #ffc629, #ffc62900, #f0886a, #ffc62900); filter: blur(7px); animation: shine 1.5s calc(.75s + var(--i) * .2s) ease-out both; }
+@keyframes wiggle { 0%, 72%, 100% { transform: none; } 78%, 90% { transform: rotate(-3deg); } 84%, 96% { transform: rotate(3deg); } }
+@keyframes tear { 30% { transform: rotate(-9deg); opacity: 1; } to { transform: translate(90px, -70px) rotate(70deg); opacity: 0; } }
+@keyframes slip { to { transform: translateY(8px) scale(.84); opacity: 0; } }
+@keyframes deal { from { transform: translateY(40px) rotateY(180deg) scale(.6); opacity: 0; } 15% { opacity: 1; } 50% { transform: translateY(-8px) rotateY(90deg) scale(.95); } to { transform: none; } }
+@keyframes back { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes shine { from { opacity: 0; } 25% { opacity: 1; } to { opacity: 0; transform: scale(1.06); } }
+.card { position: relative; display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 12px; border: 0; border-radius: 12px; background: var(--k); box-shadow: 0 4px 0 #0003; transition: transform .15s; --k: #ffd967; } .card.notable { --k: #f7b6a0; }
 .card:hover { transform: translateY(-6px) rotate(-1deg); } .card pre { background: #fff; border-radius: 7px; height: 116px; display: grid; place-content: center; font-size: 15px; line-height: 1.1; font-weight: 700; } .card b { font-size: 20px; line-height: 1.1; }
 
 .grip, .thumbs, .icon, .count, .slim { display: none; }
@@ -276,7 +294,7 @@ dialog .foot { position: sticky; z-index: 1; bottom: 0; background: #fff; margin
   #app { height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sign-deep); }
   header { padding: 4px 10px; gap: 4px 14px; flex-wrap: nowrap; } .sign { padding: 3px 9px 1px; } .sign b { font-size: 16px; white-space: nowrap; } .level small, .stat small, .sky-now { display: none; } .level .bar { width: 70px; } .stat b { font-size: 16px; } .stat.clock { min-width: 0; } .cardbtn { white-space: nowrap; font-size: 0; } .cardbtn::after { content: 'Pick a card'; font-size: 14px; } .cardbtn.draft::after { content: 'Blueprint'; }
   footer { display: none; } .panel { width: 290px; } .viewport { touch-action: pan-x pan-y; overscroll-behavior: contain; } .getabout { padding: 4px 8px; } .getabout button { min-height: 38px; } .guide { padding: 5px 10px; font-size: 14px; } .guide ol { display: none; }
-  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .hand { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
+  dialog { padding: 14px 18px; max-height: calc(100dvh - 12px); width: min(560px, 94vw); } .table { min-height: 190px; } .pack { zoom: .78; } .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; } .card pre { height: 84px; font-size: 11px; } .card { gap: 4px; padding: 8px; } .card b { font-size: 16px; } .card span { font-size: 13px; line-height: 1.25; }
   input:not([type=checkbox]), select { font-size: 16px; }
 }
 @media (hover: none) { .card:hover { transform: none; } .tile:hover, .lot.buy:hover, .lot.ready:hover { filter: none; } .night .tile.build:hover { filter: brightness(.55); } }

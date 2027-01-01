@@ -133,7 +133,7 @@ export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | n
 export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean; /** A bigger order, which only comes to towns with a train station. */ rail?: boolean }
 /** left includes the fee; behind is what has been missed so far. */
 export interface Loan { id: number; amount: number; left: number; daily: number; behind: number }
-export interface Offer { id: number; reason: string; cards: string[] }
+export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean }
 export interface LogEntry { t: number; text: string; mood: Mood }
 export interface Day { day: number; in: number; out: number; pop: number; cash: number }
 
@@ -204,6 +204,7 @@ export type Command =
   | { type: 'assignJob'; person: number; job: number | null }
   | { type: 'evict'; person: number }
   | { type: 'invite'; person: number }
+  | { type: 'unwrap'; offer: number }
   | { type: 'pickCard'; offer: number; card: string }
   | { type: 'choosePlan'; plan: string }
   | { type: 'setKeep'; good: Good; keep: number }
