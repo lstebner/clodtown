@@ -81,12 +81,10 @@ export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cos
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
 const upgradePrice = (x: Structure, to = 'apartment') => Math.round(isCamp(x) ? STRUCTURES[to].cost * CAMP_PRICE : defOf(x).cost * UPGRADE_COST[x.level - 1]);
 export const upgradeQuote = (s: GameState, x: Structure, to?: string) => split(s, upgradePrice(x, to), x);
-/** What developing a block costs. The price climbs with every block already developed in its district. */
-export function landCost(s: GameState, c: number, r: number) {
-  const home = districtAt(c, r)?.id === 'home', { first, step } = home ? DEVELOP.home : DEVELOP.district, c0 = Math.floor(c / COLS) * COLS, r0 = Math.floor(r / ROWS) * ROWS;
-  let done = 0;
-  for (let y = r0; y < r0 + ROWS; y++) for (let x = c0; x < c0 + COLS; x++) if (isDeveloped(s, x, y)) done++;
-  return Math.round((first + Math.max(0, done - (home ? START_BLOCKS : 0)) * step) * mod(s, 'land'));
+/** What developing the next block costs. The price climbs with every block the town has developed, in any district. */
+export function landCost(s: GameState) {
+  const done = s.owned.reduce((n, o) => n + +o, 0) - START_BLOCKS;
+  return Math.round((DEVELOP.first + Math.max(0, done) * DEVELOP.step) * mod(s, 'land'));
 }
 const START_BLOCKS = (START_LAND.c1 - START_LAND.c0 + 1) * (START_LAND.r1 - START_LAND.r0 + 1);
 export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
@@ -144,7 +142,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (isDeveloped(s, cmd.c, cmd.r)) return no('That block is already developed.');
       if (!isOpen(s, cmd.c, cmd.r)) return no("The town doesn't have the rights to that land.");
       if (!canBuyLand(s, cmd.c, cmd.r)) return no('It has to touch a block that is already developed.');
-      const cost = landCost(s, cmd.c, cmd.r);
+      const cost = landCost(s);
       if (s.cash < cost) return short(s, cost);
       earn(s, -cost); s.owned[cell(cmd.c, cmd.r)] = true;
       return OK;

@@ -387,16 +387,15 @@ describe('districts', () => {
     develop(g, [[3, 0]]); g.dispatch({ type: 'buyDistrict', id: 'north' });
     expect(why(g.dispatch({ type: 'build', def: 'park', c: 3, r: -1 }))).toMatch(/not been developed/);
     expect(why(g.dispatch({ type: 'buyLand', c: 3, r: -3 }))).toMatch(/touch/);
-    const low = landCost(s, 3, -1), town = landCost(s, 4, 0);
+    const before = landCost(s);
     develop(g, [[3, -1]]);
-    expect(landCost(s, 3, -2)).toBeGreaterThan(low);
-    expect(landCost(s, 4, 0), 'Old Town keeps its own price').toBe(town);
+    expect(landCost(s), 'one price, going up with every block').toBeGreaterThan(before);
     expect(why(g.dispatch({ type: 'buyLand', c: 3, r: -1 }))).toMatch(/already/);
     expect(g.dispatch({ type: 'build', def: 'park', c: 3, r: -1 }).ok).toBe(true);
   });
-  it('charges the same for Old Town as it always has', () => {
-    const s = createState(1);
-    for (let n = 0, i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (!s.owned[i] && isOpen(s, c, r)) { expect(landCost(s, c, r)).toBe(200 + n * 35); s.owned[i] = true; n++; } }
+  it('charges more for every block, and never starts again in a new district', () => {
+    const s = createState(1); s.districts.push('north', 'east');
+    for (let n = 0, i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (!s.owned[i] && isOpen(s, c, r)) { expect(landCost(s)).toBe(200 + n * 35); s.owned[i] = true; n++; } }
   });
   /** Whether a point is on a stretch of road that exists. */
   const onRoad = (s: Game['state'], { x, y }: { x: number; y: number }) => {
@@ -788,6 +787,12 @@ describe('new field crops', () => {
     s.time = 720; s.weather = weather; x.level = level; x.farm!.crop = crop;
     return growthFactor(s, x);
   };
+  it('a new farm starts with one nobody grows yet, then with whatever is grown least', () => {
+    const g = new Game(createState(1)), s = g.state; s.cash = 1e6; s.crops = ['strawberry', 'corn', 'rice'];
+    const free = s.owned.flatMap((o, i) => (o && !index(s).grid.has(i) ? [cellPos(i)] : []));
+    const crops = free.slice(0, 4).map(({ c, r }) => { expect(g.dispatch({ type: 'build', def: 'farm', c, r }).ok).toBe(true); return index(s).grid.get(cell(c, r))!.farm!.crop; });
+    expect(crops).toEqual(['corn', 'rice', 'strawberry', 'corn']);
+  });
   it('potatoes grow in snow and rice loves rain', () => {
     expect(rate('corn', 'snow')).toBe(0);
     expect(rate('potato', 'snow')).toBeGreaterThan(0.5);

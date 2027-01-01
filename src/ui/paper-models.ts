@@ -35,10 +35,12 @@ const crates = (m: Model, x: number, z: number, n: number) => { for (const [a, b
 const smokestack = (m: Model, x: number, z: number, h: number, c: string = C.brick) => m.cyl(x, Y, z, 0.32, 0.46, h, c).cyl(x, Y + h - 0.5, z, 0.37, 0.38, 0.28, C.white).cut('smoke', x + 0.35, Y + h + 0.1, z, 1.3, { sway: 0.16 });
 const bunting = (m: Model, y: number, z: number, w: number) => { const n = Math.round(w / 0.5); for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * w, dip = Math.sin(((i + 0.5) / n) * Math.PI) * 0.35; m.shape([[-0.18, 0], [0.18, 0], [0, -0.4]], x, y - dip, z, 0.04, pick(i, C.red, C.yellow, C.teal, C.plum)); } };
 /** A curved card roof on posts, over the back of an open-air place. The front stays open, so the fun can still be seen. */
-function canopy(m: Model, a: string, b: string, h = 2.9) {
+/** A striped roof over the back half, which would hide a sign under it, so the sign goes on the front of it. */
+function canopy(m: Model, name: SignName, a: string, b: string, h = 2.9) {
   const n = 7, w = 6, d = 3.3, z = -1.2, at = (i: number) => { const t = Math.PI * (0.12 + (0.76 * i) / n); return [-Math.cos(t) * (w / 2) / Math.cos(0.12 * Math.PI), Math.sin(t) * 1.5 - 0.55] as const; };
   for (const x of [-2.85, 2.85]) for (const q of [z - d / 2 + 0.2, z + d / 2 - 0.2]) m.box(x, Y, q, 0.18, h, 0.18, C.white);
   for (let i = 0; i < n; i++) { const [x0, y0] = at(i), [x1, y1] = at(i + 1); m.box((x0 + x1) / 2, Y + h + (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0) + 0.06, 0.1, d, i % 2 ? b : m.trim(a), { rz: Math.atan2(y1 - y0, x1 - x0) }); }
+  m.sign(name, 0, Y + h - 0.1, z + d / 2 + 0.1, 1, { most: 4 });
 }
 /** A name board above a shop front, with the front it belongs to. */
 function shop(m: Model, name: SignName, wall: string, trim: string, o: { w?: number; d?: number; h?: number; awning?: string; z?: number } = {}) {
@@ -171,9 +173,9 @@ const RECIPES: Record<string, Recipe> = {
     const ramp = (x: number, z: number, d: number, q: number, h: number) => { const arc = Array.from({ length: 7 }, (_, i): [number, number] => { const a = (i / 6) * HALF; return [q * (0.35 + 1.25 * (1 - Math.sin(a))), h * (1 - Math.cos(a))]; }); m.shape([[0, 0], ...arc, [0, h]], x, Y + 0.06, z, d, C.metal).box(x + q * 0.36, Y + 0.02 + h, z, 0.1, 0.08, d, m.trim(C.red), { plain: true }); };
     m.box(0, Y, 0, 6, 0.06, 5.8, '#d5dae0'); ramp(-2.9, 0.2, 3.4, 1, 1.25 + lv * 0.15); ramp(2.9, 0.2, 3.4, -1, 1.25 + lv * 0.15);
     m.shape([[-1, 0], [-0.45, 0.5], [0.45, 0.5], [1, 0]], 0, Y + 0.06, 0.1, 1.3, C.teal).box(0, Y + 0.45, 1.9, 1.7, 0.08, 0.08, C.yellow, { plain: true }); for (const x of [-0.7, 0.7]) m.box(x, Y, 1.9, 0.08, 0.5, 0.08, C.dark);
-    m.box(0, Y, -2.6, 5.2, 1.5, 0.2, m.wall(C.plum)).sign('skatepark', 0, Y + 1.5, -2.5, 1); [C.yellow, C.teal, C.pink, C.orange].forEach((c, i) => m.ball(-1.9 + i * 1.25, Y + 0.75, -2.5, 0.32, c)); m.cut('star', 0, Y + 0.3, -2.42, 0.9);
+    m.box(0, Y, -2.6, 5.2, 1.5, 0.2, m.wall(C.plum)); if (lv < 3) m.sign('skatepark', 0, Y + 1.5, -2.5, 1); [C.yellow, C.teal, C.pink, C.orange].forEach((c, i) => m.ball(-1.9 + i * 1.25, Y + 0.75, -2.5, 0.32, c)); m.cut('star', 0, Y + 0.3, -2.42, 0.9);
     if (lv > 1) { ramp(-2.4, -1.95, 0.8, 1, 0.9); ramp(2.4, -1.95, 0.8, -1, 0.9); m.box(-2.2, Y, 2.6, 1.1, 0.4, 0.4, C.wood); m.box(2.2, Y, 2.6, 1.1, 0.4, 0.4, C.wood); }
-    if (lv > 2) canopy(m, C.plum, C.white, 3.1);
+    if (lv > 2) canopy(m, 'skatepark', C.plum, C.white, 3.1);
   },
   putt(m, lv) {
     // Each hole is a strip of felt with a raised edge, a cup and a flag.
@@ -181,20 +183,20 @@ const RECIPES: Record<string, Recipe> = {
     hole(-2.2, 1.1, 0.8, 2.9, -2.2, 0, C.red); hole(-0.2, 2.2, 2, 0.75, 0.5, 2.2, C.yellow); hole(2.2, 1.3, 0.8, 2.5, 2.2, 2.2, C.plum); hole(0, 0.2, 2.3, 1, 0.9, 0.2, C.orange);
     const x = -0.5, z = -1.5; m.cyl(x, Y, z, 0.75, 1.05, 2.3, C.cream, { seg: 8, glow: MARK.lantern }).cyl(x, Y + 2.3, z, 0.05, 0.95, 0.8, C.red, { seg: 8 }).door(x, Y, z + 0.92, C.teal, 0.6, 0.9);
     for (const a of [0.5, 0.5 + HALF]) m.box(x, Y + 2.2, z + 1.05, 3.1, 0.12, 0.06, C.wood, { rz: a, plain: true }); for (let i = 0; i < 4; i++) { const a = 0.5 + i * HALF; m.box(x + Math.cos(a) * 0.95, Y + 2.04 + Math.sin(a) * 0.95, z + 1.1, 1, 0.42, 0.04, pick(i, C.white, C.yellow), { rz: a, plain: true }); } m.ball(x, Y + 2.26, z + 1.12, 0.16, C.red);
-    m.walls(2, Y, -1.9, 1.7, 1.3, 1.4, C.teal).gable(2, Y + 1.3, -1.9, 2, 0.6, 1.7, C.teal, C.white, true).win(2, Y + 0.75, -1.2, 1, 0.6, 0, { lit: true }).sign('putt', 1.75, Y + 1.75, -0.95, 0.75, { most: 2.6 });
+    m.walls(2, Y, -1.9, 1.7, 1.3, 1.4, C.teal).gable(2, Y + 1.3, -1.9, 2, 0.6, 1.7, C.teal, C.white, true).win(2, Y + 0.75, -1.2, 1, 0.6, 0, { lit: true }); if (lv < 3) m.sign('putt', 1.75, Y + 1.75, -0.95, 0.75, { most: 2.6 });
     if (lv > 1) m.cyl(-2.5, Y, -2, 0.12, 0.75, 1.3, C.brick, { seg: 8 }).cut('flame', -2.5, Y + 1.15, -2, 0.7, { glow: 0.9 }).cut('flowers', 1.1, Y, 1.3, 0.55).cut('flowers', -1.1, Y, 1.3, 0.55);
     else m.tree(-2.5, -2.3, 2.6);
-    if (lv > 2) canopy(m, C.green, C.white, 3.6);
+    if (lv > 2) canopy(m, 'putt', C.green, C.white, 3.6);
   },
   pool(m, lv) {
     m.box(0, Y, 0, 6.1, 0.04, 6, C.cream).box(0, Y, 0.7, 5.1, 0.1, 3, C.white).sheetAt(0, Y + 0.12, 0.7, 4.8, 2.7, lv > 2 ? '#86cdee' : '#ffffff', lv > 2 ? 0 : MARK.water); // indoor water never freezes
     for (const z of [0.25, 1.15]) for (let i = 0; i < 12; i++) m.box(-2.2 + i * 0.4, Y + 0.11, z, 0.24, 0.06, 0.08, i % 2 ? C.white : C.red, { plain: true });
-    m.walls(-1.3, Y, -2.1, 3, 1.5, 1.4, C.teal).parapet(-1.3, Y + 1.5, -2.1, 3, 1.4, C.white).door(-0.6, Y, -1.4, C.navy, 0.6, 1.1).win(-1.9, Y + 0.85, -1.4, 1, 0.55, 0, { lit: true }).sign('pool', -1.3, Y + 1.85, -1.5, 0.95, { most: 2.8 });
+    m.walls(-1.3, Y, -2.1, 3, 1.5, 1.4, C.teal).parapet(-1.3, Y + 1.5, -2.1, 3, 1.4, C.white).door(-0.6, Y, -1.4, C.navy, 0.6, 1.1).win(-1.9, Y + 0.85, -1.4, 1, 0.55, 0, { lit: true }); if (lv < 3) m.sign('pool', -1.3, Y + 1.85, -1.5, 0.95, { most: 2.8 });
     // The slide: a ladder, a platform and a chute into the deep end.
     const h = 1.3 + lv * 0.35; for (const x of [1.45, 2.15]) for (const z of [-2.4, -1.8]) m.box(x, Y, z, 0.1, h, 0.1, C.white); m.box(1.8, Y + h, -2.1, 0.9, 0.1, 0.8, C.yellow); m.box(1.8, Y + h / 2 + 0.05, -0.75, 0.6, 0.1, Math.hypot(2, h - 0.2), C.red, { rx: Math.atan2(h - 0.2, 2) }); for (const q of [-0.32, 0.32]) m.box(1.8 + q, Y + h / 2 - 0.02, -0.75, 0.06, 0.28, Math.hypot(2, h - 0.2), C.yellow, { rx: Math.atan2(h - 0.2, 2), plain: true });
     for (let i = 0; i < 1 + lv; i++) m.box(-2.4 + i * 1.5, Y + 0.12, 2.65, 0.95, 0.1, 0.42, pick(i, C.pink, C.yellow, C.blue, C.orange)).box(-2.8 + i * 1.5, Y + 0.18, 2.65, 0.1, 0.36, 0.42, C.white);
     if (lv > 1) { parasol(m, -2.75, -0.95, C.red); parasol(m, 2.75, -0.95, C.yellow); }
-    if (lv > 2) canopy(m, C.blue, C.white, 3.3);
+    if (lv > 2) canopy(m, 'pool', C.blue, C.white, 3.3);
   },
   solar(m, lv) {
     m.box(0, Y, 0, 6, 0.03, 5.9, '#b5cf8a');
@@ -254,10 +256,10 @@ const RECIPES: Record<string, Recipe> = {
     m.box(0, Y, 0, 6, 0.04, 5.9, '#93c06a'); ring(KART.x + 0.8, KART.d + 0.75, C.white, Y + 0.06); ring(KART.x + 0.68, KART.d + 0.63, C.road, Y + 0.1); ring(KART.x - 0.62, KART.d - 0.58, C.white, Y + 0.13); ring(KART.x - 0.74, KART.d - 0.7, '#93c06a', Y + 0.16);
     for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) m.box(-0.2 + i * 0.2, Y + 0.13, KART.z + KART.d - 0.5 + k * 0.2, 0.2, 0.02, 0.2, (i + k) % 2 ? C.dark : C.white, { plain: true });
     for (let i = 0; i < 5; i++) m.cyl(-0.8 + i * 0.4, Y + 0.16, KART.z, 0.24, 0.24, 0.34, i % 2 ? C.white : C.dark, { seg: 9 });
-    m.walls(-1.4, Y, -2.35, 2.9, 1.4, 1, C.red).parapet(-1.4, Y + 1.4, -2.35, 2.9, 1, C.white).door(-2.2, Y, -1.85, C.dark, 0.6, 1.1).win(-1, Y + 0.85, -1.85, 1.3, 0.6, 0, { lit: true }).sign('karts', -1.4, Y + 1.75, -1.8, 0.9, { most: 3 });
+    m.walls(-1.4, Y, -2.35, 2.9, 1.4, 1, C.red).parapet(-1.4, Y + 1.4, -2.35, 2.9, 1, C.white).door(-2.2, Y, -1.85, C.dark, 0.6, 1.1).win(-1, Y + 0.85, -1.85, 1.3, 0.6, 0, { lit: true }); if (lv < 3) m.sign('karts', -1.4, Y + 1.75, -1.8, 0.9, { most: 3 });
     for (let i = 0; i < 1 + lv; i++) for (let k = 0; k < 2; k++) m.cyl(0.9 + i * 0.52, Y + k * 0.24, -2.45, 0.24, 0.24, 0.24, pick(i + k, C.red, C.white, C.dark), { seg: 9 });
     if (lv > 1) { for (const x of [-2.75, 2.75]) m.box(x, Y, 2.65, 0.12, 2.1, 0.12, C.white); bunting(m, Y + 2.05, 2.65, 5.4); }
-    if (lv > 2) canopy(m, C.red, C.white, 3.2);
+    if (lv > 2) canopy(m, 'karts', C.red, C.white, 3.2);
   },
   golf(m, lv) {
     const patch = (x: number, z: number, a: number, b: number, c: string, y: number, glow = 0, k = 3) => m.lay(() => m.shape(Array.from({ length: 22 }, (_, i): [number, number] => { const t = (i / 22) * Math.PI * 2, r = 1 + Math.sin(t * k + 1) * 0.08; return [x + Math.cos(t) * a * r, -z - Math.sin(t) * b * r]; }), 0, 0, 0, 0.05, c, { glow }), y);
@@ -423,7 +425,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   fire(m, lv) {
     m.walls(-0.7, Y, -1, 4.2, 2.4, 3.8, C.red).parapet(-0.7, Y + 2.4, -1, 4.2, 3.8, C.white); for (const x of [-1.7, 0.3]) m.box(x, Y, 0.92, 1.6, 1.75, 0.14, C.white).win(x, Y + 1.1, 1, 1.1, 0.5, 0, { lit: true });
-    m.sign('fire', -0.7, Y + 2.1, 1.05, 1).walls(2.1, Y, -1.7, 1.4, 4.2 + lv * 0.6, 1.5, tint(C.red, -0.04)).gable(2.1, Y + 4.2 + lv * 0.6, -1.7, 1.8, 0.9, 1.9, C.red, C.white).win(2.1, Y + 3.5 + lv * 0.6, -0.95, 0.7, 0.8, 0, { lit: true }); if (lv > 1) ac(m, -1.6, Y + 2.78, -1.6); if (lv > 2) m.box(-0.7, Y + 2.78, -1.4, 2.2, 1.2, 1.8, C.red);
+    m.sign('fire', -0.7, Y + 2.1, 1.2, 1).walls(2.1, Y, -1.7, 1.4, 4.2 + lv * 0.6, 1.5, tint(C.red, -0.04)).gable(2.1, Y + 4.2 + lv * 0.6, -1.7, 1.8, 0.9, 1.9, C.red, C.white).win(2.1, Y + 3.5 + lv * 0.6, -0.95, 0.7, 0.8, 0, { lit: true }); if (lv > 1) ac(m, -1.6, Y + 2.78, -1.6); if (lv > 2) m.box(-0.7, Y + 2.78, -1.4, 2.2, 1.2, 1.8, C.red);
   },
   dump(m, lv) {
     for (const [i, [x, z, r]] of ([[-1.6, -1.6, 1.4], [0.6, -2, 1.1], [1.9, -1, 0.9]] as const).entries()) m.cyl(x, Y, z, 0.15, r, r * (lv > 2 ? 0.7 : 1.05), pick(i, '#8b8468', '#9a8f72', '#7d7a5f'), { seg: 7 });

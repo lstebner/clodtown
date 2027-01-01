@@ -68,7 +68,7 @@ function Lot({ c, r }: { c: number; r: number }) {
     if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
       <button class={`lot wild buy ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Forest to develop, column ${c + 1}, row ${r + 1}`}>
-        {pic}<span>${landCost(s, c, r).toLocaleString('en-US')}</span>
+        {pic}<span>${landCost(s).toLocaleString('en-US')}</span>
       </button>
     );
   }

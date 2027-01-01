@@ -39,10 +39,13 @@ function What({ def, lot }: { def: string | null; lot: ReturnType<typeof chosenL
 export function Hand() {
   const s = useUi().game.state, deck = ui.hand!, lot = chosenLot(), { cards, locked } = cardsIn(s, deck), decks = openDecks(s), next = wanted(), box = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState<string | null>(null), rides = deck === 'services' ? s.transit?.open ?? [] : [], n = cards.length + rides.length + (locked ? 1 : 0), small = isPhone() || isShort();
-  const wide = small ? (isShort() ? 96 : 112) : 142, room = Math.min(innerWidth - (small ? 20 : 60), 1180), snug = (room - wide) / Math.max(1, n - 1), over = snug < wide * 0.84, step = over ? wide + 8 : Math.min(wide + 8, snug);
+  const wide = small ? (isShort() ? 96 : 112) : 142, room = Math.min(innerWidth - (small ? 20 : 140), 1180), snug = (room - wide) / Math.max(1, n - 1), over = snug < wide * (small ? 0.84 : 0.38), step = over ? wide + 8 : Math.min(wide + 8, snug), part = Math.max(0, Math.min(40, wide * 0.84 - step));
+  // Cards overlap like a hand until too little of each would show. Phones swipe along a row instead, as there is no pointer to lift them with.
   const pose = (i: number) => { const k = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0; return over ? {} : { '--a': `${(k * Math.min(9, n * 1.5)).toFixed(1)}deg`, '--y': `${(k * k * Math.min(20, n * 3)).toFixed(1)}px` }; };
   // A card that a speech bubble asked for may be off to one side.
-  useEffect(() => { setPeek(null); box.current?.querySelector('.raised')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [deck, ui.raised]);
+  useEffect(() => { setPeek(null); const row = box.current, up = row?.querySelector('.raised')?.getBoundingClientRect();
+    // Only the row may move. Asking the card to scroll into view would shift the whole game.
+    if (row && up) { const r = row.getBoundingClientRect(); row.scrollLeft += up.left + up.width / 2 - r.left - r.width / 2; } }, [deck, ui.raised]);
   const play = (d: StructureDef) => {
     const only = buildWait(s, d.id), short = Math.ceil(quote(s, d.id).cost - s.cash);
     if (only || short > 0) { set({ raised: d.id, hand: deck, selection: lot }); return toast(only ?? `${d.name} is ${money(short)} out of reach.`, 'bad'); }
@@ -55,7 +58,7 @@ export function Hand() {
   return <div class="dealer" role="region" aria-label="Building cards">
     <What def={peek ?? ui.raised} lot={lot} />
     {over && !isTouch() && <><button class="flip l" aria-label="Earlier cards" onClick={() => turn(-1)}><Icon of="left" size={20} /></button><button class="flip r" aria-label="More cards" onClick={() => turn(1)}><Icon of="right" size={20} /></button></>}
-    <div class={`fan ${over ? 'over' : ''}`} ref={box} key={deck} style={{ '--w': `${wide}px`, '--gap': `${(step - wide).toFixed(1)}px`, '--hue': DECKS[deck].color, '--tint': DECKS[deck].tint }}>
+    <div class={`fan ${over ? 'over' : ''}`} ref={box} key={deck} style={{ '--w': `${wide}px`, '--gap': `${(step - wide).toFixed(1)}px`, '--part': `${(over ? 0 : part).toFixed(1)}px`, '--hue': DECKS[deck].color, '--tint': DECKS[deck].tint }}>
       {cards.map((d, i) => { const q = quote(s, d.id), off = s.cash < q.cost || !!buildWait(s, d.id), up = ui.raised === d.id;
         return <button key={d.id} class={`bcard ${up ? 'raised' : ''}`} style={{ ...pose(i), '--i': String(i) }} aria-disabled={off} aria-label={`${d.name}, ${money(q.cost)}. ${d.blurb} ${facts(d)}`} onClick={() => play(d)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPeek(d.id); }} onPointerLeave={() => setPeek(null)} onFocus={() => setPeek(d.id)} onBlur={() => setPeek(null)}>
           <span class="front"><span class="pic-box"><Picture def={d.id}><pre aria-hidden="true">{artFor(d.id) ?? FIELD}</pre></Picture></span><b>{d.name}</b><small>{fact(d)}</small></span><Coin poor={s.cash < q.cost}>{money(q.cost)}</Coin>{next === d.id && <i class="next">Next</i>}</button>; })}

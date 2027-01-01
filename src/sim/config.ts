@@ -22,8 +22,8 @@ export const ROWS = 6;
 export const WORLD = { c0: 0, r0: -ROWS, cols: COLS * 2, rows: ROWS * 3 };
 /** What the rights to the first, second, third... extra district cost. Its blocks are then developed one at a time. */
 export const DISTRICT_PRICES = [10000, 18000, 30000, 45000, 60000];
-/** What developing a block costs, and how much more each one after it costs. Every district starts from the bottom again. */
-export const DEVELOP = { home: { first: 200, step: 35 }, district: { first: 300, step: 10 } };
+/** What developing the first block costs, and how much more each one after it costs, wherever in the town it is. */
+export const DEVELOP = { first: 200, step: 35 };
 /** Blocks developed at the start: columns 0-4, rows 1-4. */
 export const START_LAND = { c0: 0, c1: 4, r0: 1, r1: 4 };
 export const GATE = { x: 0, y: 3 };

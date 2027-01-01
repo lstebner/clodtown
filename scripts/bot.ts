@@ -116,9 +116,9 @@ export function botTurn(g: Game, upgrades = true) {
   free.sort((a, b) => rank(a) - rank(b));
   if (free.length) { const [c, r] = ugly ? free[free.length - 1] : free[0]; g.dispatch({ type: 'build', def: want, c, r }); }
   else {
-    // Develop the cheapest block within reach.
-    const land = s.owned.flatMap((_, i) => { const { c, r } = cellPos(i); return canBuyLand(s, c, r) ? [{ c, r, cost: landCost(s, c, r) }] : []; }).sort((a, b) => a.cost - b.cost)[0];
-    if (land && s.cash > land.cost) { g.dispatch({ type: 'buyLand', c: land.c, r: land.r }); return; }
+    // Every block costs the same, so finish one district before starting on the next.
+    const land = s.owned.flatMap((_, i) => { const { c, r } = cellPos(i); return canBuyLand(s, c, r) ? [[c, r] as [number, number]] : []; }).sort((a, b) => rank(a) - rank(b))[0];
+    if (land && s.cash > landCost(s)) { g.dispatch({ type: 'buyLand', c: land[0], r: land[1] }); return; }
   }
   if (free.length < 2) { const d = DISTRICTS.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }
 }

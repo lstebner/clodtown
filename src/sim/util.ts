@@ -1,6 +1,6 @@
 import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
 import { CARD, DISTRICTS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
-import type { GameState, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
+import type { GameState, Good, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
 
 // ---- randomness: seeded, and stored in the state so saves replay identically
 export function rand(s: GameState): number {
@@ -256,9 +256,14 @@ export function nameFor(s: GameState, def: string) {
   const n = Object.values(s.structures).filter((x) => x.def === def).length;
   return n ? `${STRUCTURES[def].name} ${n + 1}` : STRUCTURES[def].name;
 }
+/** What a new farm starts with: a crop nobody grows yet, or failing that, one that the fewest farms do. */
+function firstCrop(s: GameState, d: StructureDef) {
+  const farms = Object.values(s.structures), grown = (g: Good) => farms.filter((x) => x.farm?.crop === g).length;
+  return d.crops?.filter((g) => s.crops.includes(g)).sort((a, b) => grown(a) - grown(b))[0];
+}
 /** Puts a new structure on a block, still to be built. */
 export function place(s: GameState, id: string, c: number, r: number): Structure {
-  const d = STRUCTURES[id], crop = d.crops?.find((g) => s.crops.includes(g));
+  const d = STRUCTURES[id], crop = firstCrop(s, d);
   const x: Structure = {
     id: s.nextId++, def: id, c, r, name: nameFor(s, id), level: 1, buildLeft: d.build, buildTotal: d.build,
     slots: d.jobs, price: 1, stock: {}, progress: 0, trash: 0, fire: 0, repairLeft: 0, lumberDue: 0, upgrading: false,

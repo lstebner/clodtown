@@ -142,7 +142,7 @@ function Tags({ hover }: { hover: Hit }) {
   s.owned.forEach((own, i) => {
     const { c, r } = cellPos(i);
     if (!seen(c, r) || !isOpen(s, c, r) || index(s).grid.has(i) || (!own && !canBuyLand(s, c, r))) return;
-    const looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (ui.placing ? `looks ${looks > 0 ? '+' : ''}${looks}` : 'Build here') : `$${landCost(s, c, r).toLocaleString('en-US')}`;
+    const looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (ui.placing ? `looks ${looks > 0 ? '+' : ''}${looks}` : 'Build here') : `$${landCost(s).toLocaleString('en-US')}`;
     out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : !ui.placing) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, 0.3, (r + 0.5) * PITCH + 1])}
       aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `Forest at ${addressOf(s, { c, r })}, ${text} to develop`} onClick={() => pickLot(c, r)}><span>{text}</span></button>);
   });

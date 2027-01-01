@@ -81,7 +81,8 @@ and land.
   its edges. Only developed blocks can be built on. Each structure's door is on the street below it.
 - A block can be developed if the town has the rights to it and it touches one that is already developed. So the roads
   always join up, and the town grows outward in whatever shape the player likes. It happens at once.
-- Each block costs more than the last one in the same district. Every district starts again from a low price.
+- Each block costs more than the last one, wherever it is. The price never starts again in a new district, so that growing
+  stays a real expense once the town is rich.
 - In Old Town the town already has the rights to everything. Beyond it, buying a **district** buys the rights to its
   blocks, at rising prices. It needs a neighbouring district first, and a road that reaches its edge, so that nobody
   pays for land they can't use yet.
@@ -243,7 +244,7 @@ The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `co
 **Farms** repeat four steps: till, plant, grow, harvest. Growing needs no staff, the others do. Growth is a repeated
 roll against the crop's rate, changed by daylight, weather, compost and perks. A field also improves the longer it
 keeps one crop. Crops differ in speed, harvest size, value and the weather they like. Changing crop destroys what is
-growing and what is in the barn. A full barn waits for a truck, so a harvest is not thrown away.
+growing and what is in the barn. A new farm starts with a crop the town isn't growing yet, if it knows one. A full barn waits for a truck, so a harvest is not thrown away.
 
 **Factories** turn one good into another. **Shops** sell from their shelves and close when sold out.
 **Lakes** hold the fish that people catch there.
@@ -407,7 +408,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **What is always on the screen stays small and still.** Money changes all the time, so its box has a fixed width.
 - **The hammer** gets out a hand of building cards, in eight decks. Picking a card starts placing it. Which deck a
   building is in follows from its category and its place in the tree (`decks.ts`). Two-in-one places have a ninth, Ideas, which
-  appears with the first of them.
+  appears with the first of them. The more cards, the more they overlap,
+  and the ones beside the card being pointed at make room. On a phone, a deck too wide for the screen is a row to swipe along.
 - **The round buttons** next to the money open people, trade, blueprints and the bank. Money and time are only a display.
 - **The ring** appears around a building that is picked, with only what can be done to it now: look inside, staff, crop,
   adverts, price, grow, paint, name, demolish. A card beside it shows the one chosen. It stays on the same one from
@@ -607,8 +609,9 @@ several towns (the three saved towns know nothing of each other), and whether to
 - **The papercraft map hasn't been tried on a real phone,** only at phone size on a computer.
 - **Late growth is fast.** With a perk every level, bot towns were about half as big again at day 60 as they were before
   perks stacked, though similar at day 30. To slow it, make further copies worth less in `total` in `util.ts`.
-- **Big towns pile up money.** Bot towns end up with several hundred thousand dollars or more unspent by day 60. Part of
-  that is the bot, which can only work on a few sites at once. Look at this again after more playtesting.
+- **Big towns can pile up money.** Bot towns used to have a few hundred thousand dollars unspent by day 50. Land that keeps
+  getting dearer takes up most of that while they expand. Once the map is full there is less to spend on. Look at this
+  again after more playtesting.
 
 ## Roadmap
 In this order, agreed with Luke:
