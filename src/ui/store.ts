@@ -48,6 +48,8 @@ export const ui = {
   look: (stored(LOOK) === 'ascii' ? 'ascii' : 'paper') as Look,
   /** Whether to show live views round the edge. Each one is a second, smaller picture of the town to draw. */
   portholes: stored(PORTS) === 'on',
+  /** The guide is folded down to a tab. It opens again by itself to say goodbye. */
+  guideSmall: false,
   /** Blueprints the player has looked at and decided to save. */
   putOff: 0,
   /** Level to announce over the map, briefly. */
@@ -164,7 +166,7 @@ attach();
 export function newTown(name: string, opening: Opening = 'fresh') {
   ui.game = new Game(createState((Math.random() * 2 ** 31) | 0, name.trim().slice(0, 24) || 'Modtown', opening));
   attach();
-  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null });
+  Object.assign(ui, { selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false });
   save(); refresh();
 }
 

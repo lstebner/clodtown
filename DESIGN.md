@@ -340,7 +340,8 @@ Four founders walk in and pitch tents. The player builds the first home and farm
 The guide reads the town's state, so its steps can be done in any order and never go out of date. A step is done
 when its building opens. The first few buildings go up quickly, so the guide is over within minutes. It **never waits
 for a harvest**: it explains that crops take time, then leaves. The county pays towards a step if a new town can't
-afford it or borrow enough. The player can skip the guide, or choose the older "settled" opening, with a home and
+afford it or borrow enough. While there is nothing to do but wait for the builders, it shrinks and points out the speed button. It can also be folded
+down to a tab. The player can skip the guide, or choose the older "settled" opening, with a home and
 farm already there.
 
 ## Interface
@@ -351,7 +352,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   goals, what people are saying, rating, visitors, money, combos, perks and news. A pack of cards hangs under it only while
   there is one to open.
 - **The blimp** is in the town, not on the screen. It flies past every few minutes with a rippling banner for the goal that
-  is nearest to done, and pressing it opens the noticeboard. Labels fade out while it passes over them. It waits until the
+  is nearest to done, and pressing it opens the noticeboard. Labels fade out while it passes over them, and do
+  the same for hot air balloons. It waits until the
   player isn't busy, and climbs away if they start placing something. Luke found one that was always there cute,
   but too big. The classic map has none.
 - **What is always on the screen stays small and still.** Money changes all the time, so its box has a fixed width.
@@ -384,7 +386,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   work underneath. If a number, a label or a symbol already says it ("+$500", "Due in 10 days"), there is no sentence
   to go with it. Players are meant to work things out by trying them.
 - **When a command is refused,** the reason is shown in plain words.
-- **On a phone** cards sit at the foot of the screen and boards slide up over it. The speed is a single button
+- **On a phone** the sign is at the top left and the money at the top right. Cards sit at the foot of the screen and
+  boards slide up over it. The speed is a single button
   under the zoom, and the menu is on the noticeboard. Drag to look around, pinch to zoom, twist to turn.
 - **On touch screens** the first tap marks a block and a button confirms, so nobody builds by accident. Buttons
   should be big enough for a thumb.

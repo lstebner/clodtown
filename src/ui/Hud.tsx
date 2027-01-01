@@ -27,18 +27,24 @@ export function PackBag() {
   return n ? <button class="bag" onClick={() => set({ dialog: 'cards' })} title="Open your cards"><b>{n > 1 ? n : '!'}</b><span>{s.offers[0].open ? 'Pick a card' : n > 1 ? 'packs to open' : 'Open me'}</span></button> : null;
 }
 
-/** What to do next in a new town, at the top of the screen, or at the foot of a phone. */
+/** With nothing to do but wait for the builders, the guide teaches speeding up time, and the button to press for it lights up. */
+const waiting = () => guideNow(st())?.state === 'wait' && !ui.hand && !ui.board && !ui.dialog;
+/** The speed to suggest: play if the town is paused, fast if it is not fast already. */
+const nudge = () => (!waiting() || ui.speed >= SPEEDS[1] ? null : ui.speed ? SPEEDS[1] : SPEEDS[0]);
+/** What to do next in a new town, at the top of the screen, or at the foot of a phone. It folds down to a tab. */
 export function Guide() {
   const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
   if (!now) return null;
   const def = now.state === 'todo' ? now.def : undefined, end = now.id === 'end', at = steps.findIndex((k) => k.id === now.id);
+  const count = <i>{at + 1} of {steps.length}</i>, wait = now.state === 'wait';
+  if (ui.guideSmall && !end) return <button class="guide small" aria-label={`${now.title}, ${at + 1} of ${steps.length}. Open the guide`} onClick={() => set({ guideSmall: false })}><b>{now.title}</b>{count}<Icon of="plus" size={14} /></button>;
   return <div class="guide" role="status">
-    <p><b>{now.title}</b>{!end && <i>{at + 1} of {steps.length}</i>}</p>
+    <p><b>{now.title}</b>{!end && <>{count}<button class="fold" aria-label="Fold the guide away" title="Fold away" onClick={() => set({ guideSmall: true })}><Icon of="minus" size={16} /></button></>}</p>
     <ol aria-hidden="true">{steps.map((q, i) => <li key={q.id} class={`${q.state} ${i === at ? 'now' : ''}`} />)}</ol>
-    <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'The county will help tomorrow.'}` : now.note ?? now.text}</p>
-    <div class="acts">{now.short && now.loan && <button class="main" onClick={() => set({ board: 'bank' })}>Open the bank</button>}
+    <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'The county will help tomorrow.'}` : wait ? `${now.note!.replace(/\.$/, '')}.${nudge() === SPEEDS[1] ? " Can't wait? Speed up time!" : nudge() ? ' Press play to get going!' : ''}` : now.text}</p>
+    {!wait && <div class="acts">{now.short && now.loan && <button class="main" onClick={() => set({ board: 'bank' })}>Open the bank</button>}
       {def && !now.short && <button class="main" onClick={() => showCard(def)}>Show me the card</button>}
-      <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button></div>
+      <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button></div>}
   </div>;
 }
 
@@ -75,9 +81,9 @@ const Play = ({ d }: { d: string }) => <svg aria-hidden="true" width="24" height
 /** Four buttons, or on a phone one that steps through them. */
 export function Speeds() {
   useUi();
-  const at = Math.max(0, PLAY.findIndex(([v]) => v === ui.speed));
-  if (isPhone()) return <button class="speed1 glass" aria-label={`Speed: ${PLAY[at][1]}. Tap to change.`} onClick={() => set({ speed: PLAY[(at + 1) % 4][0] })}><Play d={PLAY[at][2]} /></button>;
-  return <div class="speeds glass" role="group" aria-label="Game speed">{PLAY.map(([v, label, d]) => <button key={v} aria-pressed={ui.speed === v} aria-label={label} title={label} onClick={() => set({ speed: v })}><Play d={d} /></button>)}</div>;
+  const at = Math.max(0, PLAY.findIndex(([v]) => v === ui.speed)), lit = nudge();
+  if (isPhone()) return <button class={`speed1 glass ${lit === null ? '' : 'call'}`} aria-label={`Speed: ${PLAY[at][1]}. Tap to change.`} onClick={() => set({ speed: PLAY[(at + 1) % 4][0] })}><Play d={PLAY[at][2]} /></button>;
+  return <div class="speeds glass" role="group" aria-label="Game speed">{PLAY.map(([v, label, d]) => <button key={v} class={lit === v ? 'call' : ''} aria-pressed={ui.speed === v} aria-label={label} title={label} onClick={() => set({ speed: v })}><Play d={d} /></button>)}</div>;
 }
 
 /** Zooming, and a signpost to the other districts. */
@@ -101,7 +107,7 @@ const talking = new Map<string, { who: number; since: number }>(), said = new Ma
 const TALK = 14000, REST = 30000;
 function chatter(most: number) {
   const s = st(), now = performance.now(), sky = ui.look === 'paper' ? paper.blimpAt() : null, free = index(s).people.filter((p) => p.at === null && p.trip && p.doing !== 'drive' && !p.ride);
-  const clear = (id: number) => { const p = s.people[id], at = p?.at === null && p.doing !== 'drive' && !p.ride ? onScreen(p.pos) : null; return !!at && at.x > (isPhone() ? 36 : 150) && at.x < innerWidth - (isPhone() ? 64 : ui.portholes ? 260 : 90) && at.y > (isPhone() ? 250 : at.x < 290 ? 330 : 110) && at.y < innerHeight - 170 && !(sky !== null && Math.abs(at.y - 40 - sky) < 75); };
+  const clear = (id: number) => { const p = s.people[id], at = p?.at === null && p.doing !== 'drive' && !p.ride ? onScreen(p.pos) : null; return !!at && at.x > (isPhone() ? 36 : 150) && at.x < innerWidth - (isPhone() ? 64 : ui.portholes ? 260 : 90) && at.y > (isPhone() ? (ui.portholes ? 330 : 180) : at.x < 290 ? 330 : 110) && at.y < innerHeight - 170 && !(sky !== null && Math.abs(at.y - 40 - sky) < 75); };
   for (const [key, q] of talking) if (now - q.since > TALK || !clear(q.who) || !saying(s, key)) { talking.delete(key); said.set(key, now); }
   if (talking.size < most) for (const [key, b] of Object.entries(s.buzz).sort((a, b) => (b[1].mood === 'good' ? -99 : b[1].n) - (a[1].mood === 'good' ? -99 : a[1].n))) {
     if (talking.size >= most) break;

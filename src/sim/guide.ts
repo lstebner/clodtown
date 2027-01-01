@@ -31,7 +31,7 @@ export function guideSteps(s: GameState): GuideStep[] {
 /** Shown once every step is done, until the player dismisses it. */
 const FAREWELL: GuideStep = {
   id: 'end', title: 'Over to you', state: 'done',
-  text: 'Crops take a day or two, so speed up time if you like. The rest is yours to figure out!',
+  text: 'Crops take a day or two to grow. The rest is yours to figure out!',
 };
 /** What to show: whatever the player can do next, or else what is being built, or else the farewell. */
 export function guideNow(s: GameState): GuideStep | undefined {
