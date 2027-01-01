@@ -3,12 +3,16 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { GAME } from '../src/ui/brand';
 
-const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as { name: string; display: string; icons: { src: string; sizes: string }[] };
+const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as { name: string; short_name: string; display: string; icons: { src: string; sizes: string }[] };
 
 describe('the game as an app', () => {
   it('goes by the same name everywhere, and has all its icons', () => {
     expect(manifest.name).toBe(GAME.name);
     expect(readFileSync('index.html', 'utf8')).toContain(`<title>${GAME.name}</title>`);
+    // Under an icon there is no room to waste on a colon.
+    const label = GAME.name.replace(':', '');
+    expect(manifest.short_name).toBe(label);
+    expect(readFileSync('index.html', 'utf8')).toContain(`name="apple-mobile-web-app-title" content="${label}"`);
     expect(manifest.display).toBe('fullscreen');
     // It leaves an empty strip at the foot of an iPhone.
     expect(readFileSync('index.html', 'utf8')).not.toContain('black-translucent');
