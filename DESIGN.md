@@ -21,6 +21,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | ASCII art, interface colours, icons | `src/ui/theme.ts` |
 | What notable people look like | `src/ui/notables.tsx` |
 | Where saves are kept, and what a save file must pass | `src/ui/saves.ts` |
+| What the manual says, page by page | `src/manual/` |
 
 Update this file when a rule or a decision changes, not when a number does.
 
@@ -343,7 +344,7 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   Blueprints can be saved for later.
 - **What is still to come is a surprise.** The player sees what they have and what they could choose now. Anything next in line is a
   question mark that says what sort of thing it is (a building, a crop) and what it takes to find out, but not which one. Anything beyond that is only counted, because its hint would name
-  another secret. So nothing else in the game may name a building the player can't choose yet. The tree used to be open to see from the start.
+  another secret. So nothing else in the game may name a building the player can't choose yet. The manual keeps to this with [seals](#interface). The tree used to be open to see from the start.
 - **The number of blueprints shown** is how many the town could choose right now, not how many it holds, because towns from before the
   tree can hold more than there are left.
 - **The hand of cards** holds only what is unlocked, and says how many more are in the blueprints. Tourism has its own
@@ -469,11 +470,21 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   should be big enough for a thumb.
 - **Charts** never rely on colour alone.
 
+**The manual** is an instruction booklet like the ones that came in a PlayStation 2 case. It opens in a tab of its own, from the title screen and from the town
+menu. This is the one place that explains how the rules work, so the game itself doesn't have to.
+- **It lies open on a table,** two pages at a time, and turns by arrow keys, buttons, page edges or the tabs down the side. On a phone it is one long
+  strip to scroll. It can be printed.
+- **Seals** keep secrets. A page, or part of one, about something none of the reader's towns has found is sealed. It opens by itself when
+  one of them does, or when the reader breaks the seal. The contents page shows question marks for those.
+- **Numbers come from the rules.** Prices, times and limits are read from the sim, so they can't go out of date. The sentences around them can, so a change to
+  a rule means reading that page again.
+
 ## Architecture
 ```
 src/sim/   rules and state. Plain TypeScript: no DOM, no timers, no outside randomness.
 src/ui/    Preact, CSS and Three.js. Reads state, sends commands.
-scripts/   a bot that plays, for balancing and long tests.
+src/manual/  the manual, a page of its own (manual.html). Reads the rules and the saves, and changes nothing.
+scripts/   a bot that plays, for balancing and long tests, and one that takes the manual's pictures.
 ```
 **The boundary is the most important rule in the code.** The UI imports only from the sim's `index.ts`. The sim never
 imports the UI. A test enforces both, and the sim is compiled without browser types. Restyling never touches the rules.
@@ -589,6 +600,12 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
 - **Adding a rule that can block something:** add its status message, and a way out for the player.
+- **Changing what the manual says:** each part of the booklet is a file in `src/manual/`, and each page is one entry in its list. Every page has to fit 560 by 800,
+  and the number of pages has to divide by four, as in a real booklet. Tests check the count, that every link leads somewhere, that everything in `data.ts` is covered,
+  and that nothing secret is named to a new player. They can't see whether a page is too full, so look at it with the seals broken as well.
+- **Pictures in the manual:** buildings are folded from the same card as in the game. Screenshots are taken by `npm run shots`, which also notes where the
+  numbered labels go. Take them again when the interface or the name of the game changes. The top of `scripts/shots.ts` says what it needs.
+- **The manual never imports the store,** because that would open a saved town and start the game. A test checks it.
 - **Name every animation in full** in the `animation` shorthand. The build turns one without a name into `none`, even if the name is set elsewhere.
 - **Balance:** run `npm run balance`. The bot plays an unhurried game on several seeds. Compare population, cash,
   wallets and happiness before and after. Results vary a lot by seed, so look at more than one.
@@ -661,5 +678,6 @@ come from bot towns, and are waiting for Luke's playtesting.
 
 **On hold:** schools, until they have a purpose; add-ons for buildings, such as bike rental or a loyalty card.
 
-**Ideas for later:** a manual alongside the game, for players who want to know how the rules work, trading cards and
-booster packs, temperature, truck upgrades, sound, a taxi company that drives tourists around.
+**The manual:** done, see [Interface](#interface).
+
+**Ideas for later:** trading cards and booster packs, temperature, truck upgrades, sound, a taxi company that drives tourists around.

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sim.json",
     "test": "vitest run",
     "balance": "vite-node scripts/balance.ts",
-    "showcase": "vite-node scripts/showcase.ts"
+    "showcase": "vite-node scripts/showcase.ts",
+    "shots": "vite-node scripts/shots.ts"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.2",

@@ -11,8 +11,8 @@ html { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -web
 body { font: 500 16px/1.3 var(--text); color: var(--ink); background: #2f7f78; overflow: hidden; }
 b, strong { font-weight: 800; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: var(--slot); color: #4a3a12; border-radius: 99px; padding: 8px 16px 6px; font-weight: 700; line-height: 1.15; box-shadow: 0 3px 0 #bfa978; transition: transform .12s, box-shadow .12s, background .12s; }
-button:hover { background: #f5e8c8; } button:active { transform: translateY(2px); box-shadow: 0 1px 0 #bfa978; }
+button, a.wide-btn { cursor: pointer; border: 0; background: var(--slot); color: #4a3a12; border-radius: 99px; padding: 8px 16px 6px; font-weight: 700; line-height: 1.15; box-shadow: 0 3px 0 #bfa978; transition: transform .12s, box-shadow .12s, background .12s; }
+button:hover, a.wide-btn:hover { background: #f5e8c8; } button:active, a.wide-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #bfa978; }
 button:disabled, [aria-disabled=true] { opacity: .55; }
 :focus-visible { outline: 3px solid var(--line); outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink) !important; }
 [tabindex='-1']:focus-visible { outline: 0; box-shadow: none !important; }
@@ -154,7 +154,7 @@ details { margin-bottom: 10px; } summary { cursor: pointer; padding: 6px 0; font
 
 /* screens that stop the clock */
 dialog { border: 0; border-radius: 24px; padding: 26px 28px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: inherit; background: var(--card); box-shadow: 0 0 0 8px #fff7e2, 0 20px 60px #0009; overscroll-behavior: contain; } dialog { scrollbar-width: thin; scrollbar-color: #cdb98a #0000; } dialog::backdrop { background: #101c3ac0; } dialog h2 { margin-bottom: 10px; } dialog.cards { width: min(640px, calc(100vw - 32px)); overflow-x: hidden; }
-dialog label { display: grid; gap: 4px; font-weight: 800; margin-bottom: 14px; } dialog .check { display: flex; align-items: center; gap: 10px; font-weight: 500; } dialog .check input { width: 20px; height: 20px; accent-color: #1b7d5c; } dialog > .quiet { display: block; margin-top: 10px; } .wide-btn { width: 100%; margin-bottom: 16px; }
+dialog label { display: grid; gap: 4px; font-weight: 800; margin-bottom: 14px; } dialog .check { display: flex; align-items: center; gap: 10px; font-weight: 500; } dialog .check input { width: 20px; height: 20px; accent-color: #1b7d5c; } dialog > .quiet { display: block; margin-top: 10px; } .wide-btn { width: 100%; margin-bottom: 16px; } a.wide-btn { display: grid; place-items: center; text-decoration: none; }
 dialog .foot { position: sticky; z-index: 1; bottom: -1px; margin: 0 -28px; padding: 14px 28px 20px; background: inherit; } .foot > button { width: 100%; }
 .hand { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin: 16px 0 6px; } .won { margin: 0 0 12px; padding: 9px 14px 7px; border-radius: 12px; background: #d8efc8; font-weight: 800; }
 /* a wrapped pack: a paper sleeve with a crimped strip along the top, which tears off */
@@ -329,7 +329,7 @@ figure.plot { margin: 0 0 14px; --s1: #007a52; --s2: #d0691e; } .plot figcaption
 /* phones: cards sit at the foot of the screen. Keep this query in step with PHONE in store.ts. */
 @media (max-width: 600px), (max-width: 860px) and (orientation: portrait) {
   :root { --edge: 12px; }
-  .game { height: 100dvh; } input:not([type=checkbox]), select { font-size: 16px; min-height: 44px; } button { min-height: 44px; } .link, .tile, .lot, .tract, .tag, .lines button, .swatch, .slot, .porthole { min-height: 0; }
+  .game { height: 100dvh; } input:not([type=checkbox]), select { font-size: 16px; min-height: 44px; } button, a.wide-btn { min-height: 44px; } .link, .tile, .lot, .tract, .tag, .lines button, .swatch, .slot, .porthole { min-height: 0; }
   .sign { left: 16px; top: var(--top); width: 172px; padding-top: 16px; } .sign::before, .sign::after { height: 20px; } .plank { padding: 7px 11px 8px; } .plank > b { font-size: 21px; } .plank > span:not(.bar) { font-size: 13.5px; gap: 5px; } .plank .bar { height: 7px; }
   .corner-l { display: contents; } .puck { position: absolute; left: auto; right: 12px; top: calc(14px + var(--top)); width: auto; padding: 5px 14px 4px 5px; gap: 8px; } .dial { width: 42px; height: 42px; } .puck b { font-size: 20px; } .puck small { font-size: 14px; }
   .toasts, .ticker { position: absolute; left: 12px; right: 12px; bottom: calc(118px + var(--foot)); } .toasts { z-index: 8; bottom: auto; top: calc(112px + var(--top)); justify-items: center; } .toasts div:nth-last-child(n + 3) { display: none; } .ticker { right: auto; max-width: calc(100vw - 84px); }

@@ -1,0 +1,159 @@
+/** What comes later in the game. Each page stays sealed until one of the reader's towns knows about it, or the reader can't wait. */
+import { CAMPAIGNS, CAMPAIGN_TOWN, CLEAN_WATER, COMBOS, COMBO_BONUS, DAYS_PER_MONTH, FAIRS, IDEAS, LEVEL_SIZE, LIFT_DAYS, MAX_LEVEL, PITCH, PLAN, RIDE, STRUCTURES, STRUCTURE_LIST, TRANSIT, clockText, specialtyOf } from '../sim';
+import type { ComponentChildren } from 'preact';
+import { H, Pic, Seal, Steps, Table, Tip, cap, gameTime, list, money, more, num, word, type PageDef } from './kit';
+import { allBroken, breakAll, sealAll, useSeals, type Known } from './seals';
+
+const S = STRUCTURES, has = (...defs: string[]) => (k: Known) => defs.some((d) => k.defs.has(d));
+/** Part of a page, for towns that have found one of `needs`. Breaking the page's own seal opens all of it. */
+function Secret({ page, needs, children }: { page: string; needs: string[]; children: ComponentChildren }) {
+  const { known, isBroken } = useSeals();
+  return isBroken(page) || needs.some((d) => known.defs.has(d) || known.transit.has(d as 'bus')) ? <>{children}</> : <Seal id={page} small>There's more here, for later.</Seal>;
+}
+const clock = (times: number[]) => list(times.map(clockText));
+
+const Stop = () => {
+  useSeals();
+  return <div class="stop">
+    <div class="tape" aria-hidden="true">Sealed section</div>
+    <p class="lead">Stop right there, founder!</p>
+    <p>The next few pages are about things that come later in the game. Working out what they are, and what they're good for, is some of the most fun you'll have.</p>
+    <p>So they start out sealed. Each one opens by itself as soon as one of your towns has found out about it. If you'd rather know now, nobody's stopping you. You can break them one at a time, or do it all in one go.</p>
+    {allBroken() ? <><p><b>All open. There's no un-knowing it, but you can pretend.</b></p><button type="button" class="big" onClick={sealAll}>Seal them again</button></> : <button type="button" class="big" onClick={breakAll}>Break every seal</button>}
+    {!allBroken() && <p class="small">This opens the sealed parts of the rest of the booklet as well.</p>}
+  </div>;
+};
+
+const Stay = () => { const { known, isBroken } = useSeals(), inns = ['motel', 'hotel'].filter((d) => isBroken('stay') || known.defs.has(d)); return <>
+  <Secret page="stay" needs={['motel', 'hotel']}>
+    <H>A room for the night</H>
+    <p>Once you have somewhere to sleep, half of your visitors hope to stay a night or two. They bring extra money for it, and wake up with a new list of wants.</p>
+    <Table cls="wide" head={['', 'Rooms', 'A night', 'Jobs']} rows={inns.map((d) => [S[d].name, num(S[d].rooms!), money(S[d].roomPrice!), num(S[d].jobs)])} />
+    <ul class="dots"><li>Somebody has to be at the front desk in the evening to let people in. With half the jobs filled on that shift, every room can be used.</li>{inns.length > 1 && <li>People with money prefer the better hotel. Everyone else prefers the cheaper one.</li>}<li>Anyone who can't get a room goes home a bit let down.</li></ul>
+  </Secret>
+  <Secret page="stay" needs={['agency']}>
+    <H>Advertising</H>
+    <p>Each {S.agency.name} runs one campaign, paid for at midnight. Past {CAMPAIGN_TOWN} residents, the price grows with your town. Different campaigns add to each other, but the same one twice is money down the drain.</p>
+    <Table cls="small ads" head={['Campaign', 'A day', 'Visitors', 'Level', 'What you get']} rows={CAMPAIGNS.map((c) => [c.name, money(c.cost), `+${more(c.draw)}`, `${c.level}`, c.text])} />
+  </Secret>
+</>; };
+
+const Arrivals = () => <>
+  <Secret page="arrivals" needs={['station']}>
+    <H>Trains</H>
+    <div class="aside"><Pic def="station" /><p>About {S.station.line!.people} visitors step off each train, at {clock(S.station.line!.times.slice(0, -1))}. They go home by train as well. There's room for {S.station.line!.room} more visitors in town, and your exports can leave from the platform.</p></div>
+    <p>Other towns start sending orders by the <b>trainload</b>, too: 96 to 240 items, eight days to fill them, and a bonus of 150%. You can have three orders open at once, instead of two.</p>
+  </Secret>
+  <Secret page="arrivals" needs={['airport']}>
+    <H>Planes</H>
+    <div class="aside"><Pic def="airport" /><p>About {S.airport.line!.people} people a flight, at {clock(S.airport.line!.times.slice(0, -1))}, each with <b>{S.airport.line!.wallet} times</b> as much to spend. Nothing flies in a storm. A town can only have one.</p></div>
+  </Secret>
+  <Secret page="arrivals" needs={['station', 'airport']}><p>More people come this way when your rating is high, and when there's plenty of staff to meet them.</p></Secret>
+  <Secret page="arrivals" needs={['fairground']}>
+    <H>Fairs</H>
+    <p>The {S.fairground.name} is an empty field, until the middle month of each season. Then a fair comes for {DAYS_PER_MONTH} days. It needs no staff, and closes for storms.</p>
+    <Table cls="small wide" head={['Fair', 'Season', 'Ticket', 'Visitors to town']} rows={(['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [FAIRS[q].name, cap(q), money(FAIRS[q].price), `+${more(FAIRS[q].draw)}`])} />
+  </Secret>
+</>;
+
+const B = TRANSIT.bus, U = TRANSIT.subway;
+const Lines = () => { const { known, isBroken } = useSeals(), both = isBroken('lines') || known.transit.has('subway'), row = (t: string, bus: string, sub: string) => (both ? [t, bus, sub] : [t, bus]); return <>
+  <p>One day your town gets too big to walk across. That's what the extra {both ? 'maps are' : 'map is'} for.</p>
+  <div class="trio two"><figure><Pic def="bus" /><figcaption>Buses, from level {PLAN.buses.level}</figcaption></figure>{both && <figure><Pic def="subway" /><figcaption>The subway, from level {PLAN.subway.level}</figcaption></figure>}</div>
+  <H>Laying a line</H>
+  <Steps>{[
+    <><b>Switch maps</b> with the buttons by the zoom, and start a new line.</>,
+    <><b>Pick street corners.</b> The greener a corner, the more people start or end a trip nearby.</>,
+    <><b>That's it.</b> Each stop slots in wherever it adds the least distance, so you can add them in any order.</>,
+  ]}</Steps>
+  <Table cls="wide" head={row('', 'Buses', 'Subway')} rows={[
+    row('A stop', money(B.stop), money(U.stop)), ...(both ? [row('Each block of tunnel', 'None', money(U.tunnel))] : []), row('Blocks between stops', `${B.gap} or more`, `${U.gap} or more`),
+    row('People will walk', `${B.reach} blocks`, `${U.reach} blocks`), row('One more on the line', money(B.car), money(U.car)), row('To run each, a day', money(B.run), money(U.run)), row('Room for', `${B.seats} people`, `${U.seats} people`), row('Most lines', num(B.lines), num(U.lines)),
+  ]} />
+  <p>Buses brake for the cow. {both && 'Trains go in a straight line, twice as fast. '}The first {both ? 'bus or train' : 'bus'} comes free with the line.</p>
+  {!both && <Seal id="lines" small>There's more here, for later.</Seal>}
+</>; };
+const Riders = () => <>
+  <p>People only ride when it's worth it. They weigh up the walk to the stop, the wait, the ride and the fare, against walking or cycling the whole way.</p>
+  <ul class="dots"><li>Nobody rides for less than {RIDE.least} blocks.</li><li>Waiting feels worse than riding. More buses means shorter waits.</li><li>Rain and snow send people to the bus stop.</li><li>They'll change once, if two lines share a stop.</li><li>After {RIDE.patience} minutes of waiting they give up, in a huff.</li></ul>
+  <H>Fares</H>
+  <p>One flat fare for each kind, from free to {money(RIDE.most)}. People think <b>{money(B.fare)}</b> is fair. Below that they're pleased. Above it, some walk instead and grumble the whole way. The fare box tells you how many.</p>
+  <H>There and back, or round and round?</H>
+  <p>Any line with three stops can be joined into a <b>loop</b>. On a ring of stops that makes the wait much shorter. On one long street it's a bad idea, since going back one stop means riding all the way round.</p>
+  <H>When they run</H>
+  <p>From {clockText(RIDE.from)} until midnight, every day. Running costs are paid at midnight, and demolishing anything gives back 30%.</p>
+  <H>Will it make money?</H>
+  <p>A little, if it follows your busiest streets. What it really does is bring the far side of town closer. Shops get customers from further away, and nobody has to cycle home in the snow.</p>
+  <Tip><p>If a line keeps leaving people behind, its card will say so. Add a bus before you add a stop.</p></Tip>
+</>;
+
+const Power = () => { const { known, isBroken } = useSeals(), farms = ([['solar', `Up to ${money(S.solar.power!.rate)} an hour, at noon on a clear day. Clouds cut that in half or worse, and there's nothing at night.`], ['wind', `About ${money(S.wind.power!.rate)} an hour in the rain, day or night. Half that when it's clear, and half as much again in a storm.`]] as const).filter(([d]) => isBroken('power') || known.defs.has(d)); return <>
+  <Secret page="power" needs={['solar', 'wind']}>
+    <H>Power</H>
+    <p>You sell it to the county, by the hour. Nobody has to work there. Your town never runs short, because it doesn't need any itself.</p>
+    <div class="pairs">{farms.map(([d, t]) => <div key={d}><Pic def={d} /><b>{S[d].name}</b><p>{t}</p></div>)}</div>
+  </Secret>
+  <Secret page="power" needs={['water']}>
+    <H>Clean water</H>
+    <p>One {S.water.name} serves {S.water.water} residents, or {num(S.water.water! * LEVEL_SIZE[MAX_LEVEL - 1])} at level {MAX_LEVEL}. Everyone it reaches is up to <b>{CLEAN_WATER} points</b> happier. If there isn't enough to go round, they all get a bit less. Nobody minds not having it.</p>
+  </Secret>
+  <Secret page="power" needs={['pool']}>
+    <H>A good swim</H>
+    <p>The {S.pool.name} is cheap on purpose. Anyone who goes is <b>{S.pool.lift!.value} points</b> happier for {word(LIFT_DAYS)} whole days, and then they want to go again.</p>
+  </Secret>
+  <Secret page="power" needs={['statue']}>
+    <H>Something to look at</H>
+    <p>A {S.statue.name} gives +{S.statue.aura} looks to every block around it, and {S.statue.auraUp} more for each upgrade.</p>
+  </Secret>
+  <Secret page="power" needs={['monument']}>
+    <p>The {S.monument.name} costs {money(S.monument.cost)}, takes {gameTime(S.monument.build)} to build, and brings {list(S.monument.landmark!.map((k) => more(k)))} more visitors at levels one, two and three. You can only have one.</p>
+  </Secret>
+</>; };
+
+/** Who gets a specialty that nearly everything of a kind shares. */
+const SHARED: Record<string, string> = { 'Roof garden': 'All homes', 'All-weather growing': 'Farms', 'Night machines': 'Factories', 'Critically acclaimed': 'All food and shops', Destination: 'Most fun places', 'A roof at last': 'Anything outdoors' };
+const Top = () => {
+  const { known, isBroken } = useSeals(), open = isBroken('top'), groups = new Map<string, { text: string; who: string[]; secret: number }>();
+  for (const d of STRUCTURE_LIST) { const q = specialtyOf(d), g = groups.get(q.name) ?? { text: q.text, who: [], secret: 0 }; if (open || known.defs.has(d.id)) g.who.push(d.name); else g.secret++; groups.set(q.name, g); }
+  const rows = [...groups].filter(([, g]) => g.who.length), rest = groups.size - rows.length;
+  return <>
+    <p>At level {MAX_LEVEL}, every building gains something special.</p>
+    <Table cls={rows.length > 14 ? 'tiny tops' : 'small'} head={['Building', 'Gains', 'Which means']} rows={rows.map(([n, g]) => [g.who.length > 2 && SHARED[n] ? SHARED[n] : list(g.who), n, g.text])} />
+    {rest > 0 && <Seal id="top" small>{cap(word(rest))} more to discover.</Seal>}
+  </>;
+};
+
+const Combos = () => {
+  const { known, isBroken } = useSeals(), open = isBroken('combos'), all = COMBOS.length, found = COMBOS.filter((c) => known.combos.has(c.id)).length;
+  return <>
+    <p>Put the right two side by side, corners count, and both do better: <b>{more(COMBO_BONUS)} higher prices</b>, and {more(COMBO_BONUS)} faster work on farms and in factories. One partner is enough. A second adds nothing.</p>
+    {found > 0 || open ? <Table cls="tiny combos" head={['Combo', 'Put this', 'Next to this']} rows={COMBOS.filter((c) => open || known.combos.has(c.id)).map((c) => [c.name, S[c.a].name, S[c.b].name])} /> : null}
+    {!open && <><Seal id="combos" small={found > 4}>{found ? `${found} of ${all} found.` : `There are ${all} to find.`} Want the whole list?</Seal>
+      <H>A nudge, then</H><ul class="dots"><li>Think about what you'd do straight after. A meal, and then what?</li><li>A shop loves to be next to whoever makes what it sells.</li><li>Kids with pocket money will spend it in two places.</li></ul></>}
+  </>;
+};
+
+const Pairs = () => <>
+  <p>People with ideas don't only think about food. From day {PITCH.first} on, someone who spends all their time at two kinds of place may start to wonder why they aren't <b>one</b>.</p>
+  <div class="trio two"><figure><Pic def="arcade+diner" /><figcaption>{S['arcade+diner'].name}</figcaption></figure><figure><Pic def="stand+park" /><figcaption>{S['stand+park'].name}</figcaption></figure></div>
+  <H>Got a minute?</H>
+  <p>They'll bring you the plans. Look for them hanging under the town sign. You have {word(PITCH.wait)} days to answer before they go back in the drawer.</p>
+  <ul class="dots"><li><b>Say yes</b>, and the card is yours to keep. Build as many as you like.</li><li><b>Say no</b>, and they'll be a little hurt. They'll get over it.</li></ul>
+  <H>Two for the price of most of two</H>
+  <p>It costs more than either place, and less than both. It sells what both of them sell, suits people who came for either, and can be half of a combo as both halves at once. People love a place no other town has, and the odder the pair, the better.</p>
+  <p>A town can have up to {word(PITCH.most)} of these ideas. The ones you said yes to get a deck of their own.</p>
+  <H>Menus</H>
+  <p>Each shop has room for {word(IDEAS.perShop)} inventions, which sell for {more(IDEAS.price)} more than usual. A new one gets {word(IDEAS.trial)} days to catch on. If nobody orders it, off it goes.</p>
+</>;
+
+export const SEALED: PageDef[] = [
+  { id: 'sealed', part: 'sealed', title: 'The sealed section', body: Stop },
+  { id: 'stay', part: 'sealed', title: 'Hotels and adverts', body: Stay, when: has('motel', 'hotel', 'agency') },
+  { id: 'arrivals', part: 'sealed', title: 'Trains, planes and fairs', body: Arrivals, when: has('station', 'airport', 'fairground') },
+  { id: 'lines', part: 'sealed', title: 'Buses and the subway', body: Lines, when: (k) => k.transit.size > 0 },
+  { id: 'riders', part: 'sealed', title: 'Running a line', body: Riders, when: (k) => k.transit.size > 0 },
+  { id: 'power', part: 'sealed', title: 'Useful extras', body: Power, when: has('solar', 'wind', 'water', 'pool', 'statue', 'monument') },
+  { id: 'top', part: 'sealed', title: 'At the top', body: Top },
+  { id: 'combos', part: 'sealed', title: 'Combos', body: Combos },
+  { id: 'pairs', part: 'sealed', title: 'Two places in one', body: Pairs, when: (k) => k.mixes },
+];

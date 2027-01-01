@@ -92,7 +92,8 @@ export function TitleScreen() {
       {last && latest && <Strip row={0} first kind="big" go={() => open(last)}><b>Continue</b><small>{latest.town}, level {latest.level}</small></Strip>}
       <span data-to="new" class="wrap"><Strip row={1} first={!latest} kind={latest ? '' : 'big'} go={start}><b>New town</b></Strip></span>
       <span data-to="towns" class="wrap"><Strip row={2} go={() => (any ? to('towns') : file.current!.click())}><b>{any ? 'Load a town' : 'Import a town'}</b></Strip></span>
-      <div class="foot"><span data-to="studio" class="wrap"><Strip row={3} kind="small" go={() => to('studio')}><Cow width={42} /> About {STUDIO.name}</Strip></span></div>
+      <div class="foot"><a class="strip small" href="./manual.html" target="_blank" rel="noopener" data-row={3} data-col={0}><Icon of="book" size={22} /> Manual</a>
+        <span data-to="studio" class="wrap"><Strip row={3} col={1} kind="small" go={() => to('studio')}><Cow width={42} /> About {STUDIO.name}</Strip></span></div>
     </nav>}
     {view === 'towns' && <section class="choices" key="towns" aria-label="Your towns">
       <h2>Your towns</h2>

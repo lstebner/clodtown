@@ -67,6 +67,7 @@ export function Dialog() {
     {ui.dialog === 'menu' && <>
       <h2>Town menu</h2>
       <button class="wide-btn" onClick={() => set({ dialog: 'history' })}>Town stats and charts</button>
+      <a class="wide-btn" href="./manual.html" target="_blank" rel="noopener">Read the manual</a>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} /></label>
       <label class="check"><input type="checkbox" checked={ui.fastNights} onChange={(e) => set({ fastNights: e.currentTarget.checked })} /> Speed through quiet nights</label>
       <LookChoice />
