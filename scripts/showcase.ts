@@ -14,7 +14,7 @@ for (const seed of process.argv.slice(2).map(Number).concat(process.argv.length 
     if (s.time % DAY !== HOUR || s.time < FROM * DAY || s.weather !== 'clear' || !['spring', 'summer'].includes(calendar(s.time).season)) continue;
     const all = index(s), out = all.people.filter((p) => p.at === null && p.doing !== 'drive').length, kinds = new Set(all.structures.map((x) => x.def)).size, same = ['warehouse', 'apartment'].reduce((n, d) => n + Math.max(0, all.structures.filter((x) => x.def === d).length - 3), 0), bad = all.structures.filter((x) => x.fire > 0 || x.ruined).length;
     // Busy streets and plenty of different places, in one compact district.
-    const score = out + kinds * 4 - same * 5 - bad * 50 - (s.districts.length - 1) * 30, about = `seed ${seed}, day ${Math.floor(s.time / DAY)}, ${calendar(s.time).season}: ${all.structures.length} buildings of ${kinds} kinds, ${all.people.length} people, ${out} out`;
+    const score = out + kinds * 4 - same * 5 + (s.ideas?.made.length ?? 0) * 5 - bad * 50 - (s.districts.length - 1) * 30, about = `seed ${seed}, day ${Math.floor(s.time / DAY)}, ${calendar(s.time).season}: ${all.structures.length} buildings of ${kinds} kinds, ${all.people.length} people, ${out} out, ${s.ideas?.made.length ?? 0} inventions`;
     if (!best || score > best.score) best = { json: g.save(), score, about };
   }
 }

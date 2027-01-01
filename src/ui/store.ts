@@ -47,7 +47,9 @@ export const ui = {
   plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | null,
+  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | 'book' | 'pitch' | null,
+  /** The invention the recipe book is open at. */
+  page: null as number | null,
   /** A notable person who has just been picked, whose stamp is about to go on the board. */
   stamped: null as string | null,
   toasts: [] as { id: number; text: string; mood: Mood }[],
@@ -175,7 +177,7 @@ const attach = () => { for (const l of listeners) ui.game.on(l); };
 export function onSim(l: Listener) { listeners.push(l); }
 
 /** Everything put away, as it should be when a town opens. */
-const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false });
+const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false, page: null });
 /** How long the map takes to hide, and the title screen to leave. In step with title.css. */
 const VEIL = 260, LEAVE = 750;
 let veiling = 0, starting = false;

@@ -45,8 +45,8 @@ export function Confirm({ label, ask, go }: { label: string; ask: string; go: ()
     ? <span class="confirm">{ask} <button class="danger" onClick={() => { setSure(false); go(); }}>Yes</button> <button onClick={() => setSure(false)}>No</button></span>
     : <button class="quiet" onClick={() => setSure(true)}>{label}</button>;
 }
-export function NameField({ value, save, label }: { value: string; save: (v: string) => void; label: string }) {
-  return <input class="name" key={value} defaultValue={value} maxLength={24} aria-label={label}
+export function NameField({ value, save, label, max = 24 }: { value: string; save: (v: string) => void; label: string; max?: number }) {
+  return <input class="name" key={value} defaultValue={value} maxLength={max} aria-label={label}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
     onBlur={(e) => { if (e.currentTarget.value !== value) save(e.currentTarget.value); }} />;
 }
@@ -68,7 +68,7 @@ export function crewText() {
   return active.length ? `${active.length} of ${limit} crews hard at work${waiting.length ? `, ${plural(waiting.length, 'site')} waiting` : ''}.` : '';
 }
 
-export const Face = ({ p }: { p: Person }) => <i class="face">{p.star ? <i class="notable" style={{ '--c': notableColour(p.star) }}><Portrait id={p.star} /></i> : <Mug happy={p.happiness} color={shirt(p.id)} visitor={p.kind === 'visitor'} />}</i>;
+export const Face = ({ p }: { p: Person }) => <i class="face">{p.star ? <i class="notable" style={{ '--c': notableColour(p.star) }}><Portrait id={p.star} /></i> : <Mug happy={p.happiness} color={shirt(p)} visitor={p.kind === 'visitor'} />}</i>;
 export const moodWord = (n: number) => (n > 80 ? 'Overjoyed' : n > 62 ? 'Happy' : n > 45 ? 'Getting by' : n > 28 ? 'Unhappy' : 'Miserable');
 /** One person, as a token to press. */
 export const Token = ({ p, small }: { p: Person; small?: boolean }) => <button class="token" onClick={() => openThing('person', p.id)} title={activityOf(st(), p)} aria-label={`${p.name}, ${moodWord(p.happiness).toLowerCase()}. ${activityOf(st(), p)}`}><Face p={p} /><span><b>{p.name}</b>{!small && <small>{activityOf(st(), p)}</small>}</span></button>;

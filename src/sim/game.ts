@@ -1,6 +1,7 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
 import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind, newBank, payBank } from './bank';
+import { answerPitch } from './ideas';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
 import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { salvage, saleQuote, sellGoods, stopSale, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
@@ -282,6 +283,13 @@ export function apply(s: GameState, cmd: Command): Result {
       const wrong = choosePlan(s, cmd.plan);
       return wrong ? no(wrong) : OK;
     }
+    case 'renameInvention': {
+      const d = s.ideas?.made.find((q) => q.id === cmd.id), name = cmd.name.trim().slice(0, 34);
+      if (!d) return no('Nobody remembers that one.');
+      if (name) d.name = name;
+      return OK;
+    }
+    case 'answerPitch': return answerPitch(s, cmd.yes) ? OK : no('That idea has gone.');
     case 'setKeep': s.keep[cmd.good] = clamp(Math.round(cmd.keep), 0, 9999); return OK;
     case 'autoSell': s.hold = [...(s.hold ?? []).filter((g) => g !== cmd.good), ...(cmd.on ? [] : [cmd.good])]; return OK;
     case 'sellGoods': {

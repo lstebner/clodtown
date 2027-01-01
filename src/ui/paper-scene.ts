@@ -1,15 +1,16 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import {
-  BIKE_FROM, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
+  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, hasAvenue, hasStreet, index, isBuilt, isDeveloped, lakeActivity, minuteOf, roadOpen, seasonOf, statusOf, sunOf, townBounds,
   lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 } from '../sim';
 import { isPaused, ui } from './store';
-import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, lineSpot, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { PITCH, SIZE, TILT } from './paper-size';
-import { KART, TURBINES, foldBlimp, foldCar, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { pride } from './vessels';
+import { KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -32,10 +33,8 @@ type Dye = { wall?: string; trim?: string; burnt?: boolean };
 /** The colours a structure was given, and a name for them. Empty if it has the ones it came with. */
 const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
 const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
-interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[]; /** Smoke and embers, each rising from a point on the building. */ fx: { mesh: T.Mesh; x: number; y: number; z: number; smoke: boolean }[]; glow?: T.Mesh }
+interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[]; /** Smoke and embers, each rising from a point on the building. */ fx: { mesh: T.Mesh; x: number; y: number; z: number; smoke: boolean }[]; glow?: T.Mesh; /** Over the roof while somebody inside is working on an idea. */ bulb?: T.Mesh }
 interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string }
-/** Places where people stay in sight. */
-const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
@@ -70,7 +69,7 @@ export class PaperScene {
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
-    this.m = makeMaterials(SHIRTS);
+    this.m = makeMaterials(SHIRTS, Object.fromEntries(Object.entries(HALVES).map(([k, q]) => [k, q.twist.toUpperCase()])));
     this.lampMap = new T.DataTexture(new Uint8Array((WORLD.cols + 2) * (WORLD.rows + 2) * 4), WORLD.cols + 2, WORLD.rows + 2);
     uniforms.uLamps.value = this.lampMap; uniforms.uLampArea.value.set(WORLD.c0 - 1, WORLD.r0 - 1, WORLD.cols + 2, WORLD.rows + 2);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 4;
@@ -291,8 +290,8 @@ export class PaperScene {
     const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size;
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
-      const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x);
-      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, flamesOf(x), x.ruined, x.trash > 50, combo, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
+      const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x), made = stage || scaffold || x.ruined ? undefined : pride(s, x), idea = s.ideas?.project?.at === x.id;
+      const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, flamesOf(x), x.ruined, x.trash > 50, combo, made && `${made.id}${made.classic ? '*' : ''}`, idea, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
       const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh && !ui.title ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
@@ -303,6 +302,11 @@ export class PaperScene {
       if (x.fire > 0 || x.ruined) this.ignite(e, flamesOf(x));
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
+      if (made) {
+        const post = this.fold(`post${!!made.classic}`, (m) => foldPost(m, !!made.classic)), dish = this.fold(`d${made.form}:${made.goods}`, (m) => foldDish(m, made.form, made.goods));
+        for (const [f, y, k] of [[post, 0, 1], [dish, POST.high, POST.size]] as const) for (const q of [this.mesh(f.card, lit ? this.m.lit : this.m.card, e.group), this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group)]) { q?.position.set(POST.x, y, POST.z); q?.scale.setScalar(k); }
+      }
+      if (idea) { e.bulb = this.mesh(this.fold('bulb', foldBulb).card, this.m.lit, e.group, false)!; e.bulb.position.set(0, e.top + 0.3, 0.4); }
       e.group.position.set((x.c + 0.5) * PITCH, 0, (x.r + 0.5) * PITCH);
       e.box.set(new T.Vector3(e.group.position.x - 3, 0, e.group.position.z - 3), new T.Vector3(e.group.position.x + 3, e.top, e.group.position.z + 2.2));
       if (old) { this.burnt(old); this.drop(old.group, false); }
@@ -341,6 +345,7 @@ export class PaperScene {
   }
   private drawFires(s: GameState, now: number) {
     for (const e of this.entries.values()) {
+      if (e.bulb) { e.bulb.position.y = e.top + 0.45 + Math.sin(now * 0.003) * 0.15; e.bulb.rotation.y = this.view.turn + Math.sin(now * 0.0017) * 0.25; }
       if (!e.fx.length) continue;
       e.flames.forEach((m, i) => { m.visible = Math.floor(now / 170) % 2 === i; });
       e.fx.forEach((q, i) => {
@@ -465,7 +470,7 @@ export class PaperScene {
     const show = (p: Person, x: number, y: number, z: number, moving: boolean, way?: number, k = 1) => {
       if (n >= max || Math.abs(x - this.view.x) > reach || Math.abs(z - this.view.z) > reach) return;
       const star = p.star || p.critic ? 1.22 : 1, back = way !== undefined && Math.cos(way - this.view.turn) < -0.35 ? 4 : 0, who = p.star ? NOTABLE_IDS.indexOf(p.star) : -1;
-      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, who < 0 ? [((p.id % across) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h] : [(stars + (who % STAR_ROW)) * w, -(Math.floor(who / STAR_ROW) + back) * h]);
+      this.stand(this.people, n++, x, y + (moving ? Math.abs(Math.sin(now * 0.008 + p.id)) * 0.09 : 0), z, size * star * k, moving ? Math.sin(now * 0.008 + p.id) * 0.08 : 0, who < 0 ? [(shirtNo(p) + (p.kind === 'visitor' ? across : 0)) * w, -((Math.floor(p.id / across) % 4) + back) * h] : [(stars + (who % STAR_ROW)) * w, -(Math.floor(who / STAR_ROW) + back) * h]);
       this.walkers.push({ id: p.id, x, y: y + 0.9 * size, z });
     };
     const inside = new Map<number, number>(), queues = new Map<number, number>();
@@ -482,25 +487,25 @@ export class PaperScene {
         this.travel(q, p.pos, p.trip, bike ? 0.95 : 1.34 + (p.id % 3) * 0.17, ease);
         show(p, q.x, (bike ? 0.35 : 0.1), q.z, !!p.trip && !isPaused() && !bike, p.trip ? q.turn : undefined);
         if (bike && bikes < max) this.stand(this.bikes, bikes++, q.x, 0.02, q.z, size, 0);
-      } else if (p.at !== null && OPEN_AIR.includes(s.structures[p.at]?.def) && p.doing !== 'sleep') {
+      } else if (p.at !== null && OPEN_AIR.includes(partsOf(s.structures[p.at]?.def).at(-1)!) && p.doing !== 'sleep') {
         // In the open air, so they can be seen having a nice time.
-        const x = s.structures[p.at], i = inside.get(x.id) ?? 0; inside.set(x.id, i + 1);
+        const x = s.structures[p.at], def = partsOf(x.def).at(-1), i = inside.get(x.id) ?? 0; inside.set(x.id, i + 1);
         if (i > 13) continue;
         const cx = (x.c + 0.5) * PITCH, cz = (x.r + 0.5) * PITCH, a = i * 2.4 + (p.id % 5) * 0.2;
-        if (x.def === 'lake') {
+        if (def === 'lake') {
           const what = lakeActivity(s, p), t = now * 0.0004;
           if (what === 'fish') show(p, cx + Math.cos(a) * 3, 0.14, cz + Math.sin(a) * 2.7, false);
           else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate', what === 'skate' ? Math.atan2(-Math.sin(b), Math.cos(b)) : undefined); }
-        } else if (p.doing === 'work' && x.def !== 'camp') show(p, cx + 2.7 - (i % 3) * 0.7, 0.2, cz + (x.def === 'pool' ? -0.95 : 2.7), false);
-        else if (x.def === 'pool') show(p, cx - 1.9 + (i % 5) * 0.95 + Math.sin(now * 0.0005 + i * 2) * 0.35, -0.68, cz - 0.2 + (Math.floor(i / 5) % 3) * 0.9, false);
-        else if (x.def === 'karts' && i < KART_PAINT.length) {
+        } else if (p.doing === 'work' && def !== 'camp') show(p, cx + 2.7 - (i % 3) * 0.7, 0.2, cz + (def === 'pool' ? -0.95 : 2.7), false);
+        else if (def === 'pool') show(p, cx - 1.9 + (i % 5) * 0.95 + Math.sin(now * 0.0005 + i * 2) * 0.35, -0.68, cz - 0.2 + (Math.floor(i / 5) % 3) * 0.9, false);
+        else if (def === 'karts' && i < KART_PAINT.length) {
           // Drivers and their karts go round together. Everyone else waits at the front.
           const b = now * 0.0014 + (i * Math.PI * 2) / KART_PAINT.length, kx = cx + Math.cos(b) * KART.x, kz = cz + KART.z + Math.sin(b) * KART.d, q = this.mover(`k${x.id}:${i}`);
           q.mesh ??= this.mesh(this.fold(`vkart${i}`, (m) => foldVehicle(m, 'kart', KART_PAINT[i])).card, this.m.lit, this.scene)!;
           q.mesh.position.set(kx, 0.24, kz); q.mesh.rotation.y = Math.atan2(-Math.sin(b) * KART.x, Math.cos(b) * KART.d); show(p, kx, 0.2, kz, false, q.mesh.rotation.y, 0.85);
-        } else if (x.def === 'karts') show(p, cx - 2.6 + (i % 8) * 0.75, 0.18, cz + 2.8, false);
-        else if (x.def === 'zoo') show(p, cx - 1.9 + (i % 7) * 0.65, 0.18, cz + (i < 7 ? 1.75 : -0.2), false);
-        else if (x.def === 'skatepark') { const b = a + now * 0.0009 * (i % 2 ? 1 : -1), r = 1.1 + (i % 3) * 0.4; show(p, cx + Math.cos(b) * r * 1.3, 0.24 + Math.max(0, Math.abs(Math.cos(b)) * r - 1.1) * 1.1, cz + 0.6 + Math.sin(b) * r * 0.9, true, Math.atan2(-Math.sin(b), Math.cos(b)) + (i % 2 ? 0 : Math.PI)); }
+        } else if (def === 'karts') show(p, cx - 2.6 + (i % 8) * 0.75, 0.18, cz + 2.8, false);
+        else if (def === 'zoo') show(p, cx - 1.9 + (i % 7) * 0.65, 0.18, cz + (i < 7 ? 1.75 : -0.2), false);
+        else if (def === 'skatepark') { const b = a + now * 0.0009 * (i % 2 ? 1 : -1), r = 1.1 + (i % 3) * 0.4; show(p, cx + Math.cos(b) * r * 1.3, 0.24 + Math.max(0, Math.abs(Math.cos(b)) * r - 1.1) * 1.1, cz + 0.6 + Math.sin(b) * r * 0.9, true, Math.atan2(-Math.sin(b), Math.cos(b)) + (i % 2 ? 0 : Math.PI)); }
         else show(p, cx + Math.cos(a) * (1.7 + (i % 3) * 0.45), 0.16, cz + 0.5 + Math.sin(a) * (1.5 + (i % 2) * 0.5), false);
       }
     }

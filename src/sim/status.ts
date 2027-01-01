@@ -1,6 +1,7 @@
 import { isCamp } from './camp';
 import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
-import { inputsOf, lumberGap } from './logistics';
+import { FORM } from './flavours';
+import { lumberGap } from './logistics';
 import { lakeActivity, venueOpen } from './people';
 import { buildSpeed, crews, growthFactor } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
@@ -75,7 +76,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (d.fair && !fairOn(s.time)) { const { fair, days } = nextFair(s.time); return st('idle', `fair in ${days}d`, `An open field for now. The ${fair.name} comes in ${days === 1 ? '1 day' : `${days} days`}.`); }
     if (d.fair && !venueOpen(s, x)) return st('idle', 'closed', s.weather === 'storm' ? 'Closed for the storm' : `The ${nextFair(s.time).fair.name} opens again at 9:00`);
     if (d.fair) return st('good', `${n}/${seatsOf(s, x)} in`, `The ${nextFair(s.time).fair.name} is on, with ${n} of ${seatsOf(s, x)} places taken`);
-    if (d.venue.uses && !servings(x).length) return st('warn', 'sold out', `Sold out. Waiting for ${inputsOf(x).length > 2 ? 'any produce' : inputsOf(x).map((g) => GOODS[g].name).join(' or ')} by truck.`);
+    if (d.venue.uses && !servings(x).length) return st('warn', 'sold out', `Sold out. Waiting for ${d.venue.uses.length > 2 ? 'any produce' : d.venue.uses.map((g) => GOODS[g].name).join(' or ')} by truck.`);
     if (d.outdoor && s.weather === 'storm' && !venueOpen(s, x)) return st('idle', 'closed', 'Closed for the storm');
     if (!venueOpen(s, x)) return st('idle', 'closed', d.venue.free ? 'Closed for the night, or for the storm' : 'Closed until someone is on shift');
     return st('good', `${n}/${seatsOf(s, x)} in`, `Open, with ${n} of ${seatsOf(s, x)} places taken`);
@@ -120,9 +121,11 @@ export function activityOf(s: GameState, p: Person): string {
     case 'sleep': if (p.kind === 'visitor') return going ? `Off to bed at ${name(p.target)}` : `Asleep at ${name(p.at)}`;
       return going ? 'Heading home to bed' : 'Asleep';
     case 'visit': if (!going && p.at && s.structures[p.at]?.def === 'lake') return `${{ swim: 'Swimming', fish: 'Fishing', skate: 'Ice skating' }[lakeActivity(s, p)]} at ${name(p.at)}`;
+      if (!going && p.having?.made !== undefined) { const d = s.ideas?.made.find((q) => q.id === p.having!.made); if (d) return `At ${name(p.at)}, ${FORM[d.form].worn ? 'trying on' : 'having'} the ${d.name}`; }
       return going ? `On the way to ${name(p.target)}` : `At ${name(p.at)}, enjoying ${TAG_NAMES[defOf(s.structures[p.at!])?.venue?.tag ?? 'nature']}`;
     case 'home': return going ? 'Heading home' : 'Relaxing at home';
     case 'stroll': return going ? `Out for a stroll on ${roadAt(s, p.pos)}` : 'Watching the world go by';
+    case 'tinker': return going ? `Off to ${name(p.target)} to try something out` : `Trying something out at ${name(p.at)}`;
     case 'leave': return p.target ? `Heading for ${name(p.target)} to go home` : 'Leaving town';
     default: return 'Deciding what to do';
   }

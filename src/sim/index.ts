@@ -2,6 +2,9 @@
 export * from './types';
 export * from './config';
 export * from './data';
+export * from './flavours';
+export { HALVES } from './mixes';
+export { aName, classicPull, inStock, ingredientsOf, inventions, isCreative, isFan, quality, specialsAt, theName } from './ideas';
 export { Game, createState, buildWait, quote, landCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
 export { seedFrom } from './seed';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';

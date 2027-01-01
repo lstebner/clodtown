@@ -3,6 +3,9 @@ import {
   BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
 } from '../sim';
+import { Dish } from './dishes';
+import { Icon } from './icons';
+import { pride } from './vessels';
 import { FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
@@ -33,7 +36,7 @@ function alight(x: Structure, t: number, pic: string) {
   return n > 7 ? fire.join('\n') : [...pic.split('\n').slice(0, -Math.ceil(n / 2.4)), ...fire.slice(-Math.ceil(n / 2.4))].join('\n');
 }
 function Tile({ x }: { x: Structure }) {
-  const s = ui.game.state, st = statusOf(s, x), d = defOf(x);
+  const s = ui.game.state, st = statusOf(s, x), d = defOf(x), made = pride(s, x);
   const lit = isLit(s, x, st.tone);
   const sel = ui.selection;
   const on = sel?.kind === 'structure' && sel.id === x.id;
@@ -49,6 +52,8 @@ function Tile({ x }: { x: Structure }) {
       <b>{x.name}</b>
       <span>{st.short}</span>
       {x.level > 1 && <i class={`lvl ${x.level >= topLevel(x) ? 'top' : ''}`} aria-hidden="true">{x.level >= topLevel(x) ? '★' : x.level}</i>}
+      {!!made && !x.buildLeft && <i class="made"><Dish d={made} size={40} /></i>}
+      {s.ideas?.project?.at === x.id && <i class="bulb"><Icon of="idea" size={40} /></i>}
       {x.trash > 50 && <i class="trash" title="Needs a garbage pickup">%&amp;;</i>}
     </button>
   );
@@ -165,8 +170,8 @@ function place(q: Sprite, pos: Point, trip: Trip | null, side: number, pace = 1)
 function drawPerson(p: Person) {
   const q = sprite(`p${p.id}`, 'person');
   const sel = ui.selection?.kind === 'person' && ui.selection.id === p.id;
-  const cls = `person ${p.kind} ${p.star || p.critic ? 'star' : ''} ${sel ? 'on' : ''} ${p.trip && p.trip.len > BIKE_FROM ? 'bike' : ''}`;
-  if (q.el.dataset.k !== cls) { q.el.dataset.k = cls; q.el.className = cls; q.el.style.setProperty('--c', shirt(p.id)); q.el.textContent = sel || p.star ? p.name : p.critic ? 'Critic' : ''; }
+  const cls = `person ${p.kind} ${p.star || p.critic ? 'star' : ''} ${sel ? 'on' : ''} ${p.trip && p.trip.len > BIKE_FROM ? 'bike' : ''}`, key = cls + (p.wears ?? '');
+  if (q.el.dataset.k !== key) { q.el.dataset.k = key; q.el.className = cls; q.el.style.setProperty('--c', shirt(p)); q.el.textContent = sel || p.star ? p.name : p.critic ? 'Critic' : ''; }
   place(q, p.pos, p.trip, 0.055 + (p.id % 3) * 0.013);
 }
 function drawVehicle(v: Vehicle) {

@@ -7,7 +7,8 @@ describe('the hand of cards', () => {
   it('deals every structure once', () => {
     const s = createState(1); s.unlocked = STRUCTURE_LIST.map((d) => d.id);
     expect(DECK_IDS.flatMap((id) => cardsIn(s, id).cards.map((d) => d.id)).sort()).toEqual(STRUCTURE_LIST.map((d) => d.id).sort());
-    expect(openDecks(s)).toEqual(DECK_IDS);
+    // The last deck waits for the residents to come up with something.
+    expect(openDecks(s)).toEqual(DECK_IDS.filter((id) => id !== 'ideas'));
   });
   it('counts what is still in the blueprints, and hides decks with nothing in them', () => {
     const s = createState(1); s.unlocked = ['apartment', 'house'];

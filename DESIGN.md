@@ -11,6 +11,8 @@ out prices, times and formulas on purpose, because those change. Read them in th
 | Speeds, scales, limits, calendar, map size | `src/sim/config.ts` |
 | Goods, crops, buildings, specialties, combos, blueprints, cards, goals, districts, names | `src/sim/data.ts` |
 | The shape of saved state, and every command and event | `src/sim/types.ts` |
+| What tastes of what, and what can be made from it | `src/sim/flavours.ts` |
+| Which places can be two in one, and their names | `src/sim/mixes.ts` |
 | What the UI is allowed to use | `src/sim/index.ts` |
 | How each building is folded from card | `src/ui/paper-models.ts` |
 | Paper colours, cut-out drawings, materials | `src/ui/paper-kit.ts` |
@@ -21,7 +23,7 @@ out prices, times and formulas on purpose, because those change. Read them in th
 Update this file when a rule or a decision changes, not when a number does.
 
 Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Time and weather](#time-and-weather) ·
-[Land and roads](#land-and-roads) · [Building](#building) · [People](#people) · [Goods and trucks](#goods-and-trucks) ·
+[Land and roads](#land-and-roads) · [Building](#building) · [People](#people) · [Inventions](#inventions) · [Goods and trucks](#goods-and-trucks) ·
 [Money](#money) · [Progress](#progress) · [Things that happen](#things-that-happen) · [A new town](#a-new-town) ·
 [Interface](#interface) · [Architecture](#architecture) · [Working on it](#working-on-it) ·
 [Decisions](#decisions) · [Known limits](#known-limits) · [Roadmap](#roadmap)
@@ -178,6 +180,36 @@ The noticeboard shows the limit and where people come from.
 - Trains and flights bring more people when the rating is good and the place is well staffed.
 
 **Friends** are made when residents visit the same place at the same time.
+
+## Inventions
+Towns grow things nobody wrote down. The code knows what ingredients taste like and what kinds of things shops make. It does
+not know any finished recipe, so no two towns end up with the same menu.
+
+**Having an idea.** A few residents are creative. They remember the last things they enjoyed, and now and then two of them
+click: the flavour of one, made into the other. Strawberries at the market and a milkshake at the dessert shop can become a
+strawberry milkshake. They spend a few evenings trying it out in a shop that could make it, with a light bulb over its roof.
+Then friends and neighbours taste it. If they like it, it goes on that shop's menu. If not, it is a flop, and the town laughs about it.
+
+**How good it is** comes from how its ingredients go together and with what it is made into. Each town has tastes of its own,
+with a few pairings it adores and a few it can't stand. Each person differs a little too. None of this is shown or explained.
+The player sees it in who keeps coming back.
+
+**What happens next is up to the town.** People who love an invention become fans, come back for it and tell their friends. Shops
+order what goes into it, and can't sell it without. One that sells well turns up in other shops. One that nobody orders comes off the
+menu. Inventors can build on earlier inventions, their own or other people's, so there are families of them. One that much of the
+town loves for long enough becomes a **town classic**, and brings visitors. Clothes work the same way, with dyes for
+flavours, and people wear what they bought.
+
+**Two places in one.** Someone creative who spends their time at two kinds of place may ask why they aren't one. They
+bring the player the plans. Saying yes puts the card in the town's hand for good, and saying no costs them a little happiness. Plans nobody answers
+go back in a drawer. One of these sells and does what both halves do, and costs more than either but less than both. People
+like to try them.
+
+- **Dishes and clothes need nothing from the player,** who can give them better names. Buildings are always the player's call,
+  because they take land and money.
+- **The recipe book** keeps every invention with its story, flops included. It opens from the noticeboard.
+- **Limits** keep it varied: one idea at a time in the whole town, a rest between ideas, a few inventions to a shop, and only so
+  many variations on one thing.
 
 ## Buses and the subway
 The rules are in `transit.ts` and every number is in `TRANSIT` and `RIDE` in `config.ts`.
@@ -337,7 +369,7 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 
 ## A new town
 The player names it on the title screen, picks how it opens, and may give it a **seed**, in numbers or words. Everything random
-in a town comes from its seed: who turns up, street names, weather and cards. So the same seed
+in a town comes from its seed: who turns up, street names, weather, cards, and which flavours people there love. So the same seed
 always starts the same town, and what happens next depends on what the player does. The town menu shows the seed, for sharing.
 
 Four founders walk in and pitch tents. The player builds the first home and farm, with a guide at the top of the screen.
@@ -365,8 +397,8 @@ The town fills the screen and everything else floats over it. Nothing should loo
 sidebars or toolbars. Pick something in the world for a new control to be.
 
 - **The sign** hangs from the top left corner, with the town's name, population, rating and level. It opens the noticeboard:
-  goals, what people are saying, rating, visitors, money, combos, perks and news. A pack of cards hangs under it only while
-  there is one to open.
+  goals, what people are saying, what residents have invented, rating, visitors, money, combos, perks and news. A pack of cards
+  hangs under it only while there is one to open. Plans for a new place hang there when there are no cards.
 - **The blimp** is in the town, not on the screen. It flies past every few minutes with a rippling banner for the goal that
   is nearest to done, and pressing it opens the noticeboard. Labels fade out while it passes over them, and do
   the same for hot air balloons. It waits until the
@@ -374,7 +406,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   but too big. The classic map has none.
 - **What is always on the screen stays small and still.** Money changes all the time, so its box has a fixed width.
 - **The hammer** gets out a hand of building cards, in eight decks. Picking a card starts placing it. Which deck a
-  building is in follows from its category and its place in the tree (`decks.ts`).
+  building is in follows from its category and its place in the tree (`decks.ts`). Two-in-one places have a ninth, Ideas, which
+  appears with the first of them.
 - **The round buttons** next to the money open people, trade, blueprints and the bank. Money and time are only a display.
 - **The ring** appears around a building that is picked, with only what can be done to it now: look inside, staff, crop,
   adverts, price, grow, paint, name, demolish. A card beside it shows the one chosen. It stays on the same one from
@@ -386,11 +419,11 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **A porthole** follows whoever is picked, above their card. The town menu can also turn on a column of them, showing someone
   out walking, somewhere busy and something being made. Those are off at first, because it wasn't clear what they were.
 - **Boards** (town, people, trade, bank) cover the map but leave the clock running. Screens that need a decision or some
-  reading (cards, blueprints, stamps, records, the menu) stop it.
+  reading (cards, blueprints, stamps, records, the recipe book, somebody's plans, the menu) stop it.
 - **One thing at a time.** Picking something closes whatever else was open (`FOCUS` in `store.ts`). Escape or a click on
   nothing puts everything away.
 - **The map** shows what is going on by itself where it can: crops grow in rows, a site rises inside its scaffold,
-  windows light up when someone is in, litter piles up. Card tags cover the rest. Problems and building sites always
+  windows light up when someone is in, litter piles up, and a shop puts a big model of its proudest invention on a post outside. Card tags cover the rest. Problems and building sites always
   have one. Everything else shows its tag under the pointer, when selected, or when reached with the keyboard.
 - **While placing,** buildings fold down so none hides an empty block, and each empty block says how it looks there.
 - **Map style** is in the town menu: Papercraft or Classic. A device that can't do 3D gets Classic by itself.
@@ -445,6 +478,8 @@ one tick must count them live.
 | `plans.ts` | The blueprint tree: what is open, and choosing |
 | `cards.ts` | What is in each pack, and what taking a card does |
 | `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
+| `ideas.ts` | Inventions: having an idea, tasting, menus, fans, classics, and pitching two places in one |
+| `flavours.ts`, `mixes.ts` | What goes into inventions, and the two-in-one places worked out from pairs of buildings |
 | `camp.ts`, `bank.ts`, `level.ts`, `guide.ts`, `seed.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
 | `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
@@ -469,11 +504,13 @@ one tick must count them live.
 | `Map.tsx` | The whole classic map, and zooming and finding places on either map |
 | `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
-| `paper-models.ts` | A recipe for each building, field, site and vehicle |
+| `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Plans.tsx` | The blueprint tree |
 | `Stamps.tsx` | The album of notable people |
+| `Inventions.tsx` | The recipe book, a shop's specials, and somebody's plans for a new place |
+| `vessels.ts`, `dishes.tsx` | What each invention is served in and its colours, and a small picture of it |
 | `Transit.tsx` | Switching to the bus and subway maps, and their cards |
 | `History.tsx` | Records and charts |
 
@@ -513,6 +550,9 @@ are eased between ticks. A test runs a full six-district city and checks that th
 ## Working on it
 - **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a blueprint in `PLANS` that unlocks it. Most of
   the rest follows from its category and fields. Add it to the bot's list too, or balance runs will never build it.
+- **Adding something to invent:** a good needs its tastes or its dye in `FLAVOURS`. A new kind of dish needs a row in `FORMS` and a
+  vessel in `vessels.ts`. A building that can be half of a two-in-one place needs a row in `HALVES` and something for the roof in
+  `CROWNS` in `paper-models.ts`. Never write a finished recipe down.
 - **Adding a notable person:** a row in `CARDS` in `data.ts` and a look in `notables.tsx`. The stamp board is laid out for sixteen.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
@@ -553,6 +593,8 @@ Settled with Luke. Ask before going against one.
 | Where will it be released? | iOS, Android, the web and desktop. |
 | Do buses and trains go in loops? | Only if the player joins a line up. There and back suits a straight street, and a loop suits a ring. |
 | What does buying a district give? | The rights to its land. Blocks are then developed one at a time, and roads appear with them. Old Town works the same way. |
+| Can towns come up with things we didn't? | Yes. Residents invent dishes and clothes by themselves, and the player just notices and can rename them. For a whole new place, they bring the player a plan to accept or turn down, because it takes land and money. |
+| Does every building come from the tree? | Every one we wrote. Two-in-one places sit outside it, and only come from residents. |
 | How does the game start? | On a title screen, like a console game, with a town playing behind it. Up to three towns, a seed for anyone who wants one, and save files to take away or bring in. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
 

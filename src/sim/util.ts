@@ -1,6 +1,6 @@
 import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
 import { CARD, DISTRICTS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
-import type { GameState, ModKey, Mood, Person, Point, Season, Structure, Trip } from './types';
+import type { GameState, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
 
 // ---- randomness: seeded, and stored in the state so saves replay identically
 export function rand(s: GameState): number {
@@ -393,4 +393,7 @@ export function earn(s: GameState, amount: number, x?: Structure) {
 }
 export const goodsText = (n: number, name: string) => `${Math.round(n)} ${name}`;
 /** What a venue has to sell. Lumber left over from building doesn't count. */
-export const servings = (x: Structure) => (defOf(x).venue?.uses ?? []).filter((g) => (x.stock[g] ?? 0) >= 1);
+export const servings = (x: Structure) => [...(defOf(x).venue?.uses ?? []), ...(defOf(x).venue?.treats ?? [])].filter((g) => (x.stock[g] ?? 0) >= 1);
+/** Whether a place is the kind of outing someone is after. A two-in-one place is good for both. */
+export const suits = (v: { tag: Tag; also?: Tag }, tag: Tag) => v.tag === tag || v.also === tag;
+export const tagsOf = (v: { tag: Tag; also?: Tag }): Tag[] => (v.also ? [v.tag, v.also] : [v.tag]);

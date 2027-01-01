@@ -1,5 +1,5 @@
 /** Which deck each building's card is in, and which card answers what people are saying. */
-import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, index, isBuilt, quote, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
+import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, index, isBuilt, quote, theName, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
 
 /** The dark colour is behind white writing. The pale one is behind the picture. */
 export const DECKS = {
@@ -11,6 +11,7 @@ export const DECKS = {
   outdoors: { label: 'Outdoors', color: '#177a62', tint: '#cdeee1' },
   services: { label: 'Services', color: '#3c6c99', tint: '#d3e6f5' },
   tourism: { label: 'Tourism', color: '#b53f76', tint: '#fbd9e8' },
+  ideas: { label: 'Ideas', color: '#45464f', tint: '#fff0b8' },
 } as const;
 export type DeckId = keyof typeof DECKS;
 export const DECK_IDS = Object.keys(DECKS) as DeckId[];
@@ -22,17 +23,22 @@ const GREEN = ['park', 'lake', 'statue', 'monument'];
 const BY_CATEGORY = { housing: 'homes', agriculture: 'farms', manufacturing: 'works', food: 'shops', entertainment: 'fun', infrastructure: 'services' } as const;
 export function deckOf(def: string): DeckId {
   const d = STRUCTURES[def];
-  return TOURISM.includes(def) ? 'tourism' : d.outdoor || GREEN.includes(def) ? 'outdoors' : BY_CATEGORY[d.category];
+  // Residents never run out of ideas, so their places would swamp any other deck.
+  return d.parts ? 'ideas' : TOURISM.includes(def) ? 'tourism' : d.outdoor || GREEN.includes(def) ? 'outdoors' : BY_CATEGORY[d.category];
 }
+/** The two-in-one places residents have talked the player into. Nobody else has even heard of them. */
+const dreamt = (s: GameState) => s.unlocked.map((d) => STRUCTURES[d]).filter((d) => d?.parts);
 /** The cards in a deck that the town can build from, cheapest first, and how many more there are to unlock. */
 export function cardsIn(s: GameState, deck: DeckId): { cards: StructureDef[]; locked: number } {
-  const all = STRUCTURE_LIST.filter((d) => deckOf(d.id) === deck), cards = all.filter((d) => s.unlocked.includes(d.id));
+  const all = [...STRUCTURE_LIST, ...dreamt(s)].filter((d) => deckOf(d.id) === deck), cards = all.filter((d) => s.unlocked.includes(d.id));
   return { cards: cards.sort((a, b) => a.cost - b.cost), locked: all.length - cards.length };
 }
-export const openDecks = (s: GameState) => DECK_IDS.filter((id) => STRUCTURE_LIST.some((d) => deckOf(d.id) === id && s.unlocked.includes(d.id)) || (id === 'services' && !!s.transit?.open.length));
+export const openDecks = (s: GameState) => DECK_IDS.filter((id) => s.unlocked.some((d) => STRUCTURES[d] && deckOf(d) === id) || (id === 'services' && !!s.transit?.open.length));
 
 /** What a speech bubble leads to: a card, the blueprint it needs, a building, or the bus or subway map. */
 export type Answer = { card: string } | { plan: string } | { place: number; act: 'look' | 'price' | 'grow' } | { transit: TransitKind; line?: number } | null;
+/** Where an invention sells best. */
+const bestAt = (s: GameState, id: number) => { const on = Object.entries(s.ideas?.made.find((d) => d.id === id)?.menus ?? {}).filter(([x]) => s.structures[+x]).sort((a, b) => b[1].share - a[1].share)[0]; return on && +on[0]; };
 const fits = (test: (d: StructureDef) => boolean) => STRUCTURE_LIST.filter(test);
 const NEEDS: Record<string, () => StructureDef[]> = {
   jobs: () => fits((d) => d.jobs > 0), food: () => fits((d) => (d.venue?.eat ?? 0) >= 50), bored: () => fits((d) => (d.venue?.fun ?? 0) >= 40),
@@ -41,6 +47,7 @@ const NEEDS: Record<string, () => StructureDef[]> = {
 export function answer(s: GameState, key: string): Answer {
   const [kind, rest] = [key.split('-')[0], key.slice(key.indexOf('-') + 1)];
   if (kind === 'full' || kind === 'price' || kind === 'love') return s.structures[+rest] ? { place: +rest, act: kind === 'price' ? 'price' : kind === 'full' ? 'grow' : 'look' } : null;
+  if (kind === 'made') { const at = bestAt(s, +rest); return at ? { place: at, act: 'look' } : null; }
   if (kind === 'fare') return { transit: rest as TransitKind };
   if (kind === 'wait') { const l = s.transit?.lines.find((q) => q.id === +rest); return l ? { transit: l.kind, line: l.id } : null; }
   if (kind === 'transit') return s.transit?.open.length ? { transit: s.transit.open.at(-1)! } : { plan: 'buses' };
@@ -63,6 +70,7 @@ export function saying(s: GameState, key: string): string | null {
   if (kind === 'full') return name ? `I can't get into ${name}!` : null;
   if (kind === 'price') return name ? `${name} is pricey.` : null;
   if (kind === 'love') return name ? `I love ${name}!` : null;
+  if (kind === 'made') { const d = s.ideas?.made.find((q) => q.id === +rest); return d && !d.gone ? `Have you tried ${theName(d.name)}?` : null; }
   if (kind === 'fare') return `The ${rest} costs too much.`;
   if (kind === 'wait') return 'Where has my ride got to?';
   return SAYINGS[key] ?? null;

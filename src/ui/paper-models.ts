@@ -1,9 +1,10 @@
 /** How to fold each thing in town. Restyle freely: no game rules live here.
     A block's middle is 0,0 and its street is at +z. Keep models within 3.1 of the middle, so the pavement stays clear. */
 import * as T from 'three';
-import { STRUCTURES, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
+import { STRUCTURES, partsOf, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
 import { GOOD_COLOR } from './theme';
-import { MARK, Model, PAPER as C, tint, type SignName } from './paper-kit';
+import { MARK, Model, PAPER as C, tint, twistColour, type SignName } from './paper-kit';
+import { VESSEL, mixOf, type Vessel } from './vessels';
 
 const Y = 0.12, HALF = Math.PI / 2;
 /** Where each wind turbine stands, and how tall it is. A level 1 farm has the first two. */
@@ -12,6 +13,8 @@ export const foldRotor = (m: Model) => { for (let i = 0; i < 3; i++) { const a =
 /** The middle of the go-kart track: how far it reaches each way from its centre, which is at z. */
 export const KART = { x: 2.05, d: 1.35, z: 0.75 };
 type Recipe = (m: Model, level: number, variant: number) => void;
+/** Places where people stay in sight. */
+export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
 const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
 
 // ---- parts that several buildings share
@@ -321,7 +324,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   casino(m, lv) { const s = shop(m, 'casino', C.red, C.yellow, { w: 5.4, d: 4, h: 2.6 + lv * 0.5 }); m.dome(0, s.roof, -0.9, 1.6, C.yellow, 1.1, MARK.lantern).cyl(0, s.roof + 1.7, -0.9, 0.03, 0.12, 0.9, C.red, { seg: 6 }); m.bulbs(0, s.roof - 0.5, s.front + 0.14, 5.2, 11); for (const x of [-2.2, 2.2]) { for (let i = 0; i < lv; i++) m.box(x, s.roof + i * 0.55, s.front - 0.5, 0.75, 0.5, 0.75, pick(i, C.white, C.navy, C.red)); m.cut('heart', x, s.roof + lv * 0.55, s.front - 0.5, 0.85, { glow: 0.8 }); } },
   aquarium(m, lv) {
-    m.walls(0, Y, -0.7, 5.8, 2, 4.4, C.blue).parapet(0, Y + 2, -0.7, 5.8, 4.4, C.white).door(0, Y, 1.5, C.white, 1.4, 1.4).sign('aquarium', 0, Y + 1.55, 1.68, 0.95, { most: 5 }); for (const x of [-2, 2]) m.win(x, Y + 0.95, 1.5, 1.2, 1.1, 0, { lit: true });
+    m.walls(0, Y, -0.7, 5.8, 2, 4.4, C.blue).parapet(0, Y + 2, -0.7, 5.8, 4.4, C.white).door(0, Y, 1.5, C.white, 1.4, 1.4).sign('aquarium', 0, Y + 1.55, 1.95, 0.95, { most: 5 }); for (const x of [-2, 2]) m.win(x, Y + 0.95, 1.5, 1.2, 1.1, 0, { lit: true });
     const h = 1.4 + lv * 0.5; m.box(0, Y + 2.38, -1, 4.6, h, 2.9, C.glass, { glow: 0.55 }).box(0, Y + 2.38 + h, -1, 4.8, 0.2, 3.1, C.white); for (let i = 0; i < 2 + lv; i++) m.cut('fish', -1.6 + (i * 3.2) / (1 + lv), Y + 2.7 + (i % 2) * h * 0.4, 0.5, 0.75, { glow: 0.5, sway: 0.1 });
   },
   concert(m, lv) {
@@ -428,10 +431,83 @@ const RECIPES: Record<string, Recipe> = {
     for (let i = 0; i < lv; i++) m.box(1.6 + (i % 2) * 0.95, Y, 1 + (i > 1 ? 1 : 0), 0.8, 0.9, 0.8, pick(i, C.green, C.blue, C.yellow)); if (lv > 2) m.cut('tree', 2.6, Y, -2.4, 2.4, { season: true });
   },
 };
-export const hasRecipe = (def: string) => def in RECIPES;
+export const hasRecipe = (def: string) => partsOf(def).every((d) => d in RECIPES);
+/** Something enormous that stands on the roof of a two-in-one place, to show what its other half is. Each is about 1.6 wide. */
+const CROWNS: Record<string, (m: Model, x: number, y: number, z: number) => unknown> = {
+  stand: (m, x, y, z) => { m.box(x, y, z, 1.5, 0.6, 1, C.kraft); [C.red, C.orange, C.yellow, C.leaf, C.red].forEach((c, i) => m.ball(x - 0.5 + (i % 3) * 0.5, y + 0.7 + (i > 2 ? 0.35 : 0), z + (i > 2 ? -0.1 : 0.15), 0.32, c)); },
+  diner: (m, x, y, z) => m.cyl(x, y, z, 0.8, 0.7, 0.35, C.sand).cyl(x, y + 0.35, z, 0.9, 0.9, 0.16, C.leaf).cyl(x, y + 0.5, z, 0.82, 0.82, 0.3, '#8a5a40').cyl(x, y + 0.8, z, 0.9, 0.9, 0.1, C.yellow, { seg: 4 }).dome(x, y + 0.9, z, 0.85, '#e0a552', 0.8),
+  bakery: (m, x, y, z) => { m.put(new T.TorusGeometry(0.65, 0.3, 8, 18).translate(x, y + 0.95, z), '#d99a4e').put(new T.TorusGeometry(0.65, 0.24, 8, 18).translate(x, y + 0.95, z + 0.12), C.pink); for (let i = 0; i < 7; i++) m.box(x + Math.cos(i * 0.9) * 0.65, y + 0.9 + Math.sin(i * 0.9) * 0.65, z + 0.36, 0.2, 0.08, 0.06, pick(i, C.white, C.teal, C.yellow), { rz: i, plain: true }); },
+  sweets: (m, x, y, z) => m.cyl(x, y, z, 0.6, 0.06, 1.3, '#d99a4e', { seg: 10 }).ball(x, y + 1.5, z, 0.68, C.pink).ball(x, y + 2.25, z, 0.52, C.cream).ball(x, y + 2.8, z, 0.18, C.red),
+  grocery: (m, x, y, z) => { m.box(x, y + 0.5, z, 1.5, 0.75, 0.9, C.metal); for (const q of [-0.5, 0.5]) m.ball(x + q, y + 0.2, z + 0.4, 0.2, C.dark); [C.red, C.yellow, C.leaf].forEach((c, i) => m.ball(x - 0.45 + i * 0.45, y + 1.35, z, 0.32, c)); m.box(x + 0.95, y + 1.2, z, 0.5, 0.12, 0.8, C.red); },
+  boutique: (m, x, y, z) => m.cyl(x, y, z, 0.12, 0.3, 0.9, C.dark).cyl(x, y + 0.7, z, 0.3, 0.9, 1, C.pink).cyl(x, y + 1.7, z, 0.42, 0.26, 0.6, C.pink).ball(x, y + 2.4, z, 0.14, C.yellow),
+  cafe: (m, x, y, z) => m.cyl(x, y, z, 0.9, 0.9, 0.1, C.white).cyl(x, y + 0.1, z, 0.7, 0.5, 0.95, C.white).cyl(x, y + 1, z, 0.6, 0.6, 0.08, '#80553a').box(x + 0.85, y + 0.4, z, 0.35, 0.12, 0.12, C.white).cut('smoke', x, y + 1.1, z, 0.9, { sway: 0.14 }),
+  chocolatier: (m, x, y, z) => m.box(x, y, z, 1.7, 0.65, 1.2, C.red).box(x, y, z, 0.26, 0.7, 1.24, C.yellow, { plain: true }).cut('heart', x, y + 0.6, z, 1.2),
+  department: (m, x, y, z) => [[-0.45, 1.3, C.navy], [0.45, 1, C.red]].forEach(([q, h, c]) => m.box(x + +q, y, z, 0.8, +h, 0.5, String(c)).box(x + +q - 0.18, y + +h, z, 0.07, 0.35, 0.07, C.white).box(x + +q + 0.18, y + +h, z, 0.07, 0.35, 0.07, C.white)),
+  winebar: (m, x, y, z) => m.cyl(x, y, z, 0.45, 0.5, 0.1, C.white).cyl(x, y + 0.1, z, 0.07, 0.07, 0.75, C.white).cyl(x, y + 0.8, z, 0.85, 0.08, 0.8, '#d98aa0', { seg: 12 }).ball(x + 0.45, y + 1.65, z, 0.2, C.red).box(x + 0.2, y + 1, z, 0.06, 1.3, 0.06, C.wood, { rz: -0.5, plain: true }),
+  park: (m, x, y, z) => { m.box(x, y, z, 1.7, 0.4, 1.1, C.brick); m.tree(x - 0.3, z, 1.9, 'tree2', y + 0.4).cut('flowers', x + 0.4, y + 0.35, z + 0.4, 0.7); },
+  skatepark: (m, x, y, z) => { m.box(x, y + 0.45, z, 2, 0.14, 0.6, C.teal, { rz: 0.16 }); for (const q of [-0.65, 0.65]) for (const k of [-0.25, 0.25]) m.ball(x + q, y + 0.3 + q * 0.16, z + k, 0.2, C.yellow); },
+  putt: (m, x, y, z) => m.cyl(x, y, z, 0.9, 1, 0.16, C.leaf).box(x, y, z, 0.1, 2.2, 0.1, C.white).shape([[0, 0], [1, -0.35], [0, -0.7]], x, y + 2.2, z, 0.06, C.red).ball(x - 0.5, y + 0.4, z + 0.3, 0.27, C.white),
+  pool: (m, x, y, z) => m.put(new T.TorusGeometry(0.62, 0.28, 8, 18).rotateX(HALF).translate(x, y + 0.28, z), C.pink).cut('duck', x, y + 0.3, z, 1.4),
+  arcade: (m, x, y, z) => m.box(x, y, z, 1.4, 0.55, 1.1, C.dark).cyl(x - 0.2, y + 0.5, z, 0.09, 0.09, 0.9, C.metal).ball(x - 0.2, y + 1.55, z, 0.36, C.red, 0.5).cyl(x + 0.45, y + 0.5, z + 0.2, 0.18, 0.18, 0.16, C.yellow, { glow: 0.8 }),
+  records: (m, x, y, z) => m.cyl(x, y - 0.02, z, 0.95, 0.95, 0.14, '#33283a', { rx: HALF, seg: 24 }).cyl(x, y + 0.02, z + 0.06, 0.36, 0.36, 0.1, C.red, { rx: HALF, seg: 18 }).cyl(x, y + 0.03, z + 0.12, 0.09, 0.09, 0.08, C.white, { rx: HALF }),
+  karts: (m, x, y, z) => { m.box(x, y + 0.2, z, 1.8, 0.35, 0.9, C.red).box(x - 0.2, y + 0.5, z, 0.5, 0.45, 0.6, C.dark).box(x - 0.85, y + 0.5, z, 0.2, 0.4, 0.9, C.yellow); for (const q of [-0.6, 0.6]) for (const k of [-0.5, 0.5]) m.cyl(x + q, y + 0.12, z + k, 0.27, 0.27, 0.2, '#33283a', { rx: HALF }); },
+  cinema: (m, x, y, z) => { m.cyl(x, y, z, 0.72, 0.5, 1.15, C.white, { seg: 10 }); for (let i = 0; i < 5; i++) { const a = i * 1.257; m.box(x + Math.cos(a) * 0.62, y + 0.03, z + Math.sin(a) * 0.62, 0.22, 1.1, 0.08, C.red, { ry: -a + HALF, plain: true }); } for (let i = 0; i < 8; i++) m.ball(x + Math.cos(i * 0.9) * (i > 5 ? 0.15 : 0.45), y + 1.25 + (i > 5 ? 0.25 : 0), z + Math.sin(i * 0.9) * (i > 5 ? 0.15 : 0.45), 0.27, '#fff0c2'); },
+  sports: (m, x, y, z) => m.cyl(x, y, z, 0.35, 0.5, 0.25, C.white).ball(x, y + 1, z, 0.85, C.orange).put(new T.TorusGeometry(0.86, 0.04, 5, 24).translate(x, y + 1, z), C.dark).put(new T.TorusGeometry(0.86, 0.04, 5, 24).rotateY(HALF).translate(x, y + 1, z), C.dark),
+  casino: (m, x, y, z) => { m.box(x - 0.35, y, z, 0.95, 0.95, 0.95, C.white, { ry: 0.3 }).box(x + 0.6, y, z + 0.3, 0.75, 0.75, 0.75, C.red, { ry: -0.25 }); for (const [a, b] of [[-0.25, 0.2], [0, 0.47], [0.25, 0.74]]) m.ball(x - 0.35 + a + 0.14, y + b, z + 0.47, 0.09, C.dark); m.cut('heart', x, y + 0.95, z, 0.9); },
+  aquarium: (m, x, y, z) => m.cyl(x, y, z, 0.7, 0.75, 0.3, C.sand).cut('fish', x, y + 0.35, z, 1.25),
+  golf: (m, x, y, z) => m.cyl(x, y, z, 0.5, 0.1, 0.6, C.red).ball(x, y + 1.15, z, 0.72, C.white),
+  zoo: (m, x, y, z) => m.cut('giraffe', x, y - 0.05, z, 2.5),
+  concert: (m, x, y, z) => m.box(x, y, z, 1.3, 0.25, 0.8, C.dark).cut('guitar', x, y + 0.2, z, 1.7).cut('note', x + 0.9, y + 0.9, z + 0.1, 1.1),
+  themepark: (m, x, y, z) => m.cyl(x, y, z, 0.12, 0.3, 0.5, C.metal).cut('balloon', x, y + 0.35, z, 2.2, { sway: 0.06 }),
+};
+/** Folds a place with two halves: the building is one of them, and its colours, the word over its name and the thing on its roof are the other. */
+function foldMix(m: Model, twist: string, main: string, level: number, variant: number) {
+  m.stain(twistColour(twist)).over = `twist-${twist}`;
+  RECIPES[main](m, level, variant);
+  // With no name of its own to hang it on, the word goes over the way in.
+  if (m.over) { const c = m.over; m.over = null; for (const q of [-1.3, 1.3]) m.box(q, Y, 2.95, 0.16, 2.5, 0.16, C.wood); m.cut(c, 0, Y + 1.8, 3.06, 0.62, { glow: 0.75 }); }
+  // The thing goes on the flattest bit of roof, or by the gate of a place without one.
+  const spots = (OPEN_AIR.includes(main) ? [[-2.1, 2.1]] : main === 'stand' ? [[-1.1, -0.9]] : [[-1.5, -1.3], [1.5, -1.3], [-1.6, 0], [1.6, 0], [-1.9, -2], [1.9, -2]]).map(([x, z]) => ({ x, z, ...m.roofAt(x, z, 0.7) }));
+  const best = spots.reduce((a, b) => (b.top - b.low < a.top - a.low - 0.1 ? b : a));
+  CROWNS[twist](m, best.x, best.top, best.z);
+}
+
+/** A little light through the paper after dark, like the walls of a shop. */
+const G = MARK.lantern;
+/** Big paper models of what residents invent, for the post outside a shop. Each stands on 0 and is about 1.5 wide. */
+const SERVED: Record<Vessel, (m: Model, a: string, b: string) => unknown> = {
+  glass: (m, a, b) => m.cyl(0, 0, 0, 0.56, 0.4, 1.15, a, { glow: G }).cyl(0, 1.15, 0, 0.58, 0.57, 0.22, b, { glow: G }).cyl(0.2, 1.1, 0, 0.05, 0.05, 1, C.red, { rz: -0.3, seg: 6 }).ball(-0.5, 1.45, 0, 0.27, b, G),
+  shake: (m, a, b) => m.cyl(0, 0, 0, 0.5, 0.45, 0.14, C.white).cyl(0, 0.14, 0, 0.56, 0.34, 1.2, a, { glow: G }).cyl(0, 0.65, 0, 0.5, 0.44, 0.2, b).dome(0, 1.34, 0, 0.6, C.white, 0.9, G).ball(0, 1.95, 0, 0.18, C.red).cyl(0.26, 1.4, 0, 0.05, 0.05, 1, C.red, { rz: -0.25, seg: 6 }),
+  mug: (m, a, b) => m.cyl(0, 0, 0, 0.68, 0.6, 1, C.blue).cyl(0, 0.98, 0, 0.58, 0.58, 0.08, a, { glow: G }).put(new T.TorusGeometry(0.32, 0.09, 6, 14).translate(0.78, 0.5, 0), C.blue).dome(-0.1, 1.05, 0, 0.3, b, 0.8, G).cut('smoke', 0.1, 1.2, 0, 0.75, { sway: 0.1 }),
+  bowl: (m, a, b) => { m.cyl(0, 0, 0, 0.35, 0.42, 0.12, C.white).cyl(0, 0.12, 0, 0.92, 0.45, 0.62, C.blue).cyl(0, 0.5, 0, 0.945, 0.84, 0.12, C.white).cyl(0, 0.72, 0, 0.82, 0.82, 0.1, a, { glow: G }); for (const [x, z] of [[-0.35, 0.2], [0.3, 0.3], [0.05, -0.3]]) m.ball(x, 0.86, z, 0.24, b, G); },
+  cone: (m, a, b) => m.cyl(0, 0, 0, 0.5, 0.05, 1.05, '#dba45c', { seg: 10 }).ball(0, 1.25, 0, 0.58, a, G).ball(0, 1.9, 0, 0.44, b, G).ball(0, 2.35, 0, 0.14, C.red),
+  sundae: (m, a, b) => m.cyl(0, 0, 0, 0.2, 0.45, 0.25, C.white).cyl(0, 0.25, 0, 0.9, 0.35, 0.55, C.glass).ball(-0.42, 1, 0, 0.44, a, G).ball(0.42, 1, 0, 0.44, a, G).ball(0, 1.2, 0.12, 0.48, b, G).ball(0, 1.75, 0.12, 0.15, C.red),
+  jar: (m, a, b) => m.cyl(0, 0, 0, 0.62, 0.62, 1.05, a, { glow: G }).cyl(0, 1.05, 0, 0.5, 0.62, 0.12, a).cyl(0, 1.17, 0, 0.62, 0.62, 0.26, b).box(0, 0.25, 0.56, 0.75, 0.55, 0.12, C.white).ball(0, 0.53, 0.6, 0.16, b),
+  pie: (m, a, b) => { m.cyl(0, 0, 0, 0.95, 0.75, 0.42, '#d99a4e').cyl(0, 0.42, 0, 0.8, 0.8, 0.08, a, { glow: G }); for (const q of [-0.35, 0, 0.35]) m.box(q, 0.48, 0, 0.12, 0.08, 1.4, '#e8b56a', { plain: true }).box(0, 0.5, q, 1.4, 0.08, 0.12, '#e8b56a', { plain: true }); for (let i = 0; i < 8; i++) m.ball(Math.cos(i * 0.785) * 0.86, 0.5, Math.sin(i * 0.785) * 0.86, 0.16, i % 2 ? b : '#e8b56a'); },
+  plate: (m, a, b) => { m.cyl(0, 0, 0, 1, 0.7, 0.16, C.white); [[-0.45, 0.2, 0.25], [0.45, 0.2, 0.25], [0, 0.2, -0.4], [0, 0.22, 0.45], [0, 0.72, 0.05]].forEach(([x, y, z], i) => m.ball(x, y + 0.24, z, 0.38, i % 2 ? b : a, G)); },
+  loaf: (m, a, b) => { m.cyl(0, -0.22, 0, 0.5, 0.5, 1.7, '#d99a4e', { rz: HALF }).box(0, 0, 0, 1.7, 0.5, 0.95, '#d99a4e'); [-0.55, -0.18, 0.18, 0.55].forEach((x, i) => m.box(x, 1.04, 0, 0.14, 0.12, 0.6, i % 2 ? b : a, { ry: 0.4 })); },
+  buns: (m, a, b) => { m.cyl(0, 0, 0, 1, 0.7, 0.14, C.white); [[-0.42, 0.14, 0.15], [0.42, 0.14, 0.15], [0, 0.5, 0]].forEach(([x, y, z], i) => m.cyl(x, y, z, 0.45, 0.34, 0.3, '#d99a4e').dome(x, y + 0.3, z, 0.48, i === 1 ? b : a, 0.85, G).ball(x, y + 0.75, z, 0.1, i === 1 ? a : b)); },
+  ring: (m, a, b) => { m.put(new T.TorusGeometry(0.62, 0.3, 8, 18).translate(0, 0.92, 0), '#d99a4e').put(new T.TorusGeometry(0.62, 0.25, 8, 18).translate(0, 0.92, 0.11), a, G); for (let i = 0; i < 9; i++) m.box(Math.cos(i * 0.7) * 0.62, 0.88 + Math.sin(i * 0.7) * 0.62, 0.35, 0.2, 0.08, 0.06, b, { rz: i * 1.3, plain: true }); },
+  bag: (m, a, b) => { for (const [x, z, r] of [[-0.3, 0, 0.3], [0.28, 0.05, -0.4], [0, -0.08, 0.1], [-0.05, 0.14, 0.9]]) m.cyl(x, 0.95, z, 0.36, 0.36, 0.1, a, { rx: HALF, seg: 9, rz: r, glow: G }); m.box(0, 0, 0, 1.15, 1.05, 0.55, b === '#fff3dc' ? C.red : b).box(0, 0.3, 0.02, 1.17, 0.42, 0.56, C.white).ball(0, 0.52, 0.28, 0.17, a); },
+  skewer: (m, a, b) => { m.box(0, 0, 0, 0.1, 2.2, 0.1, C.wood, { plain: true }); [0.55, 0.98, 1.41, 1.84].forEach((y, i) => m.ball(0, y, 0, 0.36, i % 2 ? b : a, G)); },
+  taco: (m, a, b) => { const half: [number, number][] = Array.from({ length: 13 }, (_, i) => [-Math.cos((i / 12) * Math.PI) * 0.95, Math.sin((i / 12) * Math.PI) * 0.95]); m.shape(half, 0, 0, 0.22, 0.1, '#f2bd5c').shape(half, 0, 0.12, -0.22, 0.1, '#e5a945'); for (let i = 0; i < 5; i++) { const t = (0.14 + i * 0.18) * Math.PI; m.ball(-Math.cos(t) * 0.78, Math.sin(t) * 0.86, 0, 0.24, i % 2 ? b : a, G); } },
+  scarf: (m, a, b) => { m.put(new T.TorusGeometry(0.52, 0.24, 8, 16).rotateX(HALF).scale(1, 1.2, 1).translate(0, 1.5, 0), a, G); for (const [x, h, k] of [[-0.05, 1.35, 0], [0.38, 1.05, 1]]) for (let i = 0; i < 5; i++) m.box(x, 1.4 - ((i + 1) * h) / 5, 0.55 + k * 0.06, 0.38, h / 5, 0.1, i % 2 ? b : a, { plain: true }); },
+  sweater: (m, a, b) => { m.box(0, 0, 0, 1.05, 1.35, 0.42, a, { glow: G }).cyl(0, 1.33, 0, 0.3, 0.34, 0.16, b); for (const q of [-1, 1]) m.box(q * 0.72, 0.3, 0, 0.34, 1.05, 0.36, a, { rz: q * 0.38 }).box(q * 0.92, 0.18, 0, 0.36, 0.2, 0.38, b, { rz: q * 0.38, plain: true }); for (const y of [0, 0.55, 0.85]) m.box(0, y, 0, 1.07, 0.16, 0.44, b, { plain: true }); },
+  hat: (m, a, b) => m.cyl(0, 0, 0, 1, 1, 0.1, a, { glow: G, seg: 18 }).cyl(0, 0.1, 0, 0.5, 0.6, 0.85, a, { glow: G }).cyl(0, 0.12, 0, 0.6, 0.63, 0.25, b).ball(0.5, 0.35, 0.35, 0.16, C.white),
+  jacket: (m, a, b) => { m.box(0, 0, 0, 1.1, 1.3, 0.46, a, { glow: G }).box(0, 0, 0.03, 0.07, 1.2, 0.46, C.metal, { plain: true }); for (const q of [-1, 1]) m.box(q * 0.74, 0.28, 0, 0.36, 1.02, 0.4, a, { rz: q * 0.34 }).box(q * 0.24, 1.02, 0.2, 0.34, 0.36, 0.14, b, { rz: q * 0.5, plain: true }).box(q * 0.3, 0.3, 0.24, 0.26, 0.08, 0.04, b, { plain: true }); m.box(0, 1.28, -0.05, 0.6, 0.18, 0.4, b, { plain: true }); },
+  boots: (m, a, b) => { for (const [x, z] of [[-0.42, 0.05], [0.42, -0.1]]) m.box(x, 0, z, 0.62, 0.14, 1.1, b).box(x, 0.14, z - 0.22, 0.56, 1.25, 0.6, a, { glow: G }).box(x, 0.14, z + 0.28, 0.54, 0.42, 0.5, a).box(x, 1.3, z - 0.22, 0.6, 0.2, 0.64, b); },
+};
+export const foldDish = (m: Model, form: string, goods: Good[]) => { SERVED[VESSEL[form]](m, ...mixOf(goods)); return m; };
+/** What a dish stands on: a post with a little shelf, out by the street. */
+export const POST = { x: 2.55, z: 2.6, high: 1.75, size: 1.15 };
+export const foldPost = (m: Model, classic: boolean) => { m.box(0, 0.1, 0, 0.16, POST.high - 0.2, 0.16, C.wood).cyl(0, POST.high - 0.12, 0, 0.85, 0.6, 0.12, classic ? C.yellow : C.white, { seg: 18 }); if (classic) m.cut('star', 0, 0.75, 0.2, 0.85, { glow: 0.8 }); return m; };
+/** Somebody in there is having an idea. */
+export const foldBulb = (m: Model) => { m.cyl(0, 0, 0, 0.22, 0.16, 0.16, C.dark).cyl(0, 0.16, 0, 0.3, 0.26, 0.26, C.metal).cyl(0, 0.4, 0, 0.5, 0.3, 0.3, '#ffe27a', { glow: 1.3 }).ball(0, 1.05, 0, 0.62, '#ffe27a', 1.3); for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI; m.box(Math.cos(a) * 1.1, 1.02 + Math.sin(a) * 1.1, 0, 0.36, 0.1, 0.08, '#ffc629', { rz: a, plain: true, glow: 1 }); } return m; };
+
 export function foldStructure(m: Model, def: string, level: number, variant: number) {
-  const r = RECIPES[def];
-  if (r) r(m, level, variant);
+  const r = RECIPES[def], parts = STRUCTURES[def]?.parts;
+  if (parts) foldMix(m, parts[0], parts[1], level, variant);
+  else if (r) r(m, level, variant);
   // A building added to data.ts still gets a home of its own until someone folds it properly.
   else { m.walls(0, Y, -0.9, 4.4, 1.6 + level * 0.8, 3.6, C.kraft).parapet(0, Y + 1.6 + level * 0.8, -0.9, 4.4, 3.6, C.white).facade(0, -0.9, 4.4, 3.6, Y + 1.3, 3, 0.9, 0.9); if (STRUCTURES[def]?.crops) m.box(0, Y, 1.4, 5.6, 0.1, 3, C.soil); }
   return m;

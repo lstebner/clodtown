@@ -1,13 +1,14 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
 import { catchRide, farness, updateRider } from './transit';
 import { waterSupply } from './utilities';
-import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
-import { ALL_TAGS, COMBOS, FIRST_NAMES, LAST_NAMES, STRUCTURES, TAG_NAMES } from './data';
+import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, IDEAS, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, NOVELTY, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
+import { ALL_TAGS, COMBOS, FIRST_NAMES, GOODS, LAST_NAMES, STRUCTURES, TAG_NAMES, partsOf } from './data';
+import { classicPull, favouriteAt, inspire, ingredientsOf, kitchenFor, orderFrom, specialsAt, tinkered, triedIt } from './ideas';
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
-import type { Category, Emit, GameState, Person, Point, Structure, Tag } from './types';
+import type { Category, Emit, GameState, Good, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
-  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, sunOf, servings } from './util';
+  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings } from './util';
 
 /** Nobody misses these until the town can build them. */
 const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals']);
@@ -206,8 +207,8 @@ export function comboOf(s: GameState, x: Structure): string | null {
   if (!known || known.rev !== s.rev) combos.set(s, (known = { rev: s.rev, found: new Map() }));
   let id = known.found.get(x.id);
   if (id === undefined) {
-    const near = new Set(neighbours(s, x.c, x.r).filter(isBuilt).map((n) => n.def));
-    id = COMBOS.find((c) => (c.a === x.def && near.has(c.b)) || (c.b === x.def && near.has(c.a)))?.id ?? null;
+    const near = new Set(neighbours(s, x.c, x.r).filter(isBuilt).flatMap((n) => partsOf(n.def))), own = partsOf(x.def);
+    id = COMBOS.find((c) => (own.includes(c.a) && near.has(c.b)) || (own.includes(c.b) && near.has(c.a)))?.id ?? null;
     known.found.set(x.id, id);
   }
   return id;
@@ -231,7 +232,7 @@ function choose(s: GameState, p: Person, ok: (x: Structure) => boolean): Structu
     if (!ok(x) || !venueOpen(s, x)) continue;
     const price = priceAt(s, x);
     if (price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) continue;
-    const score = (p.likes.includes(v.tag) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) - farness(s, p, doorOf(x)) * 0.5
+    const score = (p.likes.some((t) => suits(v, t)) ? 5 : 0) - (p.dislikes.includes(v.tag) ? 6 : 0) + (favouriteAt(s, p, x) ? 3 : 0) + (defOf(x).parts ? NOVELTY : 0) - farness(s, p, doorOf(x)) * 0.5
       + appealAt(s, x.c, x.r) * 0.2 - (x.price - 1) * 8 - (x.trash > 60 ? 2 : 0) + (x.level - 1) * LEVEL_PULL * 0.5 + (defOf(x).lift && p.kind === 'resident' && !lifted(s, p) ? LIFT_PULL : 0) + rand(s) * 5;
     if (score > top) { top = score; best = x; }
   }
@@ -266,6 +267,9 @@ function decide(s: GameState, p: Person, emit: Emit) {
     if (fun) return go(s, p, fun.id, 'visit');
     if (p.fun > 75) think(s, p, "There's nothing to do.", 'bad', 'bored', 'There is not enough to do.');
   }
+  // An idea beats an evening at home.
+  const kitchen = kitchenFor(s, p);
+  if (kitchen) return go(s, p, kitchen.id, 'tinker');
   if (rand(s) < 0.4 && s.weather !== 'storm') {
     const near = { x: Math.round(p.pos.x) + randInt(s, -2, 2), y: Math.round(p.pos.y) + randInt(s, -1, 1) };
     if (roadOpen(s, near.x, near.y)) return go(s, p, home, 'stroll', near);
@@ -293,28 +297,44 @@ function decideVisitor(s: GameState, p: Person) {
     // Between shifts or waiting for a delivery: take a stroll and come back.
     p.doing = 'idle'; p.until = s.time + 30; return;
   }
-  const x = choose(s, p, (v) => defOf(v).venue!.tag === want);
+  const x = choose(s, p, (v) => suits(defOf(v).venue!, want));
   if (x) return go(s, p, x.id, 'visit');
   p.wants.shift();
-  const exists = index(s).venues.some((v) => defOf(v).venue?.tag === want && isBuilt(v));
-  const locked = !s.unlocked.some((d) => STRUCTURES[d].venue?.tag === want);
+  const exists = index(s).venues.some((v) => suits(defOf(v).venue!, want) && isBuilt(v));
+  const locked = !s.unlocked.some((d) => { const v = STRUCTURES[d].venue; return v && suits(v, want); });
   p.happiness = clamp(p.happiness - (locked ? 3 : 8), 0, 100);
   think(s, p, exists ? `Couldn't get ${TAG_NAMES[want]}. Closed, full or sold out.` : `I was hoping for ${TAG_NAMES[want]}.`, 'bad',
     `want-${want}`, exists ? `The town needs more places for ${TAG_NAMES[want]}.` : `Visitors are hoping for ${TAG_NAMES[want]}.`);
   p.doing = 'idle'; p.until = s.time + 10;
 }
 
+/** Whatever is on the shelf. Treats are dearer, so they go more slowly. */
+function onShelf(s: GameState, x: Structure): Good {
+  const all = servings(x), { treats } = defOf(x).venue!, spoken = new Set(specialsAt(s, x).flatMap(ingredientsOf));
+  // The last of something an invention needs is kept back for it.
+  const odds = all.map((g) => (spoken.has(g) && x.stock[g]! < 5 ? 0.1 : treats?.includes(g) ? clamp(5 / GOODS[g].price, 0.15, 0.8) : 1));
+  let roll = rand(s) * odds.reduce((a, b) => a + b, 0);
+  return all.find((_, i) => (roll -= odds[i]) < 0) ?? all[0];
+}
 function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
   const v = venueOf(s, x)!;
-  const price = priceAt(s, x);
+  let price = priceAt(s, x);
+  p.having = undefined;
   if (!venueOpen(s, x) || price > p.wallet || (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) {
     p.happiness = clamp(p.happiness - 3, 0, 100);
     think(s, p, `Walked all the way to ${x.name} and couldn't get in.`, 'bad', `full-${x.id}`, `${x.name} keeps turning people away.`);
     return false;
   }
   if (v.uses) {
-    const g = pick(s, servings(x));
-    x.stock[g]! -= 1;
+    const d = orderFrom(s, p, x), dear = Math.round(price * IDEAS.price);
+    if (d && dear <= p.wallet) {
+      // One of whatever goes into it, so an invention uses up no more than anything else does.
+      price = dear; p.having = { made: d.id };
+      x.stock[pick(s, ingredientsOf(d))]! -= 1;
+    } else {
+      const g = onShelf(s, x);
+      p.having = { good: g }; x.stock[g]! -= 1;
+    }
   }
   if (price) {
     p.wallet -= price; s.stats.sales += price;
@@ -350,7 +370,7 @@ export function sendCritic(s: GameState) {
   const tops = index(s).venues.filter((x) => isTop(x) && isUsable(x) && defOf(x).category === 'food' && x.last.visits > 0);
   if (!tops.length || rand(s) > 1 - (1 - CRITIC_CHANCE) ** tops.length) return;
   const x = pick(s, tops), p = makePerson(s, 'visitor');
-  p.critic = x.id; p.wallet = 400; p.wants = [defOf(x).venue!.tag]; p.dislikes = [];
+  p.critic = x.id; p.wallet = 400; p.wants = tagsOf(defOf(x).venue!).slice(0, 1); p.dislikes = [];
   log(s, `A critic is on the way to ${x.name}.`, 'meh');
 }
 function review(s: GameState, p: Person, x: Structure, emit: Emit) {
@@ -366,15 +386,19 @@ function enjoyed(s: GameState, p: Person, x: Structure, emit: Emit) {
   const v = venueOf(s, x)!;
   p.hunger = clamp(p.hunger - v.eat, 0, 100);
   p.fun = clamp(p.fun - v.fun, 0, 100);
-  if (p.kind === 'visitor' && p.wants[0] === v.tag) p.wants.shift();
+  if (p.kind === 'visitor' && p.wants[0] && suits(v, p.wants[0])) p.wants.shift();
   if (x.def === 'lake') atTheLake(s, p, x, emit);
-  const liked = p.likes.includes(v.tag), hated = p.dislikes.includes(v.tag);
+  const liked = p.likes.some((t) => suits(v, t)), hated = !liked && p.dislikes.includes(v.tag);
   let d = (liked ? 9 : hated ? -4 : 5) + (x.level - 1) * 2;
   if (x.price > 1.1) { d -= 5; if (rand(s) < 0.4) think(s, p, `${x.name} is pricey.`, 'bad', `price-${x.id}`); }
   if (x.price < 0.9) d += 2;
   if (x.trash > 60) { d -= 5; think(s, p, `There's litter everywhere at ${x.name}.`, 'bad', 'litter', 'The streets are getting messy.'); }
   d += clamp(appealAt(s, x.c, x.r) * 0.3, -3, 3);
+  const made = p.having?.made === undefined ? undefined : s.ideas?.made.find((q) => q.id === p.having!.made);
+  if (made) d += triedIt(s, p, x, made, emit);
   p.happiness = clamp(p.happiness + d, 0, 100);
+  inspire(s, p, x, p.having, liked, emit);
+  p.having = undefined;
   if (liked) {
     think(s, p, pick(s, [`I love ${x.name}!`, `${x.name} was exactly what I wanted.`, `Best visit to ${x.name} yet.`]), 'good', `love-${x.id}`, `People love ${x.name}.`);
     emit({ type: 'pop', at: p.pos, text: '♥' });
@@ -428,6 +452,9 @@ function finish(s: GameState, p: Person, emit: Emit) {
       if (home) { settle(s, p, home); if (small(s)) emit({ type: 'toast', text: `${p.name} is moving in!`, mood: 'good' }); }
       else think(s, p, "I'd live here if there was a bed free.", 'meh', 'beds', 'People would move here if there were free beds.');
     }
+  } else if (p.doing === 'tinker' && x) {
+    p.fun = clamp(p.fun - 25, 0, 100);
+    tinkered(s, p, x, emit);
   } else if (p.doing === 'home') {
     if (p.hunger > 45) p.hunger = 20;
     p.fun = clamp(p.fun - 8, 0, 100);
@@ -479,7 +506,7 @@ export function expectedVisitors(s: GameState): number {
   const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || offSeason(s, x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && !defOf(x).outdoor && defOf(x).category === 'entertainment' ? 3 : 1), 0);
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
   n += (s.rating / 100) * 7 * index(s).structures.reduce((k, x) => k + (x.def === 'statue' && isTop(x) && isUsable(x) ? 1 : 0), 0);
-  n *= pull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
+  n *= pull(s) * classicPull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
   n *= { clear: 1.1, cloudy: 1, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
   if ((s.reviewUntil ?? 0) > s.time) n *= 1.4;
   return s.festivalUntil > s.time ? n * 2.2 : n;

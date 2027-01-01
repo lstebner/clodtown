@@ -169,3 +169,39 @@ export const RIDE = {
   /** Minutes people wait before giving up, and the highest fare. */
   patience: 100, most: 12,
 };
+
+// ---- inventions
+/** The most of an ingredient that a shop orders at once, if it isn't what the shop usually sells. */
+export const SMALL_LOAD = 8;
+export const IDEAS = {
+  /** Share of residents who can't leave things alone. */
+  creative: 0.1,
+  /** How many enjoyed things they remember, and for how many minutes. */
+  memory: 12, fades: 6 * DAY,
+  /** Chance that something they enjoy sets off an idea, and how many they turn over before settling on one. */
+  spark: 0.3, tries: 20,
+  /** Chance of going ahead with something silly, and how good the best idea has to look otherwise. */
+  brave: 0.03, worth: 0.35,
+  /** Evenings of tinkering, when to give up on it, and the quiet spell afterwards. */
+  goes: 2, giveUp: 5 * DAY, rest: 1.2 * DAY,
+  /** People at a tasting, and how much they have to like it on average. */
+  tasters: 5, pass: 0.25,
+  /** Above `love` someone becomes a fan. Tastes differ by this much either way. */
+  love: 0.8, range: 1.2,
+  /** Inventions a place has room for, what they cost compared with the usual, and how long a new one is given to catch on. */
+  perShop: 3, price: 1.15, trial: 5,
+  /** It is dropped below `dull`, and may spread above `hit`. */
+  dull: 0.05, hit: 0.15, spread: 0.15,
+  /** Days on sale before it can be a classic, and the share of residents who have to love it. Each classic brings in more visitors, up to a limit. */
+  classicDays: 36, classicFans: 0.12, classicPull: 0.03, classicMost: 0.15,
+  /** At most this many take after the same one, and this many share an ancestor. */
+  kids: 2, family: 4,
+  /** At most this many on sale with exactly the same things in them, and how long an inventor leaves between ideas. */
+  same: 2, breather: 4 * DAY,
+  /** How many inventions nobody sells any more to remember. */
+  past: 30,
+} as const;
+/** Pitches for two-in-one places: the first day anyone makes one, the days between them, how many more that becomes with each yes, and how long the player has to answer. */
+export const PITCH = { first: 24, gap: 9, more: 4, wait: 6, most: 12 } as const;
+/** How much likelier people are to pick a place that no other town has. */
+export const NOVELTY = 2;

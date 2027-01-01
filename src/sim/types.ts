@@ -65,7 +65,7 @@ export interface Structure {
   today: Ledger; last: Ledger; total: number;
 }
 
-export type Doing = 'idle' | 'work' | 'drive' | 'sleep' | 'visit' | 'home' | 'stroll' | 'leave';
+export type Doing = 'idle' | 'work' | 'drive' | 'sleep' | 'visit' | 'home' | 'stroll' | 'leave' | /** Trying out an idea in somebody's kitchen. */ 'tinker';
 export interface Thought { t: number; text: string; mood: Mood }
 export interface Person {
   /** A critic, and the place they have come to judge. */
@@ -78,6 +78,10 @@ export interface Person {
   lift?: { def: string; until: number };
   /** Taking the bus or subway: walking to the stop while there is a trip, then waiting since then, then in a car. */
   ride?: { legs: Leg[]; since: number; car?: number; /** Already found one full. */ missed?: boolean };
+  /** What they are having on this visit: an invention, or whatever good was on the shelf. */
+  having?: { good?: Good; made?: number };
+  /** The dye of the last invention they bought to wear. */
+  wears?: Good;
   id: number; name: string; kind: 'visitor' | 'resident'; star?: string;
   wallet: number; likes: Tag[]; dislikes: Tag[]; jobLike: Category; jobDislike: Category;
   home: number | null; job: number | null; shift: Shift;
@@ -142,6 +146,41 @@ export interface Bank {
   /** The credit score, 0 to 100. */
   credit: number;
 }
+/** Something a creative resident enjoyed, which may come back to them later. */
+export interface Loved { t: number; /** The kind of place, which one it was, and its name. */ def: string; x: number; at: string; good?: Good; /** What they pictured it as. */ form?: string; /** An invention, rather than a plain good. */ made?: number }
+/** Something a resident came up with: ingredients, and what they were turned into. */
+export interface Invention {
+  id: number; name: string; form: string; goods: Good[];
+  /** Who thought of it. The name is kept for when they have left. */
+  by: number; byName: string; /** What put it in their head. */ why: string; born: number;
+  /** The invention it was based on. */
+  from?: number;
+  /** How good it is in this town: 0 is a random mixture, 1 is good and 2 is superb. */
+  quality: number;
+  /** Where it is sold, by structure. `share` is how many of the guests there order it. */
+  menus: Record<number, { since: number; sold: number; share: number }>;
+  /** Residents who love it, and how many times each has had it. */
+  fans: Record<number, number>; best: number; orders: number;
+  /** Every place that has ever sold it, so that none takes it up twice. */
+  been?: number[];
+  /** When it came off the last menu, or became one of the town's classics. */
+  gone?: number; classic?: number;
+  /** Nobody at the tasting liked it. */
+  flop?: boolean;
+}
+/** An idea somebody is working on. `goes` is how many more evenings in the kitchen it needs. */
+export interface Project { by: number; at: number; form: string; goods: Good[]; why: string; from?: number; goes: number; since: number }
+/** An idea for a new kind of place, waiting for the player's answer. */
+export interface Pitch { by: number; byName: string; def: string; why: string; until: number }
+export interface Ideas {
+  made: Invention[]; /** Every mixture anyone has tried, so that nobody tries it again. */ tried: string[];
+  /** What each creative resident has enjoyed lately, newest last. */
+  loved: Record<number, Loved[]>;
+  /** How often each of them goes to each kind of place, and everyone together under 0. Older visits fade. */
+  haunts: Record<number, Record<string, number>>;
+  project?: Project; /** Nobody starts on anything new before then. */ rest: number;
+  pitch?: Pitch; nextPitch: number; /** Two-in-one places that were pitched, and what the player said. */ pitched: { def: string; by: string; t: number; yes: boolean }[];
+}
 export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean; /** What its money cards are based on, set when it was dealt. */ cash?: number }
 export interface LogEntry { t: number; text: string; mood: Mood }
 export interface Day { day: number; in: number; out: number; pop: number; cash: number }
@@ -185,6 +224,8 @@ export interface GameState {
   asked: Good[];
   /** Buses and the subway, once there are any. */
   transit?: Transit;
+  /** What residents have come up with by themselves. Missing until somebody creative has enjoyed something. */
+  ideas?: Ideas;
 }
 
 /** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
@@ -239,6 +280,8 @@ export type Command =
   | { type: 'setCars'; id: number; cars: number }
   | { type: 'setLoop'; id: number; /** Which way round, or 0 to go there and back. */ loop: 1 | -1 | 0 }
   | { type: 'setFare'; kind: TransitKind; fare: number }
+  | { type: 'renameInvention'; id: number; name: string }
+  | { type: 'answerPitch'; yes: boolean }
   | { type: 'acceptOrder'; id: number }
   | { type: 'declineOrder'; id: number };
 export type Result = { ok: true; id?: number } | { ok: false; error: string };

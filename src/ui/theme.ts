@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -309,7 +309,10 @@ export const withTrim = (pic: string, cat: Category, level: number) =>
 /** Structures with no walls to paint, and those with no roof or trim. A test checks these against the models. */
 const NO_WALLS = ['camp', 'park', 'statue', 'monument', 'fairground', 'wind'], NO_TRIM = ['camp', 'park', 'statue', 'wind', 'mushroom'];
 /** What can be painted. A lake only has a boathouse from level 2, and the panels of a big solar farm leave no room for its shed. */
-export const paintable = (x: { def: string; level: number }): PaintPart[] => ((x.def === 'lake' && x.level < 2) || (x.def === 'solar' && x.level > 2) ? [] : [...(NO_WALLS.includes(x.def) ? [] : ['wall' as const]), ...(NO_TRIM.includes(x.def) ? [] : ['trim' as const])]);
+export function paintable({ def, level }: { def: string; level: number }): PaintPart[] {
+  const d = partsOf(def).at(-1)!;
+  return (d === 'lake' && level < 2) || (d === 'solar' && level > 2) ? [] : [...(NO_WALLS.includes(d) ? [] : ['wall' as const]), ...(NO_TRIM.includes(d) ? [] : ['trim' as const])];
+}
 /** What the sim's colour names look like. */
 export const PAINT: Record<Paint, string> = {
   white: '#fdfaf1', cream: '#f6e0b4', yellow: '#f3c553', orange: '#ee8d3c', brick: '#d4694a', red: '#c0443f', pink: '#eaa0ae',
@@ -328,13 +331,15 @@ export function lakeArt(beat: number, people: ('swim' | 'fish' | 'skate')[], fro
   });
   return rows.map((r) => ' ' + r.join('')).join('\n');
 }
+/** A two-in-one place looks like its main half. */
+export const artFor = (def: string): string | undefined => ART[def] ?? ART[partsOf(def).at(-1)!];
 export function artOf(x: Structure): string {
   if (x.buildLeft > 0) {
     const n = Math.floor((1 - x.buildLeft / x.buildTotal) * 4);
-    const full = (ART[x.def] ?? ' ________\n |      |\n |      |\n |______|').split('\n');
+    const full = (artFor(x.def) ?? ' ________\n |      |\n |      |\n |______|').split('\n');
     return full.map((l, i) => (i >= 4 - n ? l : i === 0 ? '  /|\\  |__' : '  |#|  |  ')).join('\n');
   }
-  if (!x.farm) return ART[x.def] ?? '';
+  if (!x.farm) return artFor(x.def) ?? '';
   const { phase, progress, crop } = x.farm, set = FIELD[crop]!;
   if (phase === 'till') return Array.from({ length: 4 }, (_, i) => (progress / 25 > i ? ' ==========' : ' . . . . . ')).join('\n');
   if (phase === 'plant') return Array.from({ length: 4 }, (_, i) => (progress / 25 > i ? ' .:.:.:.:.:' : ' ==========')).join('\n');
@@ -370,7 +375,10 @@ export const dashesAlong = (pts: Point[], on = 0.35, off = 0.3): [Point, Point][
   const a = pts[i], n = Math.hypot(b.x - a.x, b.y - a.y), at = (d: number) => ({ x: a.x + ((b.x - a.x) * d) / n, y: a.y + ((b.y - a.y) * d) / n });
   return Array.from({ length: Math.ceil(n / (on + off)) }, (_, k): [Point, Point] => [at(k * (on + off)), at(Math.min(n, k * (on + off) + on))]);
 });
-export const shirt = (id: number) => SHIRTS[id % SHIRTS.length];
+/** The shirt closest to each dye, for anyone who has bought something in it. */
+const DYED: Partial<Record<Good, number>> = { strawberry: 4, pumpkin: 2, carrot: 0, saffron: 2, agave: 1, apple: 6, mushroom: 7, melon: 0, grape: 3, coffee: 7, cocoa: 7, wine: 4 };
+export const shirtNo = (p: { id: number; wears?: Good }) => (p.wears && DYED[p.wears]) ?? p.id % SHIRTS.length;
+export const shirt = (p: { id: number; wears?: Good }) => SHIRTS[shirtNo(p)];
 
 /** 0 at midday, 1 in the dead of night. */
 export function nightAmount(t: number) {

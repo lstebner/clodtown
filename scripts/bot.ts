@@ -39,6 +39,17 @@ function layLine(g: Game) {
   if (s.time % 1440 < 60) for (const l of s.transit?.lines ?? []) if (l.last.left > 5 && l.last.left > l.last.rides * 0.1 && s.cash > TRANSIT[l.kind].car * 4) g.dispatch({ type: 'setCars', id: l.id, cars: l.cars + 1 });
 }
 
+/** Once a day, moves one farm from a crop that several grow to one that nobody does. */
+function vary(g: Game) {
+  const s = g.state, farms = index(s).structures.filter((x) => x.farm && isBuilt(x)), n = new Map<string, number>();
+  if (s.time % 1440 >= 60) return;
+  for (const x of farms) n.set(x.farm!.crop, (n.get(x.farm!.crop) ?? 0) + 1);
+  for (const x of farms.sort((a, b) => b.id - a.id)) {
+    const crop = n.get(x.farm!.crop)! > 1 && x.farm!.phase !== 'harvest' && defOf(x).crops!.find((c) => s.crops.includes(c) && !n.get(c));
+    if (crop) { g.dispatch({ type: 'setCrop', id: x.id, crop }); return; }
+  }
+}
+
 /** A plausible, unhurried player. Used to balance the game and to soak-test it. */
 export function botTurn(g: Game, upgrades = true) {
   const s = g.state, ix = index(s);
@@ -46,6 +57,7 @@ export function botTurn(g: Game, upgrades = true) {
   // A different branch each level, so that every seed tries a bit of everything.
   for (let open = openPlans(s); open.length; open = openPlans(s)) g.dispatch({ type: 'choosePlan', plan: open[(s.level + s.seed) % open.length].id });
   for (const o of s.orders) if (!o.accepted) g.dispatch({ type: 'acceptOrder', id: o.id });
+  if (s.ideas?.pitch) g.dispatch({ type: 'answerPitch', yes: true });
   if (s.cash < 500 && !owed(s) && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
   if (owed(s) && s.cash > owed(s) + 1500) g.dispatch({ type: 'repay', amount: owed(s) });
   if (s.guide) {
@@ -72,6 +84,7 @@ export function botTurn(g: Game, upgrades = true) {
   if (s.crops.includes('wheat') && farms.filter((x) => x.farm!.crop === 'wheat').length < Math.min(ovens, farms.length - 1)) g.dispatch({ type: 'setCrop', id: farms.filter((x) => x.farm!.crop !== 'wheat').at(-1)!.id, crop: 'wheat' });
   for (const x of ix.structures) if (x.ruined) g.dispatch({ type: 'repair', id: x.id });
   layLine(g);
+  vary(g);
   // No use starting more than the crews can get to.
   const sites = ix.structures.filter((x) => !isBuilt(x) || x.upgrading).length;
   if (sites >= crews(s).limit) return;
@@ -86,6 +99,7 @@ export function botTurn(g: Game, upgrades = true) {
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
   order.splice(30, 0, 'statue', 'solar', 'water', 'wind');
   order.push('golf', 'zoo', 'monument');
+  order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
   else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)

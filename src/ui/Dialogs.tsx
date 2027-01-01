@@ -6,6 +6,7 @@ import { LookChoice } from './Paper';
 import { History } from './History';
 import { Plans, toChoose } from './Plans';
 import { Stamps } from './Stamps';
+import { Book, Pitched } from './Inventions';
 import { Icon } from './icons';
 import { Portrait, notableColour } from './notables';
 
@@ -49,7 +50,7 @@ export function Dialog() {
   }, []);
   // Closing the tree with blueprints left means saving them, so stop asking until there is another.
   const next = () => { if (s.offers.length) set({ dialog: 'cards' }); else if (toChoose()) set({ dialog: 'plans' }); else close(); };
-  const close = () => set({ dialog: null, stamped: null, plan: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
+  const close = () => set({ dialog: null, stamped: null, plan: null, page: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); close(); }} class={ui.dialog!}>
     {/* An open dialog covers the toasts. */}
@@ -60,6 +61,8 @@ export function Dialog() {
     </>}
     {ui.dialog === 'stamps' && <Stamps fresh={ui.stamped} close={() => { if (!ui.stamped) return close(); set({ stamped: null }); next(); }} />}
     {ui.dialog === 'plans' && <Plans close={close} />}
+    {ui.dialog === 'book' && <Book close={close} />}
+    {ui.dialog === 'pitch' && <Pitched close={close} />}
     {ui.dialog === 'history' && <><h2>{s.town}</h2><History /></>}
     {ui.dialog === 'menu' && <>
       <h2>Town menu</h2>

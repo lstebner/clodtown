@@ -21,9 +21,10 @@ export function Sign() {
   return <button class="sign" onClick={() => openBoard('town')} aria-expanded={ui.board === 'town'} title="Town noticeboard"><span class="plank"><b>{s.town}</b><span><span>Pop. {residents(s).toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {Math.round(s.rating)}</span><span>Level {lv.level}</span></span><span class="bar" role="img" aria-label={`${lv.need - lv.now} XP to level ${lv.level + 1}`}><i style={{ width: `${(lv.now / lv.need) * 100}%` }} /></span></span></button>;
 }
 
-/** A pack of cards waiting to be opened. It hangs from the town sign, and isn't there the rest of the time. */
+/** A pack of cards waiting to be opened, or somebody's plans waiting to be looked at. It hangs from the town sign, and isn't there the rest of the time. */
 export function PackBag() {
   const s = useUi().game.state, n = s.offers.length;
+  if (!n && s.ideas?.pitch) return <button class="bag idea" onClick={() => set({ dialog: 'pitch' })} title={`${s.ideas.pitch.byName} has an idea for a new place`}><b><Icon of="idea" size={36} /></b><span>Got a minute?</span></button>;
   return n ? <button class="bag" onClick={() => set({ dialog: 'cards' })} title="Open your cards"><b>{n > 1 ? n : '!'}</b><span>{s.offers[0].open ? 'Pick a card' : n > 1 ? 'packs to open' : 'Open me'}</span></button> : null;
 }
 
@@ -126,7 +127,8 @@ const putBubble = (el: HTMLElement, at: { x: number; y: number }) => {
 export function Bubbles() {
   const s = useUi().game.state;
   if (!isCalm()) return null;
-  return <div class="bubbles">{chatter(isPhone() ? 1 : 2).map(([key, q]) => { const a = answer(s, key), go = () => { const place = respond(key); if (place) openThing('structure', place.place, { act: place.act }); };
+  const pitch = s.ideas?.pitch, by = pitch && s.people[pitch.by], out = by?.at === null && by.doing !== 'drive' && !by.ride;
+  return <div class="bubbles">{pitch && out && <div key="pitch" class="bubble" ref={pin(() => { const p = ui.game.state.people[pitch.by]; return p?.at === null ? onScreen(p.pos, undefined, p.id) : null; }, putBubble)}><button onClick={() => set({ dialog: 'pitch' })}>I've got an idea!<i style={{ '--hue': '#c97a1e' }}><Icon of="idea" size={15} /></i></button></div>}{chatter(isPhone() ? 1 : 2).map(([key, q]) => { const a = answer(s, key), go = () => { const place = respond(key); if (place) openThing('structure', place.place, { act: place.act }); };
     return <div key={key} class="bubble" ref={pin(() => { const p = ui.game.state.people[q.who]; return p?.at === null ? onScreen(p.pos, undefined, q.who) : null; }, putBubble)}><button onClick={go} title={a && 'card' in a ? `See the card for ${STRUCTURES[a.card].name}` : undefined}>{saying(s, key)}{a && 'card' in a && <i style={{ '--hue': DECKS[deckOf(a.card)].color }}><Icon of="hammer" size={13} /></i>}</button></div>; })}</div>;
 }
 

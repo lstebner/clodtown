@@ -73,9 +73,12 @@ const CROPS: Record<string, Layer[]> = {
 export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], airport: ['AIRPORT', '#40627f'] } as const;
 export type SignName = keyof typeof SIGNS;
 
+/** What a place lends to the look of a two-in-one place along with its name. */
+export const twistColour = (def: string) => SIGNS[def as SignName]?.[1] ?? '#4f9768';
+
 export interface Sheet { texture: T.Texture; cells: Record<string, Cell>; people: { first: Cell; across: number; /** Steps across to the first notable person. Their backs are four rows further down, like everyone's. */ stars: number } }
-/** Draws every cut-out once. Each gets a white border first, as if snipped from card. */
-export function makeSheet(shirts: string[]): Sheet {
+/** Draws every cut-out once. Each gets a white border first, as if snipped from card. `twists` are words for more signs, by name. */
+export function makeSheet(shirts: string[], twists: Record<string, string>): Sheet {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SHEET;
   const g = canvas.getContext('2d')!, cells: Record<string, Cell> = {};
@@ -127,6 +130,14 @@ export function makeSheet(shirts: string[]): Sheet {
     g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 64); g.fillStyle = c; g.fillRect(at.x + 6, at.y + 6, w - 12, 52);
     g.fillStyle = '#fffdf5'; g.fillText(text, at.x + w / 2, at.y + 35);
     cells[`sign-${k}`] = cell(at, w, 64);
+  }
+  // The first word of a two-in-one place, to hang over the name of its other half.
+  for (const [k, twist] of Object.entries(twists)) {
+    g.font = '800 30px Overpass, sans-serif';
+    const w = Math.ceil(g.measureText(twist).width) + 30, at = room(w, 48);
+    g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 48); g.fillStyle = twistColour(k); g.fillRect(at.x + 5, at.y + 5, w - 10, 38);
+    g.fillStyle = '#fffdf5'; g.fillText(twist, at.x + w / 2, at.y + 26);
+    cells[`twist-${k}`] = cell(at, w, 48);
   }
   // People go last, on an even grid, so a person is just a step along it: shirts and hats across, looks down, then the same again from behind.
   x = 4; y += row + 6; row = 0;
@@ -192,8 +203,8 @@ const VERTEX = /* glsl */`
   vSpot = (modelMatrix * spot4).xyz; vFace = normalize(mat3(modelMatrix) * face);`;
 
 export interface Materials { card: T.Material; lit: T.Material; blank: T.Material; cut: T.Material; cutLit: T.Material; people: T.Material; sheet: Sheet }
-export function makeMaterials(shirts: string[]): Materials {
-  const grain = makeGrain(), sheet = makeSheet(shirts);
+export function makeMaterials(shirts: string[], twists: Record<string, string>): Materials {
+  const grain = makeGrain(), sheet = makeSheet(shirts, twists);
   /** Folded card. `lit` turns on its windows after dark, and `blank` is card nobody has coloured in yet. */
   const card = (lit: boolean, blank = false) => {
     const m = new T.MeshLambertMaterial({ map: grain, vertexColors: true });
@@ -245,6 +256,8 @@ export class Model {
   /** Which parts this model has that can be painted. */
   parts = new Set<'wall' | 'trim'>();
   private base?: Colour;
+  /** Another sign to hang over this model's own, until it has been hung. */
+  over: string | null = null;
   /** `dye` replaces the colours a recipe asks for on its walls and its roof. */
   constructor(private sheet: Sheet, public roll = dice(1), private dye: { wall?: Colour; trim?: Colour; /** Blackened by fire. */ burnt?: boolean } = {}) {}
   /** The colour for a wall. Walls that came in different colours stay a little different once painted. */
@@ -361,8 +374,24 @@ export class Model {
     this.top = Math.max(this.top, y + h);
     return this;
   }
+  /** Changes the colours this model comes in, unless it has been painted. */
+  stain(trim: Colour) { this.dye = { ...this.dye, trim: this.dye.trim ?? trim }; return this; }
+  /** How high the model is around a spot, looking straight down: its highest and lowest point within `r`. */
+  roofAt(x: number, z: number, r: number) {
+    const at = [-r, 0, r].flatMap((a) => [-r, 0, r].map((b) => ({ x: x + a, z: z + b, y: 0.12 }))), p = this.pos;
+    for (let i = 0; i < p.length; i += 9) {
+      const ax = p[i], ay = p[i + 1], az = p[i + 2], bx = p[i + 3], by = p[i + 4], bz = p[i + 5], cx = p[i + 6], cy = p[i + 7], cz = p[i + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(d) < 1e-6) continue;
+      for (const q of at) {
+        const u = ((bz - cz) * (q.x - cx) + (cx - bx) * (q.z - cz)) / d, v = ((cz - az) * (q.x - cx) + (ax - cx) * (q.z - cz)) / d;
+        if (u >= 0 && v >= 0 && u + v <= 1) q.y = Math.max(q.y, u * ay + v * by + (1 - u - v) * cy);
+      }
+    }
+    return { top: Math.max(...at.map((q) => q.y)), low: Math.min(...at.map((q) => q.y)) };
+  }
   sign(name: SignName, x: number, y: number, z: number, h: number, o: { ry?: number; most?: number } = {}) {
     const size = Math.min(h, (o.most ?? 99) / this.sheet.cells[`sign-${name}`].ratio);
+    if (this.over) { const c = this.sheet.cells[this.over], high = Math.min(size * 0.85, (o.most ?? 99) / c.ratio); this.cut(this.over, x, y + (h - size) / 2 + size - 0.04, z + 0.03, high, { ry: o.ry, glow: 0.75 }); this.over = null; }
     return this.cut(`sign-${name}`, x, y + (h - size) / 2, z, size, { ry: o.ry, glow: 0.75 });
   }
   /** Two cut-outs slotted together. */

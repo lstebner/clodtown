@@ -5,6 +5,7 @@ import { CATEGORY } from './theme';
 import { send, set, ui, type Side } from './store';
 import { Icon, type IconName } from './icons';
 import { Card } from './Ring';
+import { Claims } from './Inventions';
 import { Bar, Confirm, Face, Link, News, Row, money, moodWord, plural, st } from './bits';
 
 const SIDES: [Side, string, IconName][] = [['now', 'Now', 'look'], ['mood', 'Mood', 'heart'], ['life', 'Life', 'home'], ['diary', 'Diary', 'diary']];
@@ -47,6 +48,7 @@ function Life({ p }: { p: Person }) {
     </select></label>
     {!!p.job && s.structures[p.job] && <Row label="Shift">{p.shift === 'early' ? '8:00 to 16:00' : '14:00 to 22:00'}, {money(wageOf(s, p))} a day</Row>}
     <Row label="Dream job">{CATEGORY[p.jobLike].label}</Row>
+    <Claims id={p.id} />
     <Row label="Friends">{p.friends.length ? p.friends.map((id) => <Link key={id} kind="person" id={id} />) : 'None yet'}</Row>
     <p><Confirm label="Evict" ask={`Send ${p.name.split(' ')[0]} away?`} go={() => send({ type: 'evict', person: p.id })} /></p>
   </>;

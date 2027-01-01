@@ -10,6 +10,7 @@ import { PAINT, paintable, shirt } from './theme';
 import { GoodPic } from './goods';
 import { isPhone, isShort, send, set, tap, ui, useUi, type Act } from './store';
 import { onScreen } from './Map';
+import { Specials } from './Inventions';
 import { pin } from './pins';
 import { Icon, Pawn, type IconName } from './icons';
 import { Bar, Close, Confirm, LumberChoice, NameField, Pay, Row, Section, SiteButtons, Token, cap, lumberText, money, plural, signed, st, timeText } from './bits';
@@ -35,7 +36,7 @@ function Staff({ x }: { x: Structure }) {
   return <>
     <div class={`pawns ${most > 7 ? 'many' : ''}`} role="group" aria-label={`${x.slots} of ${most} positions open`}>{Array.from({ length: most }, (_, i) => { const p = staff[i], open = i < x.slots;
       return <button key={i} class={open ? '' : 'shut'} title={p?.name ?? (open ? 'Help wanted' : 'Closed')} aria-label={`${p ? p.name : open ? 'Open position' : 'Closed position'}. ${open ? 'Close a position' : 'Open a position'}`} onClick={() => send({ type: 'setSlots', id: x.id, slots: x.slots + (open ? -1 : 1) })}>
-        <Pawn size={most > 7 ? 24 : 32} fill={p ? shirt(p.id) : open ? '#fff6df' : '#e4d6b4'} line={p ? '#fff' : open ? '#22304f' : '#a8955f'} dash={!p && open} /></button>; })}</div>
+        <Pawn size={most > 7 ? 24 : 32} fill={p ? shirt(p) : open ? '#fff6df' : '#e4d6b4'} line={p ? '#fff' : open ? '#22304f' : '#a8955f'} dash={!p && open} /></button>; })}</div>
     <p><b>{staff.length ? `${staff.length} on the team` : 'Nobody works here yet'}{free ? `, room for ${free} more` : ''}.</b> {money(defOf(x).wage)} a shift each. {tap()} a figure to add or cut a job.</p>
     {staff.length > 0 && <div class="tokens">{staff.map((p) => <Token key={p.id} p={p} small />)}</div>}
   </>;
@@ -119,6 +120,7 @@ function Look({ x }: { x: Structure }) {
       {d.beds && <div><b>{homes.length} of {bedsOf(x)}</b><small>beds taken</small></div>}
       <div><b>{signed(net(x.last))}</b><small>yesterday</small></div>
     </div>}
+    {d.venue && <Specials x={x} />}
     {homes.length > 0 && <div class="tokens">{homes.map((p) => <Token key={p.id} p={p} small />)}</div>}
     {stock.length > 0 && <div class="goods" aria-label="In stock">{stock.map(([g, n]) => <span key={g}><GoodPic of={g} size={22} />{Math.floor(n)} {GOODS[g].name}</span>)}</div>}
     {fair && <p><b>{fair.days ? `Next: ${fair.fair.name}.` : `${fair.fair.name}.`}</b> {fair.fair.text}</p>}

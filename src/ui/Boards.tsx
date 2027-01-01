@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, MOD_NAMES, STRUCTURES,
-  activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
+  aName, classicPull, inventions, activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
   type Good,
 } from '../sim';
 import { goalLeft } from './theme';
@@ -14,6 +14,8 @@ import { Icon, Pawn, type IconName } from './icons';
 import { Bar, Close, Coin, News, Nudge, Pay, Row, Token, cap, money, openThing, plural, st } from './bits';
 import { plansButton, toChoose } from './Plans';
 import { stampsButton } from './Stamps';
+import { Dish } from './dishes';
+import { bookButton } from './Inventions';
 import { respond } from './Hand';
 
 const Note = ({ title, tone = '', children }: { title: string; tone?: string; children: ComponentChildren }) => <section class={`slip-note ${tone}`}><h3>{title}</h3>{children}</section>;
@@ -29,7 +31,9 @@ function Town() {
   return <div class="notes">
     <Note title={touring ? 'Getting started' : 'Goals'} tone="gold">{touring ? guideSteps(s).map((q) => <Row key={q.id} label={q.title}>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : 'To do'}</Row>)
       : activeGoals(s).map((q) => { const { i, goal, now } = q; return <div class="goal" key={i}><b>{goal.text}</b><Coin>{money(goal.cash)}</Coin><Bar v={now} max={goal.target} /><small>{goalLeft(q)} to go</small></div>; })}</Note>
+    {s.ideas?.pitch && <Note title={`${s.ideas.pitch.byName} has an idea`} tone="gold"><p>It's {aName(STRUCTURES[s.ideas.pitch.def].name)}. Want to see the plans?</p><div class="acts"><button class="main" onClick={() => set({ dialog: 'pitch' })}>Show me</button></div></Note>}
     <Note title="Word on the street" tone="pink"><Buzz /></Note>
+    {!!s.ideas?.made.length && <Note title={`Invented in ${s.town}`} tone="green"><div class="specials">{inventions(s).selling.slice(0, 4).map((d) => <button key={d.id} onClick={() => set({ dialog: 'book', page: d.id })}><Dish d={d} size={38} /><span><b>{d.name}</b><small>{d.classic ? 'Town classic' : `by ${d.byName}`}</small></span><em class="fans"><Icon of="heart" size={15} />{Object.keys(d.fans).length}</em></button>)}</div>{bookButton()}</Note>}
     <Note title={`Level ${lv.level}`} tone="green">
       <Bar v={lv.now} max={lv.need} />
       <p><b>{(lv.need - lv.now).toLocaleString('en-US')} XP to level {lv.level + 1}.</b>{lv.unlocks.length ? ` It unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
@@ -48,6 +52,7 @@ function Town() {
       {v.flights > 0 && <Row label="By plane">{v.flights}</Row>}
       {v.rooms > 0 && <Row label="Hotel rooms taken">{v.booked} of {v.rooms}</Row>}
       {v.ads.map((c) => <Row key={c.id} label={c.name}>+{Math.round((c.draw - 1) * 100)}%</Row>)}
+      {classicPull(s) > 1 && <Row label="Town classics">+{Math.round((classicPull(s) - 1) * 100)}%</Row>}
       {v.fair && <Row label={nextFair(s.time).fair.name}>+{Math.round((nextFair(s.time).fair.draw - 1) * 100)}%</Row>}
     </Note>
     <Note title="Money in and out, by day">

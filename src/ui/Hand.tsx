@@ -1,7 +1,7 @@
 /** Building: a hand of cards fanned out over the map, the decks they come from, and the card being played. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { QUICK_BUILD_TIME, STRUCTURES, addressOf, appealAt, buildWait, cell, guideNow, quote, type StructureDef, type TransitKind } from '../sim';
-import { ART, RIDES } from './theme';
+import { ART, RIDES, artFor } from './theme';
 import { DECKS, answer, cardsIn, deckOf, openDecks, type DeckId } from './decks';
 import { isPhone, isShort, isTouch, send, set, tap, toast, ui, useUi } from './store';
 import { Picture } from './Paper';
@@ -58,7 +58,7 @@ export function Hand() {
     <div class={`fan ${over ? 'over' : ''}`} ref={box} key={deck} style={{ '--w': `${wide}px`, '--gap': `${(step - wide).toFixed(1)}px`, '--hue': DECKS[deck].color, '--tint': DECKS[deck].tint }}>
       {cards.map((d, i) => { const q = quote(s, d.id), off = s.cash < q.cost || !!buildWait(s, d.id), up = ui.raised === d.id;
         return <button key={d.id} class={`bcard ${up ? 'raised' : ''}`} style={{ ...pose(i), '--i': String(i) }} aria-disabled={off} aria-label={`${d.name}, ${money(q.cost)}. ${d.blurb} ${facts(d)}`} onClick={() => play(d)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPeek(d.id); }} onPointerLeave={() => setPeek(null)} onFocus={() => setPeek(d.id)} onBlur={() => setPeek(null)}>
-          <span class="front"><span class="pic-box"><Picture def={d.id}><pre aria-hidden="true">{ART[d.id] ?? FIELD}</pre></Picture></span><b>{d.name}</b><small>{fact(d)}</small></span><Coin poor={s.cash < q.cost}>{money(q.cost)}</Coin>{next === d.id && <i class="next">Next</i>}</button>; })}
+          <span class="front"><span class="pic-box"><Picture def={d.id}><pre aria-hidden="true">{artFor(d.id) ?? FIELD}</pre></Picture></span><b>{d.name}</b><small>{fact(d)}</small></span><Coin poor={s.cash < q.cost}>{money(q.cost)}</Coin>{next === d.id && <i class="next">Next</i>}</button>; })}
       {rides.map((k: TransitKind, j) => <button key={k} class="bcard" style={{ ...pose(cards.length + j), '--i': String(cards.length + j) }} onClick={() => openLayer(k)}><span class="front"><span class="pic-box"><Picture def={k}><pre aria-hidden="true">{ART[k]}</pre></Picture></span><b>{RIDES[k]}</b><small>{plural(s.transit!.lines.filter((l) => l.kind === k).length, 'line')}</small></span><Coin>Map</Coin></button>)}
       {locked > 0 && <button class="bcard blue" style={{ ...pose(n - 1), '--i': String(n - 1) }} onClick={() => set({ dialog: 'plans' })}><span class="front"><Icon of="plans" size={40} /><b>{locked} more</b><small>in the blueprints</small></span></button>}
     </div>
@@ -71,7 +71,7 @@ export function Placing() {
   const s = useUi().game.state, def = STRUCTURES[ui.placing!], at = ui.spot, q = quote(s, def.id), looks = at ? Math.round(appealAt(s, at.c, at.r)) : 0;
   const build = () => { if (at && send({ type: 'build', def: def.id, ...at }).ok) set({ placing: null, selection: null }); };
   return <div class="playing" role="status" style={{ '--hue': DECKS[deckOf(def.id)].color, '--tint': DECKS[deckOf(def.id)].tint }}>
-    <span class="pic-box"><Picture def={def.id}><pre aria-hidden="true">{ART[def.id] ?? FIELD}</pre></Picture><Coin>{money(q.cost)}</Coin></span>
+    <span class="pic-box"><Picture def={def.id}><pre aria-hidden="true">{artFor(def.id) ?? FIELD}</pre></Picture><Coin>{money(q.cost)}</Coin></span>
     <div><p><b>{def.name}</b><Close label="Cancel" go={() => set({ placing: null })} /></p>
       <p class="do">{at ? `${addressOf(s, at)}, looks ${looks > 0 ? '+' : ''}${looks}` : `Where should it go? ${tap()} an empty block.`}</p>
       <p class="hint">{facts(def)}{facts(def) ? '. ' : ''}{lumberText(q)}, {buildTime(def)} to build.</p>

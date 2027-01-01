@@ -1,4 +1,4 @@
-/** Everything random in a town follows from its seed: who turns up, the weather, street names and the cards. */
+/** Everything random in a town follows from its seed: who turns up, the weather, street names, the cards, and what people here like to eat. */
 const MOST = 2 ** 31;
 /** The seed a player typed. A number is used as it is, and any other words are turned into one. Nothing typed means no seed. */
 export function seedFrom(text: string): number | null {

@@ -1,6 +1,7 @@
 import { isCamp } from './camp';
-import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, MARKET_DEPTH, MARKET_FLOOR, FAIR_PRICE, FILLING_UP, MAX_LEVEL } from './config';
+import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, SMALL_LOAD, MARKET_DEPTH, MARKET_FLOOR, FAIR_PRICE, FILLING_UP, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
+import { ingredientsOf, specialsAt } from './ideas';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
 import {
@@ -36,10 +37,10 @@ export const stopSale = (s: GameState, g: Good) => { s.jobs = s.jobs.filter((j) 
 export function outputOf(x: Structure): Good | null {
   return x.farm ? x.farm.crop : defOf(x).recipe?.out ?? defOf(x).haul ?? null;
 }
-/** What a structure wants delivered. */
-export function inputsOf(x: Structure): Good[] {
+/** What a structure wants delivered. Shops also want whatever goes into the inventions they sell. */
+export function inputsOf(s: GameState, x: Structure): Good[] {
   const d = defOf(x);
-  if (d.venue?.uses) return d.venue.uses;
+  if (d.venue?.uses) return [...new Set([...d.venue.uses, ...(d.venue.treats ?? []), ...specialsAt(s, x).flatMap(ingredientsOf)])];
   if (d.recipe) return [d.recipe.in];
   return x.farm ? ['compost'] : [];
 }
@@ -90,19 +91,31 @@ export function requestJobs(s: GameState) {
 
   // Shops, factories and farms ask for what they need.
   for (const x of all) {
-    const wants = inputsOf(x);
+    const wants = inputsOf(s, x), uses = defOf(x).venue?.uses;
     if (!wants.length) continue;
+    // An invention can't be made with something missing, so those go first and have a shelf of their own.
+    const gone = [...new Set(specialsAt(s, x).flatMap(ingredientsOf))].find((g) => (x.stock[g] ?? 0) + (due.get(`${x.id}:${g}`) ?? 0) < 3 && holders.get(g)!.some((w) => w !== x && free(w, g) >= 3));
+    if (gone) {
+      const from = holders.get(gone)!.filter((w) => w !== x && free(w, gone) >= 3).sort((a, b) => roadDist(s, doorOf(a), doorOf(x)) - roadDist(s, doorOf(b), doorOf(x)))[0];
+      add('deliver', from.id, x.id, gone, Math.min(SMALL_LOAD, free(from, gone)));
+      continue;
+    }
     const limit = inputCap(x);
     const have = wants.reduce((n, g) => n + (x.stock[g] ?? 0) + (due.get(`${x.id}:${g}`) ?? 0), 0);
     if (have > limit * 0.6) continue;
     let best: { g: Good; from: Structure; n: number } | null = null, top = -Infinity;
-    for (const g of wants) for (const from of holders.get(g)!) {
-      if (from === x) continue;
-      const n = Math.min(cap, limit - have, free(from, g));
-      if (n < Math.min(6, limit / 2)) continue;
-      // Prefer variety on the shelf, then nearby goods.
-      const score = n * 0.3 - (x.stock[g] ?? 0) - roadDist(s, doorOf(from), doorOf(x)) * 2;
-      if (score > top) { top = score; best = { g, from, n }; }
+    for (const g of wants) {
+      // A little of anything that isn't the place's usual fare, and only once it has run low.
+      const extra = !!uses && !uses.includes(g);
+      if (extra && (x.stock[g] ?? 0) + (due.get(`${x.id}:${g}`) ?? 0) >= 2) continue;
+      for (const from of holders.get(g)!) {
+        if (from === x) continue;
+        const n = Math.min(cap, limit - have, free(from, g), extra ? SMALL_LOAD : Infinity);
+        if (n < Math.min(6, limit / 2)) continue;
+        // Prefer variety on the shelf, then nearby goods.
+        const score = n * 0.3 - (x.stock[g] ?? 0) - roadDist(s, doorOf(from), doorOf(x)) * 2 + (extra ? 4 : 0);
+        if (score > top) { top = score; best = { g, from, n }; }
+      }
     }
     if (best) add('deliver', best.from.id, x.id, best.g, best.n);
   }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DAY, Game, SAVE_VERSION, createState, index, seedFrom, statusOf } from '../src/sim';
+import { DAY, FORMS, Game, SAVE_VERSION, createState, index, quality, seedFrom, statusOf } from '../src/sim';
 import { botTurn } from '../scripts/bot';
 import { aboutTown, backUp, checkFile, fileName, forgetTown, freeSlot, keepTown, keptTowns, lastTown, loadTown, readTown } from '../src/ui/saves';
 
@@ -66,6 +66,15 @@ describe('seeds', () => {
   it('makes the same town from the same seed', () => {
     const play = (seed: number) => { const g = new Game(createState(seed, 'Same', 'fresh')); for (let m = 1; m <= 4 * DAY; m++) { g.step(); if (m % 60 === 0) botTurn(g); } return g.save(); };
     expect(play(seedFrom('pickles')!)).toBe(play(seedFrom('Pickles')!)); expect(play(1)).not.toBe(play(2));
+  });
+  it('leaves nothing about inventions to any other kind of luck', () => {
+    // A town where people have already had ideas, lived twice over.
+    const json = readFileSync('src/ui/showcase.json', 'utf8'), live = () => { const g = Game.load(json)!; g.step(3 * DAY); return g; }, a = live();
+    expect(a.state.ideas!.made.length).toBeGreaterThan(0); expect(live().save()).toBe(a.save());
+  });
+  it('gives each seed its own tastes', () => {
+    const taste = (seed: number) => ([['strawberry', 'apple'], ['carrot', 'agave'], ['melon', 'saffron']] as const).map((g) => quality(seed, FORMS[0].id, [...g])).join();
+    expect(taste(7)).toBe(taste(7)); expect(new Set([1, 2, 3, 4, 5].map(taste)).size).toBe(5);
   });
 });
 

@@ -3,6 +3,7 @@ import { isCamp } from './camp';
 import { drawOffer, paySponsors } from './cards';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER } from './config';
 import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { menuNight, pitchIdeas } from './ideas';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
 import { bankNight, canBorrow, isBehind } from './bank';
@@ -185,6 +186,7 @@ function daily(s: GameState, emit: Emit) {
   const net = Math.round(s.flow.in - s.flow.out);
   if (!s.best || net > s.best.net) s.best = { day: dayOf(s.time) - 1, net };
   s.flow = { in: 0, out: 0 };
+  menuNight(s, emit);
   for (const x of ix.structures) { x.last = x.today; x.today = { in: 0, out: 0, goods: 0, visits: 0 }; }
   for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];
   for (const g of ALL_GOODS) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
@@ -240,6 +242,7 @@ function hourly(s: GameState, emit: Emit) {
     if (o.accepted) log(s, `${o.town}'s order ran out of time. They still paid market price for ${o.got}.`, 'meh');
     return false;
   });
+  pitchIdeas(s, emit);
   if (h === 10) sendCritic(s);
   if (h === 9 && s.orders.length < (hasStation(s) ? 3 : 2) && rand(s) < 0.4) offerOrder(s);
   if (h >= 9 && h <= 17 && rand(s) < 0.09 && !s.scenes.length) {

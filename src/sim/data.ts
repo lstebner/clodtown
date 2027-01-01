@@ -1,4 +1,5 @@
 import { BUILD_SCALE, WAGES } from './config';
+import { allMixes } from './mixes';
 import type { Category, Good, ModKey, Season, Shift, Tag, Paint, TransitKind } from './types';
 
 export const GOODS: Record<Good, { name: string; price: number; food?: boolean; fruit?: boolean }> = {
@@ -31,6 +32,8 @@ export const ALL_GOODS = Object.keys(GOODS) as Good[];
 export const PAINTS: Paint[] = ['white', 'cream', 'yellow', 'orange', 'brick', 'red', 'pink', 'plum', 'navy', 'blue', 'teal', 'green', 'sage', 'wood', 'slate'];
 const FOODS = ALL_GOODS.filter((g) => GOODS[g].food);
 const FRUIT = ALL_GOODS.filter((g) => GOODS[g].fruit);
+/** A jar or two on the shelf, so that people get to taste them. */
+const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron'];
 
 export interface CropDef { plant: number; rate: number; min: number; max: number; night: number; indoor?: boolean; /** Growth in rain and in snow, if unlike most crops. */ rain?: number; snow?: number; note: string }
 /** plant and rate are 0.01-1, as in the design doc. night multiplies growth after dark. */
@@ -64,7 +67,7 @@ export interface StructureDef {
   levels?: number;
   crops?: Good[];
   recipe?: { in: Good; inQty: number; out: Good; outQty: number; work: number };
-  venue?: { tag: Tag; price: number; seats: number; stay: number; eat: number; fun: number; uses?: Good[]; free?: boolean };
+  venue?: { tag: Tag; /** A two-in-one place is for a second kind of outing too. */ also?: Tag; price: number; seats: number; stay: number; eat: number; fun: number; uses?: Good[]; /** Sold as well, but only in small amounts. */ treats?: Good[]; free?: boolean };
   storage?: number; trucks?: number;
   /** Something guests bring in themselves, such as fish from a lake. */
   haul?: Good;
@@ -92,6 +95,8 @@ export interface StructureDef {
   only?: boolean;
   /** Appears by itself. Never offered to build. */
   auto?: boolean;
+  /** The two kinds of place that a resident's idea put together: the twist, then the main one. */
+  parts?: [string, string];
 }
 const def = (d: Omit<StructureDef, 'upkeep' | 'aura' | 'jobs' | 'shifts' | 'wage'> & Partial<StructureDef>): StructureDef =>
   ({ upkeep: 5, aura: 0, jobs: 0, shifts: ['early', 'late'], wage: WAGES[d.category], ...d, build: Math.round((d.build * BUILD_SCALE) / 10) * 10 });
@@ -121,7 +126,7 @@ const list: StructureDef[] = [
   def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, wage: 32, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
   def({ id: 'bakery', name: 'Bakery', category: 'food', blurb: 'Wheat in, warm bread out. The whole street smells of it.', cost: 1400, build: 480, jobs: 3, wage: 32, venue: { tag: 'baked', price: 14, seats: 10, stay: 20, eat: 55, fun: 14, uses: ['wheat'] }, storage: 48, upkeep: 8, aura: 2 }),
   def({ id: 'sweets', name: 'Dessert Shop', category: 'food', blurb: 'Turns fruit into something worse for you.', cost: 1000, build: 420, jobs: 2, venue: { tag: 'sweets', price: 16, seats: 8, stay: 30, eat: 35, fun: 26, uses: FRUIT }, storage: 36, aura: 1 }),
-  def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS }, storage: 80, upkeep: 14 }),
+  def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS, treats: TREATS }, storage: 80, upkeep: 14 }),
   def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
   def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, wage: 30, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
   def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, wage: 40, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
@@ -162,8 +167,12 @@ const list: StructureDef[] = [
   def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
   def({ id: 'dump', name: 'Garbage Dump', category: 'infrastructure', blurb: 'Smells, but the rest of town will not.', cost: 900, build: 300, jobs: 2, wage: 38, shifts: ['early'], trucks: 1, aura: -6 }),
 ];
-export const STRUCTURES: Record<string, StructureDef> = Object.fromEntries(list.map((d) => [d.id, d]));
+/** Everything that can stand in a town, including every two-in-one place that someone might think of. */
+export const STRUCTURES: Record<string, StructureDef> = Object.fromEntries([...list, ...allMixes(list)].map((d) => [d.id, d]));
+/** What the blueprints lead to. Two-in-one places are not here, because only a resident can come up with one. */
 export const STRUCTURE_LIST = list.filter((d) => !d.auto);
+/** The kinds of place something is: itself, or its two halves. */
+export const partsOf = (def: string): readonly string[] => STRUCTURES[def]?.parts ?? [def];
 export const START_UNLOCKED = ['house', 'apartment', 'farm', 'stand', 'diner', 'park', 'arcade', 'warehouse'];
 export const START_CROPS: Good[] = ['strawberry', 'corn', 'apple', 'timber', 'mushroom', 'wool'];
 
