@@ -4,7 +4,7 @@ import { CARD, MOD_NAMES, cashText, mod, modText, modWith, type CardDef, type Mo
 import { isTouch, quitToTitle, send, set, setPortholes, toast, ui } from './store';
 import { LookChoice } from './Paper';
 import { History } from './History';
-import { Plans, toChoose } from './Plans';
+import { Plans } from './Plans';
 import { Stamps } from './Stamps';
 import { Book, Pitched } from './Inventions';
 import { Icon } from './icons';
@@ -48,13 +48,13 @@ export function Dialog() {
     // Focusing the name field would throw up a keyboard over the menu.
     if (isTouch()) ref.current?.querySelector<HTMLElement>('.main, .card, .pack')?.focus({ preventScroll: true });
   }, []);
-  // Closing the tree with blueprints left means saving them, so stop asking until there is another.
-  const next = () => { if (s.offers.length) set({ dialog: 'cards' }); else if (toChoose()) set({ dialog: 'plans' }); else close(); };
-  const close = () => set({ dialog: null, stamped: null, plan: null, page: null, putOff: ui.dialog === 'plans' ? toChoose() : ui.putOff });
+  // Blueprints never open by themselves. The number on their button is enough.
+  const next = () => { if (s.offers.length) set({ dialog: 'cards' }); else close(); };
+  const close = () => set({ dialog: null, stamped: null, plan: null, page: null });
   const offer = s.offers[0];
   return <dialog ref={ref} onCancel={(e) => { e.preventDefault(); close(); }} class={ui.dialog!}>
     {/* An open dialog covers the toasts. */}
-    {!!news && (ui.dialog === 'cards' || ui.dialog === 'plans') && <p class="won" role="status">{news}</p>}
+    {!!news && ui.dialog === 'cards' && <p class="won" role="status">{news}</p>}
     {ui.dialog === 'cards' && offer && <>
       <Cards key={offer.id} offer={offer} done={(text, card) => { setNews(text); if (CARD[card].person) set({ dialog: 'stamps', stamped: card }); else if (!s.offers.length) next(); }} />
       <button class="quiet" onClick={close}>Decide later</button>

@@ -36,7 +36,7 @@ function Town() {
     {!!s.ideas?.made.length && <Note title={`Invented in ${s.town}`} tone="green"><div class="specials">{inventions(s).selling.slice(0, 4).map((d) => <button key={d.id} onClick={() => set({ dialog: 'book', page: d.id })}><Dish d={d} size={38} /><span><b>{d.name}</b><small>{d.classic ? 'Town classic' : `by ${d.byName}`}</small></span><em class="fans"><Icon of="heart" size={15} />{Object.keys(d.fans).length}</em></button>)}</div>{bookButton()}</Note>}
     <Note title={`Level ${lv.level}`} tone="green">
       <Bar v={lv.now} max={lv.need} />
-      <p><b>{(lv.need - lv.now).toLocaleString('en-US')} XP to level {lv.level + 1}.</b>{lv.unlocks.length ? ` It unlocks: ${lv.unlocks.map((u) => STRUCTURES[u].name).join(', ')}.` : ''}</p>
+      <p><b>{(lv.need - lv.now).toLocaleString('en-US')} XP to level {lv.level + 1}.</b>{lv.unlocks.length ? ' It brings something new to build!' : ''}</p>
       <div class="acts">{s.offers.length > 0 && <button class="main" onClick={() => set({ dialog: 'cards' })}>Pick {s.offers.length > 1 ? `your ${s.offers.length} cards` : 'your card'}</button>}{toChoose() > 0 && plansButton()}{stampsButton()}</div>
       <details><summary>How the town earns XP</summary>{xpParts(s).map((p) => <Row key={p.label} label={<>{p.label}<small> {p.each}</small></>}>{p.value.toLocaleString('en-US')}</Row>)}</details>
     </Note>

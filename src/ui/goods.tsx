@@ -35,3 +35,8 @@ const ART: Record<Good, JSX.Element> = {
   wine: <>{p('M16 3h8v10c5 3 6 6 6 10v12c0 3-20 3-20 0V23c0-4 1-7 6-10z', '#5b2342')}{p('M16 3h8v5h-8z', '#d8a83c')}{p('M10 22h20v9H10z', '#f8ecd2')}{o(20, 26.5, 2.8, '#a02c50')}</>,
 };
 export const GoodPic = ({ of, size = 24 }: { of: Good; size?: number }) => <svg class="good" aria-hidden="true" width={size} height={size} viewBox="0 0 40 40">{ART[of]}</svg>;
+
+/** A bag of seeds for each crop, tied at the neck, with the crop on the label. */
+export const Seeds = ({ of }: { of: Good[] }) => <svg class="seeds" aria-hidden="true" viewBox="0 0 70 56">{of.map((g, i) => <g key={g} transform={of.length > 1 ? `translate(${i * 31 - 1} 5) scale(.87)` : 'translate(14)'}>
+  {e(21, 52, 18, 2.6, '#22304f33')}{p('M14 15C5 23 1 38 5 49c1 4 31 4 32 0 4-11 0-26-9-34z', '#dcb679')}{p('M28 15c9 8 13 23 9 34-.5 2-7 3-12 3 7-9 8-25 3-37z', '#c59a5b')}
+  {p('M14 15L9 5l5 1 3-4 4 3 4-3 3 4 5-1-5 10z', '#ecd09a')}{p('M12.5 13h17v3.500h-17z', '#a8452f')}{o(21, 34, 12.5, '#fffaf0')}<svg x="12" y="25" width="18" height="18" viewBox="0 0 40 40">{ART[g]}</svg></g>)}</svg>;

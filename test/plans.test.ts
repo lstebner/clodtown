@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_CASH, HAND, MONEY_RUN, PERSON_WAIT, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, cashText, notables, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
+import { CARD_CASH, HAND, MONEY_RUN, PERSON_WAIT, ALL_GOODS, BRANCHES, CARD, CARDS, DAY, cashText, notables, Game, PLAN, PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, STRUCTURE_LIST, createState, index, isKnown, levelProgress, mod, modText, modWith, mysteries, nearestPlan, openPlans, plansLeft, plansToChoose, planState, planWait, xpFor } from '../src/sim';
 import { transitOf } from '../src/sim/transit';
 import { drawOffer, trimHand } from '../src/sim/cards';
 import { botTurn } from '../scripts/bot';
@@ -64,6 +64,25 @@ describe('the blueprint tree', () => {
     s.blueprints = 0;
     expect(choose(g, 'sweets').ok).toBe(false);
     expect(s.unlocked).toEqual(before);
+  });
+  it('keeps what is coming a secret, and never names one in the hint for another', () => {
+    const g = town(9, 1), s = g.state;
+    const hints = () => mysteries(s, 'crops').map((m) => [m.need?.id ?? null, m.level, ...m.plans]);
+    // Saffron comes after melons, which are a secret themselves, so there is no sign of it yet.
+    expect(hints()).toEqual([['pumpkin', null, 'melon'], ['wheat', null, 'bakery', 'roots']]);
+    expect(nearestPlan(s, 'saffron').id).toBe('melon');
+    choose(g, 'pumpkin');
+    expect(hints()).toEqual([['wheat', null, 'bakery', 'roots'], ['melon', 15, 'saffron']]);
+    expect(nearestPlan(s, 'saffron').id).toBe('saffron');
+    for (let level = 1; level < 25; level++) {
+      s.level = level;
+      for (const p of PLANS) if (p.free && (p.level ?? 0) <= level) for (const u of p.unlock!) if (!s.unlocked.includes(u)) s.unlocked.push(u);
+      for (const b of Object.keys(BRANCHES) as (keyof typeof BRANCHES)[]) for (const m of mysteries(s, b)) {
+        expect(m.need || m.level).toBeTruthy();
+        if (m.need) expect(planState(s, m.need.id)).toBe('open');
+      }
+      for (const p of PLANS) { const q = nearestPlan(s, p.id); expect(planState(s, q.id) !== 'later' || mysteries(s, q.branch).some((m) => m.plans.includes(q.id)), `${p.id} at ${level}`).toBe(true); }
+    }
   });
 });
 

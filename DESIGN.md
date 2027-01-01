@@ -335,8 +335,11 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   was already past it kept its level, with a head start in XP to match.
 - **Blueprints** open structures and crops. They form a tree with seven branches, and the player chooses which to take.
   Each one needs the one it grows out of, and the grander ones also need a town level. Every structure is in exactly one.
-  The whole tree can be seen from the start, so players can plan ahead. Blueprints can be saved for later.
-  The number shown is how many the town could choose right now, not how many it holds, because towns from before the
+  Blueprints can be saved for later.
+- **What is still to come is a surprise.** The player sees what they have and what they could choose now. Anything next in line is a
+  question mark that says what sort of thing it is (a building, a crop) and what it takes to find out, but not which one. Anything beyond that is only counted, because its hint would name
+  another secret. So nothing else in the game may name a building the player can't choose yet. The tree used to be open to see from the start.
+- **The number of blueprints shown** is how many the town could choose right now, not how many it holds, because towns from before the
   tree can hold more than there are left.
 - **The hand of cards** holds only what is unlocked, and says how many more are in the blueprints. Tourism has its own
   deck, as it has its own branch in the tree, though its buildings still work as entertainment or infrastructure.
@@ -423,6 +426,7 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   appears with the first of them. The more cards, the more they overlap,
   and the ones beside the card being pointed at make room. On a phone, a deck too wide for the screen is a row to swipe along.
 - **The round buttons** next to the money open people, trade, blueprints and the bank. Money and time are only a display.
+  The blueprints are one list, with a folder for each kind. A bag of seeds stands for a blueprint that only brings a crop. They never open by themselves. The number on their button stays for as long as there is one to choose.
 - **The ring** appears around a building that is picked, with only what can be done to it now: look inside, staff, crop,
   adverts, price, grow, paint, name, demolish. A card beside it shows the one chosen. It stays on the same one from
   building to building, unless something is wrong, which is always explained first. Staff are wooden figures: pressing one
@@ -489,7 +493,7 @@ one tick must count them live.
 | `travel.ts` | Hotels, advertising, fairs, trains and flights, and the visitor limit |
 | `production.ts` | Farms, factories, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
-| `plans.ts` | The blueprint tree: what is open, and choosing |
+| `plans.ts` | The blueprint tree: what is open, what is still a secret, and choosing |
 | `cards.ts` | What is in each pack, and what taking a card does |
 | `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
 | `ideas.ts` | Inventions: having an idea, tasting, menus, fans, classics, and pitching two places in one |
@@ -523,7 +527,7 @@ one tick must count them live.
 | `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
-| `Plans.tsx` | The blueprint tree |
+| `Plans.tsx` | The blueprints, in a folder for each kind |
 | `Stamps.tsx` | The album of notable people |
 | `Inventions.tsx` | The recipe book, a shop's specials, and somebody's plans for a new place |
 | `vessels.ts`, `dishes.tsx` | What each invention is served in and its colours, and a small picture of it |

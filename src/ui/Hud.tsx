@@ -67,11 +67,11 @@ export function Puck() {
 const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge === '!' ? `${label}, needs attention` : badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
 /** Everything that isn't on the map itself. */
 export function Knobs() {
-  const s = useUi().game.state, plans = s.offers.length ? 0 : toChoose();
+  const s = useUi().game.state;
   return <div class="knobs" role="group" aria-label="Town">
     <Knob icon="people" label="People" on={ui.board === 'people'} go={() => openBoard('people')} />
     <Knob icon="trade" label="Trade" on={ui.board === 'trade'} badge={s.orders.filter((o) => !o.accepted).length} go={() => openBoard('trade')} />
-    <Knob icon="plans" label="Plans" badge={plans > ui.putOff ? plans : 0} go={() => set({ dialog: 'plans' })} />
+    <Knob icon="plans" label="Plans" badge={toChoose()} go={() => set({ dialog: 'plans' })} />
     <Knob icon="bank" label="Bank" on={ui.board === 'bank'} badge={isBehind(s) ? '!' : 0} go={() => openBoard('bank')} />
     {!isPhone() && <Knob icon="menu" label="Menu" go={() => set({ dialog: 'menu' })} />}
   </div>;

@@ -1,4 +1,4 @@
-import { GOODS, PLAN, PLANS, STRUCTURES, type PlanDef } from './data';
+import { GOODS, PLAN, PLANS, STRUCTURES, type Branch, type PlanDef } from './data';
 import type { GameState } from './types';
 import { transitOf } from './transit';
 import { log } from './util';
@@ -23,6 +23,25 @@ export function planWait(s: GameState, id: string): string | null {
 export const planState = (s: GameState, id: string): 'known' | 'open' | 'later' => (isKnown(s, PLAN[id]) ? 'known' : planWait(s, id) ? 'later' : 'open');
 /** Blueprints the town could choose right now. Empty if it has none left to spend. */
 export const openPlans = (s: GameState) => (s.blueprints > 0 ? PLANS.filter((p) => planState(s, p.id) === 'open') : []);
+
+/** Blueprints that are still a secret, and what it takes to find out. */
+export interface Mystery { need: PlanDef | null; level: number | null; plans: string[] }
+/** What is next in a branch but not open yet, soonest first. Anything further on is left out, as its hint would name another secret. */
+export function mysteries(s: GameState, branch: Branch): Mystery[] {
+  const found: Mystery[] = [];
+  for (const p of PLANS) {
+    if (p.branch !== branch || planState(s, p.id) !== 'later' || nearestPlan(s, p.id) !== p) continue;
+    const need = p.after && !isKnown(s, PLAN[p.after]) ? PLAN[p.after] : null, level = (p.level ?? 0) > s.level ? p.level! : null;
+    const same = found.find((m) => m.need === need && m.level === level);
+    if (same) same.plans.push(p.id); else found.push({ need, level, plans: [p.id] });
+  }
+  return found.sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+}
+/** The blueprint itself if the player can see it or a question mark for it, or else the nearest one before it that they can. */
+export function nearestPlan(s: GameState, id: string): PlanDef {
+  const p = PLAN[id];
+  return p.after && planState(s, p.after) === 'later' ? nearestPlan(s, p.after) : p;
+}
 
 /** Blueprints the town has yet to choose, whatever its level. */
 export const plansLeft = (s: GameState) => PLANS.filter((p) => !p.free && !isKnown(s, p)).length;

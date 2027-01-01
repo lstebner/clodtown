@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { deckOf, type DeckId } from './decks';
 import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
-import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Opening, type Point, type TransitKind } from '../sim';
+import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
 
 /** Screens that open over the map while the town carries on behind them. */
 export type Board = 'town' | 'people' | 'trade' | 'bank';
@@ -43,7 +43,9 @@ export const ui = {
   act: 'look' as Act, side: 'now' as Side,
   /** The signpost with the town's districts on it. */
   places: false,
-  /** The blueprint to show first when the tree opens. */
+  /** Folders of blueprints that were left open. */
+  folders: [] as Branch[],
+  /** The blueprint to show first when the folders open. */
   plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
@@ -58,8 +60,6 @@ export const ui = {
   portholes: stored(PORTS) === 'on',
   /** The guide is folded down to a tab. It opens again by itself to say goodbye. */
   guideSmall: false,
-  /** Blueprints the player has looked at and decided to save. */
-  putOff: 0,
   /** Level to announce over the map, briefly. */
   banner: 0,
   /** Fraction of the way to the next tick, for smooth movement. */
@@ -177,7 +177,7 @@ const attach = () => { for (const l of listeners) ui.game.on(l); };
 export function onSim(l: Listener) { listeners.push(l); }
 
 /** Everything put away, as it should be when a town opens. */
-const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, speed: SPEEDS[0], spot: null, putOff: 0, stamped: null, guideSmall: false, page: null });
+const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, folders: [], speed: SPEEDS[0], spot: null, stamped: null, guideSmall: false, page: null });
 /** How long the map takes to hide, and the title screen to leave. In step with title.css. */
 const VEIL = 260, LEAVE = 750;
 let veiling = 0, starting = false;

@@ -321,7 +321,7 @@ export const PLANS: PlanDef[] = [
   { id: 'putt', branch: 'fun', after: 'arcade', name: 'Mind the Windmill', text: 'Small, cheerful and closed in winter.', unlock: ['putt'], level: 4 },
   { id: 'karts', branch: 'fun', after: 'putt', name: 'Full Throttle', text: 'Fast, loud and closed in winter.', unlock: ['karts'], level: 8 },
   { id: 'golf', branch: 'fun', after: 'putt', name: 'Fore!', text: 'A few rich guests at a time, and lovely to live beside.', unlock: ['golf'], level: 14 },
-  { id: 'records', branch: 'fun', after: 'arcade', name: 'Side B', text: 'Small, and good company for a Concert Hall.', unlock: ['records'], level: 5 },
+  { id: 'records', branch: 'fun', after: 'arcade', name: 'Side B', text: 'Small, and good company for live music.', unlock: ['records'], level: 5 },
   { id: 'casino', branch: 'fun', after: 'arcade', name: 'High Stakes', text: 'Very profitable, poor neighbour.', unlock: ['casino'], level: 7 },
   { id: 'park', branch: 'fun', name: 'Green Space', text: 'Free, and good for the neighbours.', unlock: ['park'], free: true },
   { id: 'statue', branch: 'fun', after: 'park', name: 'Cast in Bronze', text: 'Makes everything around it look better.', unlock: ['statue'], level: 6 },
