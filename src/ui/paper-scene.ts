@@ -45,6 +45,8 @@ export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; 
 export interface Lens { ink: CanvasRenderingContext2D; aim: () => { x: number; z: number; high: number; wide: number } | null }
 /** Seconds before the blimp is first seen, between one visit and the next, and to cross the screen. How high it flies, in the town's units. */
 const BLIMP = { first: 45, rest: 200, cross: 34, high: 15 };
+/** How tall a hot air balloon is. */
+const BALLOON = 6.5;
 export class PaperScene {
   readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
   /** Where the camera is gliding to, if anywhere. */
@@ -540,7 +542,7 @@ export class PaperScene {
     for (const c of s.scenes) {
       const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, c.kind === 'busker' ? 1.6 : 0, ease);
       if (!q.mesh) {
-        const f = this.fold(`scene${c.kind}`, (m) => c.kind === 'ducks' ? [1, 0.62, 0.62, 0.62].forEach((h, i) => m.cut('duck', -i * 0.95 - (i ? 0.2 : 0), 0, 0, h)) : c.kind === 'balloon' ? m.cut('balloon', 0, 0, 0, 6.5) : m.cut('guitar', 0.05, 0.5, 0.14, 0.75).cut('note', -0.95, 1.5, 0, 0.75, { sway: 0.14 }).cut('note', 0.95, 1.9, 0, 0.6, { sway: 0.16 }));
+        const f = this.fold(`scene${c.kind}`, (m) => c.kind === 'ducks' ? [1, 0.62, 0.62, 0.62].forEach((h, i) => m.cut('duck', -i * 0.95 - (i ? 0.2 : 0), 0, 0, h)) : c.kind === 'balloon' ? m.cut('balloon', 0, 0, 0, BALLOON) : m.cut('guitar', 0.05, 0.5, 0.14, 0.75).cut('note', -0.95, 1.5, 0, 0.75, { sway: 0.14 }).cut('note', 0.95, 1.9, 0, 0.6, { sway: 0.16 }));
         q.mesh = this.mesh(f.cut, this.m.cut, this.scene)!;
       }
       const m = q.mesh;
@@ -716,8 +718,23 @@ export class PaperScene {
   }
   /** How far down the screen it is, while it is there. */
   get blimpAt() { return this.blimpBox?.nose.y ?? null; }
-  /** Labels are part of the page, so they would show on top of something that should be hiding them. */
-  hides() { const b = this.blimpBox; return b && ((x: number, y: number) => { const f = (x - b.tail.x) / (b.nose.x - b.tail.x); return x > b.tail.x - 34 && x < b.nose.x + 34 && Math.abs(y - (b.tail.y + (b.nose.y - b.tail.y) * f)) < b.tall + 13; }); }
+  /** Labels are part of the page, so they would show on top of something that should be hiding them: the blimp, or a hot air balloon. */
+  hides() {
+    const b = this.blimpBox, balloons = ui.game.state.scenes.flatMap((c) => { const box = c.kind === 'balloon' && this.balloonBox(c.id); return box ? [box] : []; });
+    if (!b && !balloons.length) return null;
+    return (x: number, y: number) => {
+      if (b) { const f = (x - b.tail.x) / (b.nose.x - b.tail.x); if (x > b.tail.x - 34 && x < b.nose.x + 34 && Math.abs(y - (b.tail.y + (b.nose.y - b.tail.y) * f)) < b.tall + 13) return true; }
+      // The basket is much narrower than the balloon above it.
+      return balloons.some((q) => y > q.top - 13 && y < q.foot + 13 && Math.abs(x - q.x) < q.wide * (y > q.foot - (q.foot - q.top) * 0.35 ? 0.5 : 1) + 30);
+    };
+  }
+  /** Where a balloon is on the screen: its middle, top and foot, and half its width. */
+  private balloonBox(id: number) {
+    const m = this.movers.get(`s${id}`)?.mesh;
+    if (!m) return null;
+    const at = (x: number, y: number) => { const q = m.localToWorld(new T.Vector3(x, y, 0)); return this.project(q.x, q.y, q.z); }, foot = at(0, 0), top = at(0, BALLOON), side = at((BALLOON * 75) / 220, BALLOON * 0.66);
+    return { x: (foot.x + top.x) / 2, top: top.y, foot: foot.y, wide: Math.abs(side.x - foot.x) };
+  }
   private still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   sendBlimp(title: string, more: string) {
     if (!this.blimp) {
