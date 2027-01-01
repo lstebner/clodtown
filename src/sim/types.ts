@@ -131,8 +131,17 @@ export type SceneKind = 'busker' | 'ducks' | 'balloon';
 export interface Scene { id: number; kind: SceneKind; pos: Point; trip: Trip | null; until: number }
 
 export interface Order { id: number; town: string; good: Good; qty: number; got: number; reward: number; expires: number; accepted: boolean; /** A bigger order, which only comes to towns with a train station. */ rail?: boolean }
-/** left includes the fee; behind is what has been missed so far. */
-export interface Loan { id: number; amount: number; left: number; daily: number; behind: number }
+/** Everything borrowed is one debt. */
+export interface Bank {
+  /** Whole dollars, with the interest so far. */
+  owed: number;
+  /** When it should be paid off by. */
+  due: number;
+  /** The most that has been owed overnight since the town was last clear. 0 until the first midnight. */
+  peak: number;
+  /** The credit score, 0 to 100. */
+  credit: number;
+}
 export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean; /** What its money cards are based on, set when it was dealt. */ cash?: number }
 export interface LogEntry { t: number; text: string; mood: Mood }
 export interface Day { day: number; in: number; out: number; pop: number; cash: number }
@@ -165,7 +174,7 @@ export interface GameState {
   combos: string[];
   buzz: Record<string, { text: string; n: number; mood: Mood }>;
   log: LogEntry[]; history: Day[];
-  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[] }; /** Fast buildings left. */ quick?: number; loans: Loan[];
+  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[] }; /** Fast buildings left. */ quick?: number; bank: Bank;
   stats: { visitors: number; sales: number; exports: number; deliveries: number; built: number; harvests: number; upgrades: number; /** Cash in and out over the town's life. Loans and grants are not income. */ earned: number; spent: number; /** Items sent abroad. */ goods: number };
   /** The days those last figures are counted from. Later than 0 in towns that began before they existed. */
   counted: { cash: number; goods: number };
@@ -219,7 +228,7 @@ export type Command =
   | { type: 'stopSale'; good: Good }
   | { type: 'buyLumber'; qty: number }
   | { type: 'borrow'; amount: number }
-  | { type: 'repay'; id: number }
+  | { type: 'repay'; /** Anything over what is owed is ignored. */ amount: number }
   | { type: 'openLine'; kind: TransitKind }
   | { type: 'buildStop'; kind: TransitKind; /** Null starts a new line. */ line: number | null; x: number; y: number }
   | { type: 'joinLine'; stop: number; line: number }

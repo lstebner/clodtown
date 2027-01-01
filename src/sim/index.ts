@@ -8,7 +8,7 @@ export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './util
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { salvage, exportPrice, saleQuote, saleLeft, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
 export { buildSpeed, crews, repairCost } from './production';
-export { canBorrow, creditLimit, isBehind, owed, repayment } from './bank';
+export { canBorrow, creditGain, creditLimit, interestDue, interestOn, interestRate, isBehind, owed } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { isKnown, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait } from './plans';
 export { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomRate, roomsOf, timesOf, venueOf, visitorNews } from './travel';

@@ -1,4 +1,4 @@
-import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game } from '../src/sim';
+import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, landCost, quote, type Game, owed } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -46,7 +46,8 @@ export function botTurn(g: Game, upgrades = true) {
   // A different branch each level, so that every seed tries a bit of everything.
   for (let open = openPlans(s); open.length; open = openPlans(s)) g.dispatch({ type: 'choosePlan', plan: open[(s.level + s.seed) % open.length].id });
   for (const o of s.orders) if (!o.accepted) g.dispatch({ type: 'acceptOrder', id: o.id });
-  if (s.cash < 500 && !s.loans.length && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
+  if (s.cash < 500 && !owed(s) && s.time < 15 * 1440) g.dispatch({ type: 'borrow', amount: 1000 });
+  if (owed(s) && s.cash > owed(s) + 1500) g.dispatch({ type: 'repay', amount: owed(s) });
   if (s.guide) {
     // Do as the guide says until it has nothing left to ask for.
     if (!s.guide.met) g.dispatch({ type: 'meet', person: ix.people[0]?.id ?? 0 });

@@ -1,6 +1,6 @@
 import type { Category, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */
@@ -126,11 +126,15 @@ export const LEVEL_STEP = 30;
 /** Past this level, each one takes LEVEL_STEEP more on top. A big town's sales would otherwise earn a level or two a day. */
 export const LEVEL_TOWN = 25;
 export const LEVEL_STEEP = 200;
-export const LOAN_FEE = 0.1;
-/** One season. */
+/**
+ * credit: the rating a town starts with, out of 100. dear and cheap: interest at a rating of 0 and of 100. It is charged daily, and a year is
+ * only 48 days, so even the cheap end is far more than a real loan costs.
+ * least: what the bank lends at a rating of 0. most: how much a rating of 100 adds to that. each: what every resident adds.
+ * gain: the most the rating can rise when a loan is paid off early. slip: how much it falls each day a loan is late.
+ */
+export const BANK = { credit: 20, dear: 0.03, cheap: 0.01, least: 1000, most: 25000, each: 100, gain: 10, slip: 3 };
+/** How long the town has to pay back what it borrows: one season. */
 export const LOAN_DAYS = DAYS_PER_MONTH * 3;
-/** Loan payments never take the town's last $100. */
-export const LOAN_CUSHION = 100;
 export const DEFAULT_KEEP = 24;
 
 export interface TransitDef {

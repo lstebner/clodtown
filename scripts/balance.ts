@@ -9,7 +9,7 @@ for (const seed of process.argv[3] ? [Number(process.argv[3])] : [1, 2, 3]) {
     const d = m / DAY, s = g.state, h = s.history.at(-1);
     if (Number.isInteger(d) && (d < 6 || d % 5 === 0)) {
       const res = Object.values(s.people).filter((p) => p.kind === 'resident');
-      console.log([d, Math.round(s.cash), h?.in, h?.out, res.length, s.stats.visitors, s.rating.toFixed(0), Object.keys(s.structures).length, s.goalsDone.length, `people:${Object.keys(s.people).length} up:${s.stats.upgrades} dist:${s.districts.length} LEVEL:${s.level} owe:${s.loans.reduce((n, l) => n + l.left, 0)} jobs:${s.jobs.length} happy:${(res.reduce((a, p) => a + p.happiness, 0) / res.length).toFixed(0)} sat:${s.visitorSat.toFixed(0)} wallet:${(res.reduce((a, p) => a + p.wallet, 0) / res.length).toFixed(0)} exp:${s.stats.exports} deliv:${s.stats.deliveries} unemp:${res.filter((p) => !p.job).length}`].map((v) => String(v).padStart(5)).join(' '));
+      console.log([d, Math.round(s.cash), h?.in, h?.out, res.length, s.stats.visitors, s.rating.toFixed(0), Object.keys(s.structures).length, s.goalsDone.length, `people:${Object.keys(s.people).length} up:${s.stats.upgrades} dist:${s.districts.length} LEVEL:${s.level} owe:${s.bank.owed} credit:${s.bank.credit} jobs:${s.jobs.length} happy:${(res.reduce((a, p) => a + p.happiness, 0) / res.length).toFixed(0)} sat:${s.visitorSat.toFixed(0)} wallet:${(res.reduce((a, p) => a + p.wallet, 0) / res.length).toFixed(0)} exp:${s.stats.exports} deliv:${s.stats.deliveries} unemp:${res.filter((p) => !p.job).length}`].map((v) => String(v).padStart(5)).join(' '));
     }
   }
   if (seed === 1) {

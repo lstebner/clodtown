@@ -5,7 +5,7 @@ import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WAL
 import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
-import { canBorrow, collectLoans, isBehind } from './bank';
+import { bankNight, canBorrow, isBehind } from './bank';
 import { comboOf, coverGaps, jobHunt, jobSeekers, makePerson, sendCritic, settle, vacancy, rehouse } from './people';
 import { plansLeft } from './plans';
 import { closeTransitDay } from './transit';
@@ -45,7 +45,7 @@ export function ratingParts(s: GameState) {
     { label: 'Variety', value: Math.min(20, variety * 1.4), max: 20 },
     { label: 'Looks', value: clamp(looks, -5, 10), max: 10 },
     { label: 'Litter', value: -clamp(mess * 0.3, 0, 10), max: 0 },
-    ...(isBehind(s) ? [{ label: 'Behind on a loan', value: -6, max: 0 }] : []),
+    ...(isBehind(s) ? [{ label: 'Overdue loan', value: -6, max: 0 }] : []),
   ];
 }
 
@@ -189,7 +189,7 @@ function daily(s: GameState, emit: Emit) {
   for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];
   for (const g of ALL_GOODS) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
 
-  collectLoans(s, emit);
+  bankNight(s, emit);
   helpGuide(s, emit);
 
   // Going broke is a setback, never the end. The bank comes first; the grant is the last resort.

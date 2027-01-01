@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  ALL_GOODS, CARD, COMBOS, FAIR_PRICE, GOODS, LOAN_DAYS, MOD_NAMES, STRUCTURES, XP,
-  activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, repayment, saleLeft, saleQuote, visitorNews, xpParts,
+  ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, MOD_NAMES, STRUCTURES, XP,
+  activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
   type Good,
 } from '../sim';
 import { goalCount, goalLeft } from './theme';
@@ -124,20 +124,38 @@ function Trade() {
   </>;
 }
 
+/** Five even bands, from worst to best. */
+const BANDS = [['Bad', '#c9402f'], ['Poor', '#e5853a'], ['Fair', '#f0c244'], ['Good', '#9cc255'], ['Excellent', '#3f9a58']];
+/** A half circle with a needle, like the ones real credit scores come on. */
+function CreditDial({ credit }: { credit: number }) {
+  const word = BANDS[Math.min(4, Math.floor(credit / 20))][0];
+  const at = (v: number) => { const t = Math.PI * (1 - v / 100); return `${(125 + 94 * Math.cos(t)).toFixed(1)} ${(112 - 94 * Math.sin(t)).toFixed(1)}`; };
+  return <div class="credit" role="img" aria-label={`Credit score: ${word}, ${credit} of 100`}>
+    <svg viewBox="0 0 250 142" width="250" height="142" aria-hidden="true">
+      {BANDS.map(([name, colour], i) => <path key={name} d={`M${at(i * 20 + (i ? 0.7 : 0))}A94 94 0 0 1 ${at(i * 20 + (i < 4 ? 19.3 : 20))}`} fill="none" stroke={colour} stroke-width={name === word ? 30 : 20} />)}
+      <g class="needle" style={{ transform: `rotate(${credit * 1.8 - 90}deg)` }}><path d="M119 112L123.5 34h3L131 112z" /><circle cx="125" cy="112" r="11" /></g>
+      <text x="31" y="138" text-anchor="middle">{BANDS[0][0]}</text><text x="219" y="138" text-anchor="middle">{BANDS[4][0]}</text>
+    </svg>
+    <b>{word}</b><small>Credit score, {credit} of 100</small>
+  </div>;
+}
+const percent = (v: number) => `${+(v * 100).toFixed(1)}%`;
 function Bank() {
-  const s = st(), debt = owed(s), limit = creditLimit(s), most = canBorrow(s);
+  const s = st(), { credit, due } = s.bank, debt = owed(s), most = canBorrow(s), late = isBehind(s), days = Math.ceil((due - s.time) / DAY);
+  // Everything it would lend, as a round number, next to the usual sizes.
+  const top = Math.floor(most / 100) * 100, sizes = [...new Set([500, 1000, 2500, 5000, 10000, top])].filter((n) => n && n <= Math.max(top, 1000)).sort((a, b) => a - b);
   return <>
-    <div class="tallies"><div><b>{money(s.cash)}</b><small>in the treasury</small></div><div><b>{money(debt)}</b><small>owed. You can go up to {money(limit)}</small></div></div>
-    <Bar v={debt} max={limit} />
-    <p class="hint">A bigger, happier town can borrow more. Miss a payment and it just rolls over, no extra fee. The bank never takes your last $100.</p>
-    {isBehind(s) && <p class="status warn">You're behind on payments. No more loans until you catch up.</p>}
-    <section><h3>Borrow</h3><div class="bills">{[500, 1000, 2500, 5000].map((n) => <button key={n} aria-disabled={n > most} onClick={() => send({ type: 'borrow', amount: n })}><b>{money(n)}</b><span>{money(Math.ceil(repayment(n) / LOAN_DAYS))} a day for {LOAN_DAYS} days, {money(repayment(n))} in all</span></button>)}</div></section>
-    {s.loans.length > 0 && <section><h3>Your loans</h3><div class="orders">{s.loans.map((l) => <div class="iou" key={l.id}><b>{money(l.left)} left of {money(repayment(l.amount))}</b><Bar v={repayment(l.amount) - l.left} max={repayment(l.amount)} />
-      <p>{money(Math.min(l.left, l.daily))} comes out every midnight.{l.behind > 0 ? ` ${money(l.behind)} overdue.` : ''}</p><Pay cost={l.left} go={() => send({ type: 'repay', id: l.id })}>Pay it off</Pay></div>)}</div></section>}
+    <div class="standing"><CreditDial credit={credit} />
+      <div class="tallies"><div><b>{money(debt)}</b><small>owed</small></div><div><b>{percent(interestRate(s))}</b><small>interest</small></div><div><b>{money(creditLimit(s))}</b><small>most you can owe</small></div></div></div>
+    <p class="hint">Paying off loans early boosts your credit score and gets you better interest rates. Interest accrues daily at midnight.</p>
+    {debt > 0 && <section><h3>Pay it back</h3>
+      {late ? <p class="status warn">Your loan is overdue. Your credit score drops every day until it's paid, and there's no more borrowing.</p> : <p><b>Due in {plural(days, 'day')}.</b> Tonight's interest: {money(interestDue(s))}.</p>}
+      <div class="acts">{[500, 1000, 2500, 5000, 10000].filter((n) => n < debt && n <= s.cash).slice(-2).map((n) => <Pay key={n} cost={n} go={() => send({ type: 'repay', amount: n })}>Pay</Pay>)}<Pay cost={debt} go={() => send({ type: 'repay', amount: debt })}>Pay it all</Pay></div></section>}
+    {!late && <section><h3>Borrow{debt > 0 ? ' more' : ''}</h3><div class="bills">{sizes.map((n) => <button key={n} aria-disabled={n > most} onClick={() => send({ type: 'borrow', amount: n })}><b>+{money(n)}</b><span>{n > most ? 'Over your limit for now' : `Adds ${money(interestOn(s, debt + n) - interestOn(s, debt))} a day in interest`}</span></button>)}</div></section>}
   </>;
 }
 
-const BOARDS: Record<Board, [() => ComponentChildren, string, IconName]> = { town: [Town, 'Noticeboard', 'town'], people: [People, 'People', 'people'], trade: [Trade, 'Trade', 'trade'], bank: [Bank, 'The bank', 'price'] };
+const BOARDS: Record<Board, [() => ComponentChildren, string, IconName]> = { town: [Town, 'Noticeboard', 'town'], people: [People, 'People', 'people'], trade: [Trade, 'Trade', 'trade'], bank: [Bank, 'The bank', 'bank'] };
 export function BoardPanel() {
   const s = useUi().game.state, id = ui.board!, [Body, title, icon] = BOARDS[id], box = useRef<HTMLDivElement>(null);
   // The button that opened it gets the focus back.

@@ -264,13 +264,22 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
   that wallets neither run dry nor pile up. In bot games, wages should take about a quarter to a third of what
   businesses earn.
 - **Prices** can be set low, normal or high for each place. High prices put people off, low ones please them.
-- **The bank** lends up to a limit that grows with population and rating, for a flat fee, repaid daily over a season.
-  Missed payments carry over without a penalty fee, but stop new loans and lower the rating. Nothing is repossessed.
+- **The bank** keeps one debt for the town. New loans add to it, and interest is added every midnight, so paying early is
+  always cheaper. Paying back is up to the player, any amount at any time. The bank never takes money by itself. It gives a
+  warning two days before the due date. Interest stops a season after that date, so a forgotten loan can't ruin a town.
+- **The credit score** starts low. It sets the interest rate and, mostly, the most the town can owe: a couple of
+  thousand dollars at first, and $20,000 or so with a great score. Each resident adds a little. The rate is daily, and
+  the board says so, because it looks tiny to anyone who takes it for a yearly one. The score is shown as a half-circle
+  dial with a needle, from Bad to Excellent, like a real one. Clearing the
+  debt before its due date raises it: more for a bigger loan and for paying sooner. A debt has to
+  last a midnight to count, so borrowing and repaying at once does nothing. A new loan moves the due date in proportion to
+  its size. Past the date, the score falls daily and there are no new loans. The town's own
+  rating suffers too. Nothing is repossessed.
 - **Going broke:** the bank comes first. If it can't help, the county pays a relief grant after a couple of days.
 - Loans and relief grants don't count as income in the town's records.
 
 ## Progress
-- **Rating** combines happy residents, happy visitors, variety, looks, litter and missed loan payments. It moves
+- **Rating** combines happy residents, happy visitors, variety, looks, litter and overdue loans. It moves
   slowly towards its target.
 - **XP is worked out from what the town has done** (new population highs, buildings, upgrades, districts, goals,
   sales and exports), not kept as a running total. So evicting and reinviting people earns nothing.
@@ -348,6 +357,7 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **What is always on the screen stays small and still.** Money changes all the time, so its box has a fixed width.
 - **The hammer** gets out a hand of building cards, in eight decks. Picking a card starts placing it. Which deck a
   building is in follows from its category and its place in the tree (`decks.ts`).
+- **The round buttons** next to the money open people, trade, blueprints and the bank. Money and time are only a display.
 - **The ring** appears around a building that is picked, with only what can be done to it now: look inside, staff, crop,
   adverts, price, grow, paint, name, demolish. A card beside it shows the one chosen. It stays on the same one from
   building to building, unless something is wrong, which is always explained first. Staff are wooden figures: pressing one
@@ -370,10 +380,11 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   one place.
 - **Before spending,** the player sees the price, where the lumber comes from, how long it takes, and what it adds.
 - **Wording** is casual and a little playful, like a game talking, never like a form. The facts stay: prices, what is stuck
-  and what would fix it.
+  and what would fix it. Say each thing once, and leave out how the rules work underneath. If a number, a label or a
+  symbol already says it ("+$500", "Due in 10 days"), there is no sentence to go with it.
 - **When a command is refused,** the reason is shown in plain words.
-- **On a phone** cards sit at the foot of the screen and boards slide up over it. The speed is a single button, and the
-  menu is on the noticeboard. Drag to look around, pinch to zoom, twist to turn.
+- **On a phone** cards sit at the foot of the screen and boards slide up over it. The speed is a single button
+  under the zoom, and the menu is on the noticeboard. Drag to look around, pinch to zoom, twist to turn.
 - **On touch screens** the first tap marks a block and a button confirms, so nobody builds by accident. Buttons
   should be big enough for a thumb.
 - **Charts** never rely on colour alone.
@@ -494,6 +505,7 @@ Settled with Luke. Ask before going against one.
 
 | Question | Decision |
 |---|---|
+| How do loans work? | One debt with daily interest, paid back by hand like in RollerCoaster Tycoon. A credit score sets the rate and the limit. This replaced separate loans with a flat fee, which gave no reason to pay early. Taking a share of sales was tried and dropped: too much was moving on the bank's board, and it made little sense for a town. |
 | Who assigns jobs? | Residents apply on their own. The player can override. |
 | Do months match the real calendar? | Real names, but only a few days each. |
 | Do structures have their own bank accounts? | No, only ledgers. This replaces the business and income taxes in the original idea. |

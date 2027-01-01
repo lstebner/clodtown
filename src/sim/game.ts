@@ -1,6 +1,6 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
 import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
-import { borrow, canBorrow, isBehind } from './bank';
+import { borrow, canBorrow, isBehind, newBank, payBank } from './bank';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
 import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { salvage, saleQuote, sellGoods, stopSale, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
@@ -26,7 +26,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     unlocked: [...START_UNLOCKED], crops: [...START_CROPS], perks: [], taken: [], waitingStars: [], blueprints: 0, offers: [], goalsDone: [], level: 1, peakPop: 4, flow: { in: 0, out: 0 }, orders: [],
     market: Object.fromEntries(ALL_GOODS.map((g) => [g, 1])) as Record<Good, number>,
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
-    streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, loans: [],
+    streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, bank: newBank(),
     stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0, earned: 0, spent: 0, goods: 0 },
     counted: { cash: 0, goods: 0 }, best: null, asked: [],
   };
@@ -300,18 +300,18 @@ export function apply(s: GameState, cmd: Command): Result {
       return OK;
     }
     case 'borrow': {
-      if (isBehind(s)) return no('Catch up on missed payments first.');
+      if (isBehind(s)) return no('Pay off what is overdue first.');
       if (!(cmd.amount >= 100)) return no('The smallest loan is $100.');
-      if (cmd.amount > canBorrow(s)) return no("That is over the town's limit. It grows with population and rating.");
+      if (cmd.amount > canBorrow(s)) return no("That is over the town's limit. It grows with your credit score and population.");
       borrow(s, Math.round(cmd.amount));
       return OK;
     }
     case 'repay': {
-      const l = s.loans.find((q) => q.id === cmd.id);
-      if (!l) return no('That loan is already paid.');
-      if (s.cash < l.left) return no(`You need $${Math.ceil(l.left - s.cash)} more to pay it off.`);
-      earn(s, -l.left); s.loans = s.loans.filter((q) => q !== l);
-      log(s, `A $${l.amount} loan is paid off.`, 'good');
+      const pay = Math.min(s.bank.owed, Math.round(cmd.amount));
+      if (!s.bank.owed) return no("You don't owe the bank a thing.");
+      if (!(pay > 0)) return no('Pick an amount to pay back.');
+      if (s.cash < pay) return no(`You need $${Math.ceil(pay - s.cash)} more to pay that.`);
+      payBank(s, pay);
       return OK;
     }
     case 'openLine': case 'buildStop': case 'joinLine': case 'leaveLine': case 'demolishStop': case 'closeLine': case 'renameLine': case 'setCars': case 'setLoop': case 'setFare':
@@ -371,9 +371,9 @@ export function tick(s: GameState, emit: Emit = () => {}) {
   updateArrivals(s);
 }
 
-/** Version 2 made lumber a requirement and added loans. */
+/** Version 2 made lumber a requirement. */
 function migrate1(s: GameState) {
-  s.version = 2; s.loans = [];
+  s.version = 2;
   for (const x of Object.values(s.structures)) { x.lumberDue = 0; x.upgrading = false; }
   if (s.keep.lumber === DEFAULT_KEEP) s.keep.lumber = LUMBER_KEEP;
   // The Timber Trade card became a reward for the first sales goal.
@@ -448,6 +448,17 @@ function migrate8(s: GameState) {
   for (const o of s.offers) if (o.cards.length > HAND) o.cards = trimHand(o.cards);
 }
 
+/** Version 10 turned separate loans with a flat fee into one debt with daily interest. The fee for the time still to come is dropped. */
+function migrate9(s: GameState) {
+  s.version = 10; s.bank = newBank();
+  const old = s as GameState & { loans?: { left: number; daily: number; behind: number }[] }, loans = old.loans ?? [];
+  if (loans.length) {
+    const sum = Math.ceil(loans.reduce((n, l) => n + l.left, 0) / 1.1), days = Math.max(...loans.map((l) => Math.ceil(l.left / l.daily)));
+    Object.assign(s.bank, { owed: sum, peak: sum, due: s.time + days * DAY });
+  }
+  delete old.loans;
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -472,6 +483,7 @@ export class Game {
       if (s?.version === 6) migrate6(s);
       if (s?.version === 7) migrate7(s);
       if (s?.version === 8) migrate8(s);
+      if (s?.version === 9) migrate9(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

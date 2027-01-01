@@ -51,13 +51,13 @@ function Dial() {
     {(w === 'rain' || w === 'storm') && <path d="M20 37l-3 7M29 37l-3 7M38 37l-3 7" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" />}{w === 'storm' && <path d="M31 30l-6 9h5l-2 8 8-11h-5l3-6z" fill="#ffd24a" />}{w === 'snow' && <path d="M19 41h.1M28 45h.1M37 41h.1M33 38h.1" stroke="#fff" stroke-width="5" stroke-linecap="round" />}
     <ellipse cx="30" cy="60" rx="34" ry="14" fill={`color-mix(in srgb, ${calendar(s.time).season === 'winter' ? '#e8f1f3' : '#62a846'}, #16264a ${Math.round(n * 45)}%)`} /></svg>;
 }
-/** Money and the time. It leads to the bank. */
+/** Money and the time. */
 export function Puck() {
-  const s = useUi().game.state, c = calendar(s.time), behind = isBehind(s);
-  return <button class="puck glass" onClick={() => openBoard('bank')} aria-expanded={ui.board === 'bank'} title={`The bank. ${WEATHER[s.weather]}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{s.loans.length > 0 && <small class="owes">owes {money(owed(s))}</small>}</span>{behind && <i class="badge">!</i>}</button>;
+  const s = useUi().game.state, c = calendar(s.time);
+  return <div class="puck glass" title={`${WEATHER[s.weather]}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{owed(s) > 0 && <small class="owes">owes {money(owed(s))}</small>}</span></div>;
 }
 
-const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
+const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge === '!' ? `${label}, needs attention` : badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
 /** Everything that isn't on the map itself. */
 export function Knobs() {
   const s = useUi().game.state, plans = s.offers.length ? 0 : toChoose();
@@ -65,6 +65,7 @@ export function Knobs() {
     <Knob icon="people" label="People" on={ui.board === 'people'} go={() => openBoard('people')} />
     <Knob icon="trade" label="Trade" on={ui.board === 'trade'} badge={s.orders.filter((o) => !o.accepted).length} go={() => openBoard('trade')} />
     <Knob icon="plans" label="Plans" badge={plans > ui.putOff ? plans : 0} go={() => set({ dialog: 'plans' })} />
+    <Knob icon="bank" label="Bank" on={ui.board === 'bank'} badge={isBehind(s) ? '!' : 0} go={() => openBoard('bank')} />
     {!isPhone() && <Knob icon="menu" label="Menu" go={() => set({ dialog: 'menu' })} />}
   </div>;
 }

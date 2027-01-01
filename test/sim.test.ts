@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, CARD, SAVE_VERSION, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
+import { ALL_GOODS, BANK, creditGain, creditLimit, interestOn, interestRate, CARD, SAVE_VERSION, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
 import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
@@ -195,26 +195,99 @@ describe('lumber', () => {
 });
 
 describe('bank', () => {
-  it('lends up to a limit and collects it back over a season', () => {
-    const g = new Game(createState(1)), s = g.state;
-    expect(g.dispatch({ type: 'borrow', amount: 50000 }).ok).toBe(false);
-    expect(g.dispatch({ type: 'borrow', amount: 1000 }).ok).toBe(true);
+  const town = () => { const g = new Game(createState(1)); return { g, s: g.state }; };
+  const borrow = (g: Game, amount: number) => g.dispatch({ type: 'borrow', amount }).ok, repay = (g: Game, amount: number) => g.dispatch({ type: 'repay', amount }).ok;
+  it('lends up to a limit, and adds interest every midnight', () => {
+    const { g, s } = town();
+    expect(borrow(g, 50000)).toBe(false);
+    expect(borrow(g, 1000)).toBe(true);
     expect(s.cash).toBe(6500);
-    expect(owed(s)).toBe(1100);
-    g.step(6 * DAY);
-    expect(owed(s)).toBe(1100 - 6 * 92);
-    g.step(6 * DAY);
-    expect(s.loans).toHaveLength(0);
+    expect(owed(s)).toBe(1000);
+    const first = interestOn(s, 1000);
+    g.step(DAY);
+    expect(owed(s)).toBe(1000 + first);
+    g.step(DAY);
+    expect(owed(s)).toBe(1000 + first + interestOn(s, 1000 + first));
   });
-  it('carries missed payments over, blocks new loans, then recovers', () => {
-    const g = new Game(createState(1)), s = g.state;
-    g.dispatch({ type: 'borrow', amount: 1000 });
-    s.cash = 90; g.step(DAY);
+  it('adds new loans to the same debt, and moves the due date by how much was added', () => {
+    const { g, s } = town();
+    borrow(g, 1000); g.step(6 * DAY);
+    const before = owed(s), due = s.bank.due;
+    borrow(g, 100);
+    expect(owed(s)).toBe(before + 100);
+    expect(s.bank.due).toBeGreaterThan(due);
+    expect(s.bank.due - due).toBeLessThan(DAY);
+  });
+  it('never takes money by itself, and warns before the due date', () => {
+    const { g, s } = town(), heard: string[] = [];
+    g.on((e) => { if (e.type === 'toast') heard.push(e.text); });
+    borrow(g, 1000); const due = s.bank.due;
+    let before = s.cash; g.step(1); expect(s.cash).toBe(before);
+    for (let day = 0; day < 14; day++) { before = owed(s); g.step(DAY); expect(owed(s)).toBeGreaterThan(before); }
+    expect(s.bank.due).toBe(due);
+    expect(heard.filter((x) => x.includes('due in two days'))).toHaveLength(1);
+    expect(heard.filter((x) => x.includes('overdue'))).toHaveLength(1);
+  });
+  it('stops adding interest a season after the due date', () => {
+    const { g, s } = town();
+    borrow(g, 1000); g.step(25 * DAY);
+    const most = owed(s);
+    expect(most).toBeLessThan(2200);
+    g.step(3 * DAY);
+    expect(owed(s)).toBe(most);
+  });
+  it('raises the credit score for paying early, more the sooner it is, and then lends more for less', () => {
+    const after = (days: number) => { const { g, s } = town(); borrow(g, 1000); g.step(days * DAY); s.cash = 9000; repay(g, 9000); expect(owed(s)).toBe(0); return s; };
+    const fresh = town().s, soon = after(1), later = after(8);
+    expect(later.bank.credit).toBeGreaterThan(fresh.bank.credit);
+    expect(soon.bank.credit).toBeGreaterThan(later.bank.credit);
+    expect(soon.cash).toBeGreaterThan(later.cash);
+    expect(interestRate(soon)).toBeLessThan(interestRate(fresh));
+    expect(creditLimit(soon)).toBeGreaterThan(creditLimit(fresh));
+  });
+  it('lends a new town a little, and about $20,000 once it has a great rating', () => {
+    const { s } = town(), at = (credit: number) => { s.bank.credit = credit; return creditLimit(s); };
+    expect(at(BANK.credit)).toBeGreaterThan(1500);
+    expect(at(BANK.credit)).toBeLessThan(3000);
+    expect(at(85)).toBeGreaterThan(18000);
+    expect(at(85)).toBeLessThan(23000);
+  });
+  it('gives nothing for borrowing and paying back on the same day', () => {
+    const { g, s } = town(), { credit } = s.bank;
+    for (let i = 0; i < 5; i++) { borrow(g, 2000); repay(g, 2000); }
+    expect(s.bank.credit).toBe(credit);
+    // A small loan kept overnight doesn't vouch for a big one that wasn't.
+    borrow(g, 100); g.step(DAY); const gain = creditGain(s); borrow(g, 1900);
+    expect(creditGain(s)).toBeLessThanOrEqual(gain);
+  });
+  it('takes part of the debt, and never more than is owed', () => {
+    const { g, s } = town();
+    expect(repay(g, 100)).toBe(false);
+    borrow(g, 1000);
+    expect(repay(g, 400)).toBe(true);
+    expect(owed(s)).toBe(600);
+    expect(repay(g, 99999)).toBe(true);
+    expect(s.cash).toBe(5500);
+  });
+  it('marks a late town down, and lends no more until it has paid', () => {
+    const { g, s } = town();
+    borrow(g, 1000); g.step(13 * DAY);
     expect(isBehind(s)).toBe(true);
-    expect(owed(s)).toBeGreaterThan(1000);
-    expect(g.dispatch({ type: 'borrow', amount: 500 }).ok).toBe(false);
-    s.cash = 5000; g.step(DAY);
+    expect(s.bank.credit).toBeLessThan(BANK.credit);
+    expect(borrow(g, 500)).toBe(false);
+    const { credit } = s.bank;
+    s.cash = 9000; repay(g, 9000);
     expect(isBehind(s)).toBe(false);
+    expect(s.bank.credit).toBe(credit);
+    expect(borrow(g, 500)).toBe(true);
+  });
+  it('turns the loans in a version 9 save into one debt', () => {
+    const s = JSON.parse(town().g.save()); s.version = 9; delete s.bank;
+    s.loans = [{ id: 1, amount: 1000, left: 1100, daily: 92, behind: 0 }, { id: 2, amount: 500, left: 275, daily: 46, behind: 46 }];
+    const g = Game.load(JSON.stringify(s))!;
+    expect(owed(g.state)).toBe(1250);
+    expect(isBehind(g.state)).toBe(false);
+    expect('loans' in g.state).toBe(false);
   });
   it('offers credit before a grant', () => {
     const g = new Game(createState(1)), s = g.state;
@@ -226,11 +299,11 @@ describe('bank', () => {
 
 it('upgrades saves from version 1', () => {
   const s = JSON.parse(play(1, 8).save());
-  s.version = 1; delete s.loans; delete s.level; delete s.peakPop; delete s.stats.upgrades; s.taken.push('b-timber'); s.offers = [{ id: 1, reason: 'x', cards: ['b-timber', 'p-walk'] }];
+  s.version = 1; delete s.bank; delete s.level; delete s.peakPop; delete s.stats.upgrades; s.taken.push('b-timber'); s.offers = [{ id: 1, reason: 'x', cards: ['b-timber', 'p-walk'] }];
   for (const x of Object.values<any>(s.structures)) { delete x.lumberDue; delete x.upgrading; }
   const g = Game.load(JSON.stringify(s))!;
   g.step(2 * DAY);
-  expect(g.state).toMatchObject({ version: SAVE_VERSION, loans: [] });
+  expect(g.state).toMatchObject({ version: SAVE_VERSION, bank: { owed: 0 } });
   expect(g.state.offers[0].cards).toHaveLength(2);
   expect(g.state.offers[0].cards).toContain('p-walk');
   expect(g.state.offers[0].cards.every((id) => CARD[id])).toBe(true);
