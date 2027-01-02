@@ -35,7 +35,7 @@ type Dye = { wall?: string; trim?: string; burnt?: boolean };
 const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
 const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
 interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[]; /** Smoke and embers, each rising from a point on the building. */ fx: { mesh: T.Mesh; x: number; y: number; z: number; smoke: boolean }[]; glow?: T.Mesh; /** Over the roof while somebody inside is working on an idea. */ bulb?: T.Mesh }
-interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string; /** Which way a cut-out faces: 1 as drawn, -1 mirrored, and between the two while it flips over. */ flip?: number }
+interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string; /** How far a cut-out is turned to the camera. It is 1, except while it turns over. */ flip?: number }
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
@@ -627,15 +627,18 @@ export class PaperScene {
       m.position.set(q.x, c.kind === 'balloon' ? 11 + Math.sin(now * 0.0007) * 0.7 : 0.03, q.z);
     }
   }
-  /** The Rainbow Cow is a cut-out like the people. She plods along, and flips over like a page when she turns back the other way. */
+  /** The Rainbow Cow is a cut-out like the people. She plods along, and turns over like a page to show another side of herself. */
   private drawCow(c: Scene, ease: number, now: number) {
     const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, 0.9, ease);
-    q.mesh ??= this.mesh(this.fold('cow', (m) => m.cut('cow', 0, 0, 0, 1.7)).cut, this.m.cut, this.scene)!;
-    // She is drawn facing right. Walking straight towards the camera or away from it, she stays as she was.
-    const right = Math.sin(q.turn - this.view.turn), way = Math.abs(right) > 0.15 ? Math.sign(right) : Math.sign(q.flip ?? 1), step = isPaused() ? 0 : Math.sin(now * 0.005), size = Math.max(1.25, 150 / this.view.unit);
-    q.flip = q.flip === undefined ? way : q.flip + (way - q.flip) * ease;
+    // Coming towards the camera she is seen from the front, and going away from behind. She is drawn facing right, and mirrored to go left.
+    const a = q.turn - this.view.turn, to = Math.cos(a), was = q.key?.split(' ')[0], far = was === 'front' || was === 'back' ? 0.62 : 0.78;
+    const want = to > far ? 'front' : to < -far ? 'back' : Math.sin(a) > 0 ? 'side' : 'side left', fold = (k: string) => this.fold(`cow-${k}`, (m) => m.cut(`cow-${k}`, 0, 0, 0, 1.7)).cut!;
+    q.key ??= want; q.mesh ??= this.mesh(fold(q.key.split(' ')[0]), this.m.cut, this.scene)!;
+    q.flip = (q.flip ?? 1) + ((q.key === want ? 1 : -0.4) - (q.flip ?? 1)) * ease;
+    if (q.key !== want && q.flip < 0.08) { q.key = want; q.mesh.geometry = fold(want.split(' ')[0]); }
+    const step = isPaused() ? 0 : Math.sin(now * 0.005), size = Math.max(1.25, 150 / this.view.unit);
     q.mesh.position.set(q.x, 0.03 + Math.abs(step) * 0.08, q.z); q.mesh.rotation.set(-0.3, this.view.turn, step * 0.045, 'YXZ');
-    q.mesh.scale.set(size * (Math.abs(q.flip) < 0.05 ? 0.05 * way : q.flip), size, size);
+    q.mesh.scale.set(size * Math.max(0.05, q.flip) * (q.key === 'side left' ? -1 : 1), size, size);
   }
   private highlight(s: GameState) {
     const at = (m: T.Mesh, c: number, r: number, w = 1, h = 1) => { m.visible = true; m.position.set((c + w / 2) * PITCH, 0, (r + h / 2) * PITCH); m.scale.set((w * PITCH - 2.1) / 7.9, 1, (h * PITCH - 2.1) / 7.9); };

@@ -579,7 +579,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
   quality by itself, a step at a time.
 - Portholes are drawn one a frame, in a corner of the same canvas, and copied out before the main picture is drawn over
   them. They come round less often on a device that can't keep up.
-- People, trees and the Rainbow Cow are flat, so the camera can only turn and tilt so far. Her cut-out is the same drawing as the logo (`Cow.tsx`).
+- People, trees and the Rainbow Cow are flat, so the camera can only turn and tilt so far. She is drawn from the side, the front and
+  behind, shows whichever suits the way she is heading, and turns over like a page in between. Her side is the same drawing as the logo (`Cow.tsx`).
 - Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
   Planes come and go over the street, to stay clear of the buildings next door.
 

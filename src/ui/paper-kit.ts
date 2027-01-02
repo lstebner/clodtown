@@ -1,6 +1,6 @@
 /** The papercraft look: colours, cut-out drawings, the two paper materials, and a builder that folds card into models.
     Units: a block is PITCH wide, and y is up. Nothing here knows about the town. */
-import { COW_CELL, paintCow } from './Cow';
+import { cowCell, paintCow, type CowView } from './Cow';
 import { NOTABLE_IDS, notablePieces } from './notables';
 import * as T from 'three';
 import { PITCH } from './paper-size';
@@ -148,8 +148,13 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
   const stars = shirts.length * 2, path = (d: string) => (p: Path) => p.addPath(new Path2D(d));
   NOTABLE_IDS.forEach((id, i) => { for (const back of [0, 1]) draw({ x: 4 + (stars + (i % STAR_ROW)) * px, y: top + (Math.floor(i / STAR_ROW) + back * 4) * py }, px, py, notablePieces(id, !!back).map(([c, d]) => [c, path(d)]), 3); });
   // The Rainbow Cow has the space to the right of them.
-  const cow = { x: 8 + (stars + STAR_ROW) * px, y: top }; g.save(); g.translate(cow.x, cow.y); paintCow(g); g.restore(); cells.cow = cell(cow, COW_CELL.w, COW_CELL.h);
-  if (top + 8 * py > SHEET || cow.x + COW_CELL.w > SHEET || NOTABLE_IDS.length > STAR_ROW * 4) throw new Error('The cut-out sheet is full');
+  const beside = 8 + (stars + STAR_ROW) * px;
+  for (const [view, dx, dy] of [['side', 0, 0], ['front', 0, 242], ['back', 248, 242]] as [CowView, number, number][]) {
+    const { w, h } = cowCell(view), at = { x: beside + dx, y: top + dy };
+    if (at.x + w > SHEET || at.y + h > SHEET) throw new Error('No room for the cow');
+    g.save(); g.translate(at.x, at.y); paintCow(g, view); g.restore(); cells[`cow-${view}`] = cell(at, w, h);
+  }
+  if (top + 8 * py > SHEET || NOTABLE_IDS.length > STAR_ROW * 4) throw new Error('The cut-out sheet is full');
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
   return { texture, cells, people: { first: cell({ x: 4, y: top }, px, py), across: shirts.length, stars } };
