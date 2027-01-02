@@ -12,9 +12,11 @@ export const TURBINES = [[-1.7, -2, 5.4], [1.7, -1.5, 4.8], [-1.9, 1, 4], [1.6, 
 export const foldRotor = (m: Model) => { for (let i = 0; i < 3; i++) { const a = HALF + (i * Math.PI * 2) / 3; m.box(Math.cos(a) * 0.75, Math.sin(a) * 0.75 - 0.12, 0, 1.4, 0.24, 0.05, C.white, { rz: a, plain: true }).box(Math.cos(a) * 1.32, Math.sin(a) * 1.32 - 0.12, 0.01, 0.2, 0.24, 0.05, C.red, { rz: a, plain: true }); } m.ball(0, 0, 0.04, 0.17, C.yellow); };
 /** The middle of the go-kart track: how far it reaches each way from its centre, which is at z. */
 export const KART = { x: 2.05, d: 1.35, z: 0.75 };
+/** The pools at the hot springs: where each one is, and how wide. */
+export const SPRINGS = [[-1.55, 1.05, 1.15], [1.6, 0.35, 0.95], [1.45, 2.3, 0.72]] as const;
 type Recipe = (m: Model, level: number, variant: number) => void;
 /** Places where people stay in sight. */
-export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo'];
+export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo', 'springs'];
 const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
 
 // ---- parts that several buildings share
@@ -159,6 +161,31 @@ const RECIPES: Record<string, Recipe> = {
     // A tin as big as a shed, so nobody has to ask what they make.
     m.cyl(-1.7, Y, 2.15, 0.62, 0.62, 1.15, C.metal, { seg: 16 }).cyl(-1.7, Y + 0.22, 2.15, 0.65, 0.65, 0.7, C.red, { seg: 16 }).cyl(-1.7, Y + 1.15, 2.15, 0.56, 0.56, 0.06, '#e3eaee', { seg: 16 }).cut('fish', -1.7, Y + 0.33, 2.84, 0.5);
     for (let i = 0; i < 3 + lv; i++) m.cyl(0.9 + (i % 3) * 0.72 + (i > 2 ? 0.36 : 0), Y + (i > 2 ? 0.42 : 0), 2.25, 0.3, 0.3, 0.42, pick(i, C.metal, C.yellow, C.red), { seg: 12 });
+  },
+  // A way into a heap of rock, and a wheel that winds things up out of it. `v` is what they are digging for.
+  mine(m, lv, v) {
+    const ore = pick(v, '#aaa6b0', '#d27a3e', '#3fc2ae'), lump = (x: number, y: number, z: number, r: number, c: string) => m.cyl(x, y, z, r * 0.55, r, r * 1.1, c, { seg: 5 });
+    for (const [x, z, r, h] of [[-1.5, -1.5, 1.7, 2.5], [0.2, -1.9, 1.5, 2], [-2.3, -0.3, 0.9, 1.1], [-0.1, -0.6, 0.9, 1.3]]) m.cyl(x, Y, z, r * 0.45, r, h, pick(Math.round(r * 10), '#8c8894', '#9d98a2', '#817c8a'), { seg: 7 });
+    m.box(-1.2, Y, -0.05, 1.5, 1.6, 0.5, C.dark); for (const q of [-1.95, -0.45]) m.box(q, Y, 0.28, 0.22, 1.75, 0.22, C.wood); m.box(-1.2, Y + 1.7, 0.28, 2, 0.24, 0.26, C.wood).sign('mine', -1.2, Y + 1.95, 0.42, 0.8, { most: 2.2 }).ball(-0.25, Y + 1.5, 0.45, 0.13, '#fff2c4', 1.2);
+    // Rails, and trucks heaped with it.
+    for (const q of [-1.5, -0.9]) m.box(q, Y, 1.6, 0.08, 0.1, 2.6, C.metal, { plain: true }); for (let i = 0; i < 6; i++) m.box(-1.2, Y, 0.55 + i * 0.44, 0.95, 0.05, 0.14, C.wood, { plain: true });
+    for (let i = 0; i < Math.min(2, lv); i++) { const z = 2.1 - i * 1.15; m.box(-1.2, Y + 0.18, z, 0.95, 0.5, 0.85, C.red); for (const [a, b, r] of [[-0.2, 0.1, 0.34], [0.2, -0.1, 0.32], [0, 0.2, 0.26]]) lump(-1.2 + a, Y + 0.6, z + b, r, ore); }
+    // The winding tower.
+    const h = 3.1 + lv * 0.5, t = 1.9; for (const a of [-0.55, 0.55]) for (const b of [-1, 1]) m.box(t + a * 0.75, Y, -1.3 + b * 0.45, 0.14, h, 0.14, C.wood, { rz: -a * 0.14 }); for (const y of [0.35, 0.68]) m.box(t, Y + h * y, -1.3, 1.1, 0.12, 1, C.wood);
+    m.put(new T.TorusGeometry(0.5, 0.09, 6, 16).translate(t, Y + h + 0.3, -1.3), C.dark).box(t, Y + h + 0.25, -1.3, 0.9, 0.08, 0.08, C.dark, { plain: true }).box(t, Y + h - 0.15, -1.3, 0.08, 0.9, 0.08, C.dark, { plain: true });
+    m.walls(t, Y, -1.3, 1.7, 1.2, 1.5, C.brick).gable(t, Y + 1.2, -1.3, 2, 0.6, 1.8, C.brick, C.slate, true).door(t, Y, -0.55, C.dark, 0.6, 0.9);
+    for (let i = 0; i < 2 + lv * 2; i++) lump(0.9 + (i % 3) * 0.72, Y + (i > 2 ? 0.4 : 0), 1.3 + (i % 2) * 0.55 - (i > 2 ? 0.1 : 0), 0.45, ore);
+    if (v === 2) m.cut('gem', 1.6, Y + 0.85, 1.75, 0.75); if (lv > 2) m.cut('star', t, Y + h + 0.85, -1.3, 0.75);
+  },
+  gnomery(m, lv) {
+    works(m, 'gnomery', C.sage, C.red, lv, { stacks: 0 });
+    for (let i = 0; i < 3 + lv; i++) m.cut('gnome', -0.1 + i * (2.9 / (2 + lv)), Y, 2 + (i % 2) * 0.55, 0.95 + (i % 3) * 0.12); m.cut('gnome', 0, Y + 3.25, -0.6, 1.3 + lv * 0.15);
+  },
+  smith(m, lv) {
+    works(m, 'smith', C.brick, '#a8552a', lv, { stacks: 1 });
+    // The pot is real. Nobody has a big enough stove.
+    m.cyl(1.5, Y, 2, 0.9, 0.78, 1, '#d27a3e', { seg: 16 }).cyl(1.5, Y + 1, 2, 0.95, 0.95, 0.12, '#b9652f', { seg: 16 }).cyl(1.5, Y + 1.09, 2, 0.78, 0.78, 0.05, '#6d3616', { seg: 16 }).box(2.6, Y + 0.75, 2, 0.9, 0.14, 0.2, C.dark);
+    for (let i = 0; i < 1 + lv; i++) m.cyl(-2.6 + i * 0.68, Y, 2.35, 0.28, 0.24, 0.42, i % 2 ? '#e08c50' : '#c9703a', { seg: 12 });
   },
   winery(m, lv) { m.walls(-0.4, Y, -0.9, 4.8, 2.6, 3.8, C.cream).gable(-0.4, Y + 2.6, -0.9, 5.3, 1.5, 4.2, C.cream, C.plum, true).door(-0.4, Y, 1, C.plum, 1.3, 1.6).sign('winery', -0.4, Y + 1.75, 1.12, 0.8, { most: 3 }); for (const x of [-2.1, 1.3]) m.win(x, Y + 1.2, 1, 0.8, 1); for (let i = 0; i < lv + 1; i++) m.cyl(2.5, Y, -2.3 + i * 1.15, 0.5, 0.5, 2.4, C.metal).dome(2.5, Y + 2.4, -2.3 + i * 1.15, 0.5, C.metal, 0.6); for (let i = 0; i < 3; i++) m.cyl(-2.4 + i * 0.75, Y, 2.3, 0.3, 0.3, 0.8, C.wood, { seg: 10 }); },
 
@@ -342,6 +369,11 @@ const RECIPES: Record<string, Recipe> = {
     m.cyl(2.3, Y, 2.3, 0.5, 0.5, 0.12, C.plum).cyl(2.3, Y + 0.1, 2.3, 0.14, 0.14, 1.1, C.kraft, { seg: 8 }).cyl(2.3, Y + 1.2, 2.3, 0.55, 0.55, 0.12, C.plum).cut('cat2', 2.3, Y + 1.3, 2.3, 0.95);
     parasol(m, -2, 2.35, C.plum); if (lv > 2) { parasol(m, -0.5, 2.5, C.pink); m.cut('cat', 0.9, Y, 2.7, 0.9); }
   },
+  jeweler(m, lv) {
+    const s = shop(m, 'jeweler', C.white, C.navy, { w: 4.4, h: 2.6, awning: C.navy }); if (lv > 1) tower(m, 0, -1, 3.6, 2.8, lv - 1, 1.5, C.white, C.navy, 3, s.roof);
+    const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.box(0, y, -0.7, 1.5, 0.3, 0.7, C.yellow).cut('gem', 0, y + 0.25, -0.7, 1.7 + lv * 0.15, { glow: 0.5 });
+    m.box(0, Y, 2.15, 1, 0.02, 1.7, C.red, { plain: true }); for (const q of [-0.7, 0.7]) for (const z of [1.5, 2.8]) m.cyl(q, Y, z, 0.05, 0.1, 0.8, C.yellow, { seg: 6 }).ball(q, Y + 0.85, z, 0.1, C.yellow); hedge(m, [-2.2, 2.2], 2.4, 0.7);
+  },
   chocolatier(m, lv) { const s = shop(m, 'chocolatier', '#8a5a40', C.yellow, { w: 4.6, h: 2.5, awning: C.pink }); if (lv > 1) tower(m, 0, -1, 3.8, 2.8, lv - 1, 1.5, '#9a6a4e', C.yellow, 3, s.roof); const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.box(0, y, -1, 2, 0.75, 1.4, C.red).box(0, y, -1, 0.3, 0.8, 1.45, C.yellow, { plain: true }).box(0, y, -1, 2.05, 0.8, 0.3, C.yellow, { plain: true }).cut('heart', 0, y + 0.7, -1, 1.3); m.cut('flowers', -2.2, Y, 2.3, 0.7).cut('flowers', 2.2, Y, 2.3, 0.7); },
   department(m, lv) { const top = tower(m, 0, -0.8, 5.7, 4.4, 3 + lv, 1.5, C.cream, C.navy, 5); m.door(0, Y, 1.4, C.navy, 1.8, 1.3); for (const x of [-1.9, 1.9]) m.win(x, Y + 0.75, 1.4, 1.5, 1, 0, { lit: true }); m.awning(0, Y + 1.35, 1.4, 5.7, C.navy).sign('department', 0, top - 0.25, 1.75, 1.15, { most: 5.4 }); for (const x of [-2.3, 0, 2.3]) m.box(x, top, -1.5, 0.08, 1.7, 0.08, C.dark).shape([[0, 0], [1, -0.3], [0, -0.6]], x, top + 1.7, -1.5, 0.05, pick(x + 3, C.red, C.yellow, C.teal)); },
   winebar(m, lv) { const top = tower(m, 0, -0.9, 4.8, 3.9, 2 + lv, 1.55, '#8a5560', C.cream, 4); m.door(0, Y, 1.05, C.yellow, 1, 1.35).sign('winebar', 0, top + 1.3, 0.9, 1, { most: 4.4 }); for (const x of [-1.5, 1.5]) { m.box(x, top - 0.3, 0.85, 0.1, 1.7, 0.1, C.dark); parasol(m, x, -1.5, pick(x + 2, C.red, C.cream), top); } m.bulbs(0, top + 0.5, 1.1, 4.8, 9).cut('bush', 0, top, -2.2, 0.9); hedge(m, [-2.4, 2.4], 2.3, 0.8); },
@@ -479,6 +511,19 @@ const RECIPES: Record<string, Recipe> = {
     for (const [x, z, c] of [[0.95, 1.1, C.yellow], [-2.6, 1.3, C.red]] as const) parasol(m, x, z, c);
     for (const [i, x] of [1.25, 1.95].entries()) m.box(x, Y + 0.2, 2.3, 0.45, 0.08, 1.05, C.white).box(x, Y + 0.3, 1.9, 0.45, 0.3, 0.08, pick(i, C.teal, C.orange));
     m.palm(2.5, 0.4, 3.6).palm(-2.7, -2.6, 3.2).palm(-2.6, 2.6, 2.6).cut('flowers', 0.6, Y, 2.7, 0.6); if (lv > 2) { m.palm(1, -2.75, 3.4).bulbs(-0.9, Y + 1.75, 0.15, 3.2, 8); bunting(m, Y + 2, 2.6, 5); }
+  },
+  // Pools in the rock, each one hotter than the last. Guests sit in them: see drawPeople.
+  springs(m, lv) {
+    m.box(0, Y, 0, 6.1, 0.05, 6, '#8b8590', { plain: true });
+    m.walls(-1, Y, -2, 3.6, 1.7, 1.7, C.wood).gable(-1, Y + 1.7, -2, 4.2, 1, 2.3, C.wood, C.dark).door(-1, Y, -1.15, C.red, 0.8, 1.2).sign('springs', -1, Y + 1.5, -0.85, 0.85, { most: 3.4 }); for (const x of [-2.25, 0.25]) m.win(x, Y + 0.95, -1.15, 0.7, 0.6, 0, { lit: true });
+    if (lv > 1) m.walls(1.9, Y, -2.1, 1.7, 1.3, 1.5, C.wood).gable(1.9, Y + 1.3, -2.1, 2.1, 0.8, 1.9, C.wood, C.dark).win(1.9, Y + 0.75, -1.35, 0.7, 0.5, 0, { lit: true });
+    SPRINGS.forEach(([x, z, r], k) => {
+      m.cyl(x, Y, z, r + 0.16, r + 0.3, 0.16, C.sand, { seg: 14 }).cyl(x, Y + 0.12, z, r, r, 0.06, pick(k, '#6fd0d8', '#58bfd0', '#8adfd6'), { seg: 14, glow: 0.35 });
+      for (let i = 0; i < 9; i++) { const a = i * 0.7 + k, q = 0.2 + ((i * 7 + k) % 5) * 0.035; m.cyl(x + Math.cos(a) * (r + 0.24), Y, z + Math.sin(a) * (r + 0.24), q * 0.6, q, q * 1.3, i % 2 ? '#a19ca6' : '#87828d', { seg: 5 }); }
+      m.cut('smoke', x + r * 0.4, Y + 0.35, z - r * 0.5, 1 + k * 0.15, { sway: 0.14 });
+    });
+    for (const [x, z] of [[2.8, -0.9], [-2.85, -0.7], [0.3, 2.85]]) m.box(x, Y, z, 0.28, 0.5, 0.28, C.metal).box(x, Y + 0.5, z, 0.42, 0.3, 0.42, '#fff2c4', { glow: 1 }).box(x, Y + 0.8, z, 0.56, 0.12, 0.56, C.metal);
+    m.tree(-2.7, -2.8, 2.9, 'pine'); if (lv > 2) { m.tree(2.8, -2.9, 2.6, 'pine').bulbs(-1, Y + 1.75, -0.8, 4, 9); hedge(m, [-2.8, 2.8], 2.8, 0.6); }
   },
   // Planes land from the right along z = 1.9, in front of the terminal where they can be seen.
   airport(m, lv) {

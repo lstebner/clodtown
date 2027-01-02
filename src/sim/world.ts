@@ -37,9 +37,10 @@ export function meetKin(towns: GameState[]) {
 // ---- buying one
 /** Islands the world hasn't got yet, in the order they are listed. */
 export const islandsForSale = (first: GameState) => Object.entries(ISLANDS).filter(([id, q]) => q.price && !townsOf(first).some((s) => (s.island ?? 'home') === id)).map(([id, q]) => ({ id, ...q }));
-/** Everything that comes with a climate the world didn't have before. */
+/** Everything that comes with an island the world didn't have before. */
 export function learnClimate(s: GameState, island: string) {
-  for (const p of PLANS) if (p.isle && p.isle === ISLANDS[island].climate) {
+  const { climate, brings } = ISLANDS[island];
+  for (const p of PLANS) if (p.isle === 'any' || (p.isle && p.isle === climate) || brings?.includes(p.id)) {
     for (const u of p.unlock ?? []) if (!s.unlocked.includes(u)) s.unlocked.push(u);
     for (const g of p.crop ?? []) if (!s.crops.includes(g)) s.crops.push(g);
   }

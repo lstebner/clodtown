@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   CAMPAIGNS, COMBOS, CROPS, DAY, GOODS, LEVEL_PRICE, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, PAINTS,
-  addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, cropsFor, shipSize, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, upgradeNews, upgradeQuote, upgradeTime,
+  addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, cropsFor, digsFor, huntOf, shipSize, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, upgradeNews, upgradeQuote, upgradeTime,
   type Good, type LineKind, type Structure,
 } from '../sim';
 import { PAINT, paintable, shirt } from './theme';
@@ -23,6 +23,7 @@ function actsOf(x: Structure): [Act, string, IconName][] {
   const d = defOf(x), open = isBuilt(x), out: [Act, string, IconName][] = [['look', open ? 'Inside' : 'Progress', 'look']];
   if (open && d.jobs) out.push(['staff', 'Staff', 'staff']);
   if (open && x.farm) out.push(['crop', 'Crop', 'crop']);
+  if (open && digsFor(st(), d).length > 1) out.push(['dig', 'Dig for', 'dig']);
   if (open && d.campaigns) out.push(['ads', 'Adverts', 'ads']);
   if (open && isPriced(x)) out.push(['price', d.beds ? 'Rent' : 'Price', 'price']);
   if (canGrow(x) || (isCamp(x) && !x.upgrading)) out.push(['grow', isCamp(x) ? 'Homes' : 'Upgrade', 'grow']);
@@ -56,6 +57,13 @@ function Crop({ x }: { x: Structure }) {
     <p class="hint">Switching clears the field and the barn!</p>
   </>;
 }
+function Dig({ x }: { x: Structure }) {
+  const now = huntOf(x)!.good;
+  return <>
+    <div class="crops" role="group" aria-label="Dig for">{digsFor(st(), defOf(x)).map(({ good: g }) => <button key={g} aria-pressed={now === g} onClick={() => { if (now !== g) send({ type: 'setDig', id: x.id, good: g }); }}><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</button>)}</div>
+    <p class="hint">Switching clears out the shed!</p>
+  </>;
+}
 function Adverts({ x }: { x: Structure }) {
   const s = st();
   return <>{[null, ...CAMPAIGNS].map((c) => { const on = (x.campaign ?? null) === (c?.id ?? null), small = !!c && c.level > x.level;
@@ -71,7 +79,7 @@ function Grow({ x }: { x: Structure }) {
   return <>
     <h3>What level {x.level + 1} adds</h3>
     <ul class="gains">
-      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.port ? `A ship that carries ${shipSize({ ...x, level: x.level + 1 })} goods instead of ${shipSize(x)}` : d.boats ? 'Another boat, and bigger catches' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${LINES[d.line.by].one}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
+      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.port ? `A ship that carries ${shipSize({ ...x, level: x.level + 1 })} goods instead of ${shipSize(x)}` : d.boats ? 'Another boat, and bigger catches' : d.digs ? 'Bigger loads, and more room to keep them' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${LINES[d.line.by].one}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
       {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%</li> : d.venue ? <li>Happier guests</li> : d.rooms ? <li>Rooms cost {Math.round(LEVEL_PRICE * 100)}% more a night</li> : null}
       {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
     </ul>
@@ -155,7 +163,7 @@ export function Card({ at, by = 'above', title, aside, cls = '', children }: { a
   </div>;
 }
 
-const BODY: Record<Act, (q: { x: Structure }) => ComponentChildren> = { look: Look, staff: Staff, price: Price, crop: Crop, ads: Adverts, grow: Grow, paint: Paints, remove: Remove,
+const BODY: Record<Act, (q: { x: Structure }) => ComponentChildren> = { look: Look, staff: Staff, price: Price, crop: Crop, dig: Dig, ads: Adverts, grow: Grow, paint: Paints, remove: Remove,
   name: ({ x }) => <NameField value={x.name} label="Name" save={(name) => send({ type: 'rename', id: x.id, name })} /> };
 /** Plays the ring's opening backwards on a copy of it, because the real one goes at once, whatever it was that closed it. */
 function leave(ring: HTMLElement, spot: () => { x: number; y: number } | null) {

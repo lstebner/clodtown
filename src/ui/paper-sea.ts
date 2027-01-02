@@ -29,7 +29,8 @@ export function foldCoast(m: Model, s: GameState, wild: (open: boolean) => strin
   m.box(x, -1.35, z, w + 2.4, 0.3, d + 2.4, C.kraft).box(x, -1.05, z, w + 1.6, 0.2, d + 1.6, C.white).box(x, -0.86, z, w, SEA.y + 0.86, d, '#a9cbe2', { glow: MARK.water, plain: true });
   lay(m, coast(s, 7.6, 3.4, 5), SEA.y - 0.06, SEA.y + 0.035, '#e6f5fb', MARK.water);
   lay(m, coast(s, 3.5, 2, 11), SEA.y, SEA.y + 0.07, '#ffffff');
-  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, C.sand);
+  // The sand round a volcano is black.
+  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, islandOf(s).climate === 'volcanic' ? '#77717c' : C.sand);
   // Where the forest runs down to the beach, its edge is ragged. Along a road there is only sand.
   for (const [n, at] of [[cols, (i: number) => [c0 + i, r0, 0, -1]], [cols, (i: number) => [c0 + i, r0 + rows - 1, 0, 1]], [rows, (i: number) => [c0, r0 + i, -1, 0]], [rows, (i: number) => [c0 + cols - 1, r0 + i, 1, 0]]] as [number, (i: number) => number[]][]) for (let i = 0; i < n; i++) {
     const [c, r, a, b] = at(i), roll = dice((c + 40) * 91 + (r + 40) * 53 + a * 7 + b), px = (c + 0.5 + a / 2) * PITCH, pz = (r + 0.5 + b / 2) * PITCH, along = (u: number, out: number): Spot => [px + a * out - b * u, pz + b * out + a * u];

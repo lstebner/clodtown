@@ -58,6 +58,12 @@ export const islandOf = (s: GameState): Island => ISLANDS[s.island ?? 'home'];
 export const seasonAt = (s: GameState, t = s.time): Season => (islandOf(s).climate === 'tropical' ? 'summer' : seasonOf(t));
 /** Crops a building could grow on this island, whether or not the town knows them yet. */
 export const cropsFor = (s: GameState, d: StructureDef) => d.crops?.filter((g) => growsIn(g, islandOf(s).climate)) ?? [];
+/** Whether an island has the climate for a building. Blueprints are shared, so a town can know one that it has no use for. */
+export const worksHere = (s: GameState, d: StructureDef) => !d.climate || d.climate === islandOf(s).climate;
+/** What there is to dig up in this town. */
+export const digsFor = (s: GameState, d: StructureDef) => d.digs?.filter((q) => !q.climate || q.climate === islandOf(s).climate) ?? [];
+/** What a place sends its boats or its miners out for. */
+export const huntOf = (x: Structure) => { const d = defOf(x); return d.boats ?? d.digs?.find((q) => q.good === x.dig) ?? d.digs?.[0]; };
 /** Whether a block is on the island, rather than out at sea. */
 export const inMap = (s: GameState, c: number, r: number) => { const q = islandOf(s); return c >= q.c0 && r >= q.r0 && c < q.c0 + q.cols && r < q.r0 + q.rows; };
 /** Which way the sea is from a block on the coast, as a step of one block, or null inland. A corner looks south first, then west. */
@@ -296,6 +302,8 @@ export function place(s: GameState, id: string, c: number, r: number): Structure
     today: { in: 0, out: 0, goods: 0, visits: 0 }, last: { in: 0, out: 0, goods: 0, visits: 0 }, total: 0,
     ...(crop ? { farm: { crop, phase: 'till' as const, progress: 0, harvests: 0, compost: false } } : {}),
     ...(d.campaigns ? { campaign: 'flyers' } : {}),
+    // Whatever can't be found anywhere else, if there is any.
+    ...(d.digs ? { dig: (digsFor(s, d).find((q) => q.climate) ?? d.digs[0]).good } : {}),
   };
   s.structures[x.id] = x;
   s.rev++;

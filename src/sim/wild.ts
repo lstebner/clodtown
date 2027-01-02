@@ -1,8 +1,8 @@
 /** Lakes and mountains that were here before the town: where they lie, what they do for the blocks beside them, and getting rid of them. */
 import { LANDFORMS, LANDFORM_SIZE } from './config';
-import { LAKE_NAMES, MOUNTAIN_NAMES, type District } from './data';
-import type { GameState, Landform, LandformKind } from './types';
-import { cell, cellPos, districtAt, districtLand, inMap, islandOf, pick, randInt, sample } from './util';
+import { LAKE_NAMES, MOUNTAIN_NAMES, type District, type StructureDef } from './data';
+import type { GameState, Landform, LandformKind, Structure } from './types';
+import { cell, cellPos, defOf, districtAt, districtLand, index, inMap, islandOf, pick, randInt, sample } from './util';
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const blocksOf = (s: GameState, d: District) => { const q = districtLand(s, d); return Array.from({ length: q.cols * q.rows }, (_, i) => cell(q.c0 + (i % q.cols), q.r0 + Math.floor(i / q.cols))); };
@@ -29,8 +29,10 @@ function passable(s: GameState, d: District, taken: Set<number>) {
  * alone, and have their own dice, so nothing else about a town depends on them.
  */
 export function layLand(s: GameState, districts = islandOf(s).districts.map((d) => d.id)): Landform[] {
+  const fixed = islandOf(s).wild;
+  if (fixed) return fixed.map((w) => ({ ...w, cells: [...w.cells] }));
   const dice = { rng: (s.seed ^ 0x3ad0f21b) | 0 }, out: Landform[] = [], taken = new Set<number>(), { start: first } = islandOf(s);
-  const names = { lake: sample(dice, LAKE_NAMES, LAKE_NAMES.length), mountain: sample(dice, MOUNTAIN_NAMES, MOUNTAIN_NAMES.length) };
+  const names: Record<string, string[]> = { lake: sample(dice, LAKE_NAMES, LAKE_NAMES.length), mountain: sample(dice, MOUNTAIN_NAMES, MOUNTAIN_NAMES.length) };
   for (const d of islandOf(s).districts) {
     const home = !d.needs.length, kinds: LandformKind[] = ['lake', 'mountain'];
     if (!home) kinds.push(pick(dice, kinds));
@@ -82,6 +84,12 @@ function wildOf(s: GameState) {
 export const wildAt = (s: GameState, c: number, r: number): Landform | undefined => (inMap(s, c, r) ? wildOf(s).at.get(cell(c, r)) : undefined);
 /** What the lakes and mountains beside a block add to its looks. */
 export const viewAt = (s: GameState, c: number, r: number) => wildOf(s).looks.get(cell(c, r)) ?? 0;
+/** What to call the thing a building goes beside. Where the only mountain is a volcano, that. */
+export const besideWhat = (s: GameState, d: StructureDef) => (d.beside === 'mountain' && s.wild.length && s.wild.every((w) => w.kind === 'volcano') ? 'volcano' : d.beside);
+/** Whether a block has a mountain beside it, corners included, or a volcano if nothing else will do. `but` leaves one block of it out. */
+export const isBeside = (s: GameState, kind: 'mountain' | 'volcano', c: number, r: number, but = -1) => around(s, cell(c, r), true).some((i) => { const k = i === but ? undefined : wildOf(s).at.get(i)?.kind; return k === kind || (k === 'volcano' && kind === 'mountain'); });
+/** What would be left with nothing to dig under if a block of mountain went. */
+export const stranded = (s: GameState, c: number, r: number): Structure | undefined => index(s).structures.find((x) => { const b = defOf(x).beside; return !!b && !isBeside(s, b, x.c, x.r, cell(c, r)); });
 /** Drains or levels one block. Returns what it was part of, and whether that was the last of it. */
 export function clearWild(s: GameState, c: number, r: number): { was: Landform; gone: boolean } | null {
   const was = wildAt(s, c, r);

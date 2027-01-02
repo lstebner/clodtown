@@ -12,9 +12,9 @@ import { noteGuide } from './guide';
 import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
-import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, cropsFor, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf } from './util';
-import { clearWild, layLand, wildAt } from './wild';
+import type { Climate, Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
+import { cell, cellPos, clamp, cropsFor, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf, huntOf, digsFor } from './util';
+import { clearWild, layLand, wildAt, isBeside, besideWhat, stranded } from './wild';
 import { islandsForSale, learnClimate, lend, meetKin, packWorld, sail, townsOf, unpackWorld, welcome } from './world';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled', island = 'home', time = 7 * 60): GameState {
@@ -84,11 +84,18 @@ function split(s: GameState, full: number, site?: Structure): Quote {
 export function buildWait(s: GameState, def: string): string | null {
   const d = STRUCTURES[def], name = d.name.toLowerCase();
   if (d.only && index(s).structures.some((x) => x.def === def)) return `A town can only have one ${name}.`;
-  if (d.climate && d.climate !== islandOf(s).climate) return `A ${name} only works in the tropics.`;
-  return d.crops && !cropsFor(s, d).length ? `It's too warm here for a ${name}.` : null;
+  if (d.climate && d.climate !== islandOf(s).climate) return d.climate === 'tropical' ? `A ${name} only works in the tropics.` : `${d.name} only work beside a volcano.`;
+  if (!d.crops) return null;
+  const grows = cropsFor(s, d);
+  return !grows.length ? `${BAD_SOIL[islandOf(s).climate]} for a ${name}.` : !grows.some((g) => s.crops.includes(g)) ? `Nothing you know for a ${name} will grow here.` : null;
 }
 /** Why a building can't go on a particular block, or null if it can. */
-export const siteWait = (s: GameState, def: string, c: number, r: number) => (STRUCTURES[def].coast && !onCoast(s, c, r) ? `A ${STRUCTURES[def].name.toLowerCase()} has to be by the sea.` : null);
+export function siteWait(s: GameState, def: string, c: number, r: number): string | null {
+  const d = STRUCTURES[def], it = d.name.endsWith('s') ? `${d.name} have` : `A ${d.name.toLowerCase()} has`;
+  return d.coast && !onCoast(s, c, r) ? `${it} to be by the sea.` : d.beside && !isBeside(s, d.beside, c, r) ? `${it} to be beside a ${besideWhat(s, d)}.` : null;
+}
+/** Why some crops won't do here. */
+const BAD_SOIL: Record<Climate, string> = { mild: "It's too cold here", tropical: "It's too warm here", volcanic: 'The soil here is all ash, which is no good' };
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
@@ -170,7 +177,11 @@ export function apply(s: GameState, cmd: Command): Result {
     case 'clearLand': {
       if (!isOpen(s, cmd.c, cmd.r)) return no("The town doesn't have the rights to that land.");
       const cost = clearCost(s, cmd.c, cmd.r);
-      if (!wildAt(s, cmd.c, cmd.r)) return no('There is nothing to clear there.');
+      const wild = wildAt(s, cmd.c, cmd.r);
+      if (!wild) return no('There is nothing to clear there.');
+      if (wild.kind === 'volcano') return no(`${wild.name} isn't going anywhere.`);
+      const digging = stranded(s, cmd.c, cmd.r);
+      if (digging) return no(`${digging.name} is still digging under there.`);
       if (s.cash < cost) return short(s, cost);
       const { was, gone } = clearWild(s, cmd.c, cmd.r)!;
       earn(s, -cost);
@@ -240,12 +251,21 @@ export function apply(s: GameState, cmd: Command): Result {
     }
     case 'setCrop': {
       if (!x?.farm || !CROPS[cmd.crop] || !defOf(x).crops!.includes(cmd.crop) || !s.crops.includes(cmd.crop)) return no("That farm can't grow this.");
-      if (!cropsFor(s, defOf(x)).includes(cmd.crop)) return no(CROPS[cmd.crop]!.climate ? `${GOODS[cmd.crop].name[0].toUpperCase()}${GOODS[cmd.crop].name.slice(1)} only grow in the tropics.` : "It's too warm here for that.");
+      if (!cropsFor(s, defOf(x)).includes(cmd.crop)) return no(CROPS[cmd.crop]!.climate ? `${GOODS[cmd.crop].name[0].toUpperCase()}${GOODS[cmd.crop].name.slice(1)} only grow in the tropics.` : `${BAD_SOIL[islandOf(s).climate]} for that.`);
       if (x.farm.crop === cmd.crop) return OK;
       // Per the design doc, changing crops destroys what is in progress. The barn is cleared too.
       delete x.stock[x.farm.crop];
       s.jobs = s.jobs.filter((j) => j.from !== x.id || j.loaded);
       x.farm = { crop: cmd.crop, phase: 'till', progress: 0, harvests: 0, compost: false };
+      return OK;
+    }
+    case 'setDig': {
+      if (!x || !digsFor(s, defOf(x)).some((q) => q.good === cmd.good)) return no("There's none of that down there.");
+      if (huntOf(x)!.good === cmd.good) return OK;
+      // As with crops, the shed is cleared out to make room.
+      delete x.stock[huntOf(x)!.good];
+      s.jobs = s.jobs.filter((j) => j.from !== x.id || j.loaded);
+      x.dig = cmd.good; x.progress = 0;
       return OK;
     }
     case 'setCampaign': {
@@ -537,6 +557,12 @@ function migrate15(s: GameState) {
   for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
 }
 
+/** Version 17 added what comes out of a mine. */
+function migrate16(s: GameState) {
+  s.version = 17;
+  for (const q of [s, ...(s.world?.isles ?? [])]) { q.version = 17; if (q.market) for (const g of ALL_GOODS) q.market[g] ??= 1; for (const g of ALL_GOODS) q.keep[g] ??= DEFAULT_KEEP; }
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -616,6 +642,7 @@ export class Game {
       if (s?.version === 13) migrate13(s);
       if (s?.version === 14) migrate14(s);
       if (s?.version === 15) migrate15(s);
+      if (s?.version === 16) migrate16(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

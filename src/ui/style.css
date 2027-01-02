@@ -287,7 +287,7 @@ figure.plot { margin: 0 0 14px; --s1: #007a52; --s2: #d0691e; } .plot figcaption
 .lot.ready { border-color: #fff; background: #d9f2c4; }
 .lot.wild { background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); border: 0; opacity: 1; color: #1f3d1fb0; text-align: center; }
 .lot.wild pre { font-size: calc(var(--u) * .1); line-height: 1.15; padding-top: calc(var(--u) * .12); text-align: left; padding-left: 10%; }
-.lot.wild.lake { background: color-mix(in srgb, #6fc0dc, var(--night) calc(var(--n) * .7)); color: #1d5b78; } .lot.wild.lake.frozen { background: color-mix(in srgb, #dcecf4, var(--night) calc(var(--n) * .7)); } .lot.wild.mountain { background: color-mix(in srgb, #aaa9b5, var(--night) calc(var(--n) * .7)); color: #3c3d50; }
+.lot.wild.lake { background: color-mix(in srgb, #6fc0dc, var(--night) calc(var(--n) * .7)); color: #1d5b78; } .lot.wild.lake.frozen { background: color-mix(in srgb, #dcecf4, var(--night) calc(var(--n) * .7)); } .lot.wild.volcano { background: color-mix(in srgb, #7b7480, var(--night) calc(var(--n) * .7)); color: #ffc08a; } .lot.wild.mountain { background: color-mix(in srgb, #aaa9b5, var(--night) calc(var(--n) * .7)); color: #3c3d50; }
 .lot.buy span { position: absolute; inset: auto 0 6px; margin: auto; width: fit-content; background: #fff; color: var(--ink); padding: 0 7px; border-radius: 4px; font-weight: 700; }
 .night .lot:not(.ready) { color: #c4d1f0; }
 .tract { position: absolute; overflow: hidden; padding: 0; border: 3px dashed #ffffff80; border-radius: 10px; color: #1f3d1fb0; background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); }

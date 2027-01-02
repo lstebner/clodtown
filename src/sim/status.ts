@@ -11,7 +11,7 @@ import { cargoOf, cratesAt, shipWait } from './world';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
 import { cornerName, lineOf, transitWord } from './transit';
 import { landmarkDraw, powerPay, waterSupply } from './utilities';
-import { bedsOf, islandOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings } from './util';
+import { bedsOf, islandOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings, huntOf } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -80,6 +80,11 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (dockFull(x)) return st('warn', 'full', `No room for another catch. ${whyNoTruck(s)}`);
     if (stormBound(s, x)) return st('idle', 'boats in', 'Too rough out there. The boats are staying in until the storm passes.');
     return duty ? st('good', `fishing ${pc}`, `Boats are out after ${what}, ${pc}`) : st('idle', 'boats in', 'Boats are tied up until the morning shift');
+  }
+  if (d.digs) {
+    const what = GOODS[huntOf(x)!.good].name, pc = `${Math.floor(x.progress)}%`;
+    if (dockFull(x)) return st('warn', 'full', `No room for another load. ${whyNoTruck(s)}`);
+    return duty ? st('good', `digging ${pc}`, `Digging for ${what}, ${pc}`) : st('idle', 'off shift', 'All quiet down there until the morning shift');
   }
   if (d.port) {
     const v = x.ship, wait = shipWait(s, x), far = v ? s.kin?.names[v.to] ?? 'the other island' : '', h = v ? Math.max(1, Math.ceil((v.due - s.time) / 60)) : 0, n = v ? cargoOf(v) : 0;

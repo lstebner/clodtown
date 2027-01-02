@@ -2,7 +2,8 @@ export type Good =
   | 'strawberry' | 'corn' | 'pumpkin' | 'agave' | 'apple' | 'timber' | 'mushroom' | 'wool'
   | 'wheat' | 'potato' | 'carrot' | 'rice' | 'fish' | 'melon' | 'saffron' | 'grape' | 'coffee' | 'cocoa' | 'orange' | 'avocado' | 'banana' | 'peach' | 'almond' | 'maple' | 'olive'
   | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins'
-  | 'pineapple' | 'coconut';
+  | 'pineapple' | 'coconut'
+  | 'stone' | 'gnome' | 'copper' | 'pots' | 'gem';
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
@@ -10,12 +11,12 @@ export type Tag =
   | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow';
-/** What the weather is like all year. Mild has four seasons, and the tropics have one. */
-export type Climate = 'mild' | 'tropical';
+/** What the weather is like all year. Mild has four seasons, and the tropics have one. A volcano has the same four, with a lot more mist. */
+export type Climate = 'mild' | 'tropical' | 'volcanic';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
 /** What was here before the town. */
-export type LandformKind = 'lake' | 'mountain';
+export type LandformKind = 'lake' | 'mountain' | 'volcano';
 /** `cells` are the blocks it still covers. */
 export interface Landform { kind: LandformKind; name: string; cells: number[] }
 export type Mood = 'good' | 'bad' | 'meh';
@@ -74,6 +75,8 @@ export interface Structure {
   today: Ledger; last: Ledger; total: number;
   /** At a cargo port: goods waiting to be shipped out. What has come in is in `stock`. */
   crates?: Stock;
+  /** What a mine is digging for. */
+  dig?: Good;
   ship?: Voyage;
 }
 /** A cargo port's ship. port: at home. out: on its way there. there: at the other island. back: on its way home. */
@@ -309,6 +312,7 @@ export type Command =
   | { type: 'setPrice'; id: number; price: number }
   | { type: 'setSlots'; id: number; slots: number }
   | { type: 'setCrop'; id: number; crop: Good }
+  | { type: 'setDig'; id: number; good: Good }
   | { type: 'setCampaign'; id: number; campaign: string | null }
   | { type: 'rename'; id: number; name: string }
   | { type: 'paint'; id: number; part: PaintPart; /** Null goes back to what it came with. */ colour: Paint | null }

@@ -14,7 +14,7 @@ export const planTitle = (p: PlanDef) => (p.transit ? { bus: 'Buses', subway: 'S
 /** Why a blueprint can't be chosen yet, leaving aside whether the town has one to choose. Null if it can. */
 export function planWait(s: GameState, id: string): string | null {
   const p = PLAN[id];
-  if (p.isle) return 'Comes with an island in the tropics.';
+  if (p.isle) return 'Comes with another island.';
   if (p.free) return `Comes with level ${p.level}.`;
   const before = p.after ? PLAN[p.after] : undefined, early = s.level < (p.level ?? 0);
   if (before && !isKnown(s, before)) return `Needs ${planTitle(before)} first${early ? `, and level ${p.level}` : ''}.`;

@@ -7,6 +7,7 @@ import { Pay, money, st } from './bits';
 
 export function Forest({ c, r }: { c: number; r: number }) {
   const s = st(), cost = landCost(s), w = wildAt(s, c, r), at = () => onScreen({ x: c + 0.5, y: r + 0.5 });
+  if (w?.kind === 'volcano') return <Card at={at} title={w.name}><p>She rumbles a bit, but she means well. You can't flatten this one.</p></Card>;
   if (w) return <Card at={at} title={w.name}>
     <p>{w.kind === 'lake' ? 'Waterfront property! Build around it, or pull the plug.' : 'What a view! Build around it, or bring in the dynamite.'}</p>
     <Pay cost={clearCost(s, c, r)} go={() => send({ type: 'clearLand', c, r })}>{w.kind === 'lake' ? 'Drain this block' : 'Flatten this block'}</Pay>

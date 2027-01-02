@@ -25,8 +25,10 @@ function nextWeather(s: GameState) {
     autumn: [['clear', 3], ['cloudy', 2.4], ['fog', 1.6], ['rain', 3], ['storm', 1]],
     winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
     tropical: [['clear', 7], ['cloudy', 1.5], ['rain', 2.5], ['storm', 0.8]],
+    volcanic: [['clear', 4], ['cloudy', 2], ['fog', 2.2], ['rain', 2], ['storm', 0.5]],
   };
-  const table = odds[islandOf(s).climate === 'tropical' ? 'tropical' : seasonOf(s.time)];
+  // Snow falls on a volcano like anywhere else. The rest of the year it mostly steams.
+  const { climate } = islandOf(s), season = seasonOf(s.time), table = odds[climate === 'mild' || (climate === 'volcanic' && season === 'winter') ? season : climate];
   let roll = rand(s) * table.reduce((n, [, w]) => n + w, 0);
   const was = s.weather;
   s.weather = table.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'clear';
@@ -210,8 +212,8 @@ function daily(s: GameState, emit: Emit) {
   menuNight(s, emit);
   for (const x of ix.structures) { x.last = x.today; x.today = { in: 0, out: 0, goods: 0, visits: 0 }; }
   for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];
-  // Until the town knows a crop from another climate, nobody asks what it costs.
-  if (first) for (const g of ALL_GOODS) if (!CROPS[g]?.climate || s.crops.includes(g)) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
+  // Until the town knows about something, nobody asks what it costs.
+  if (first) for (const g of ALL_GOODS) if ((!CROPS[g]?.climate || s.crops.includes(g)) && (!GOODS[g].after || s.unlocked.includes(GOODS[g].after))) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
 
   if (first) bankNight(s, emit);
   helpGuide(s, emit);

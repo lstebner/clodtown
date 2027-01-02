@@ -5,7 +5,7 @@ import { ingredientsOf, specialsAt } from './ideas';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
 import {
-  advance, along, clamp, deed, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isPort, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, deed, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isPort, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor, huntOf } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -35,7 +35,7 @@ export const stopSale = (s: GameState, g: Good) => { s.jobs = s.jobs.filter((j) 
 
 /** What a structure sends away. */
 export function outputOf(x: Structure): Good | null {
-  return x.farm ? x.farm.crop : defOf(x).recipe?.out ?? defOf(x).boats?.good ?? defOf(x).haul ?? null;
+  return x.farm ? x.farm.crop : defOf(x).recipe?.out ?? huntOf(x)?.good ?? defOf(x).haul ?? null;
 }
 /** What a structure wants delivered. Shops also want whatever goes into the inventions they sell. */
 export function inputsOf(s: GameState, x: Structure): Good[] {

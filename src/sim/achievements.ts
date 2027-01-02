@@ -2,7 +2,7 @@
 import { isCamp } from './camp';
 import { notables } from './cards';
 import { DAY } from './config';
-import { CARDS, COMBOS, CROPS, DISTRICTS, FOREIGN_TOWNS, PLANS, STRUCTURES, STRUCTURE_LIST, partsOf } from './data';
+import { CARDS, COMBOS, CROPS, DISTRICTS, FOREIGN_TOWNS, PLANS, STRUCTURE_LIST, partsOf } from './data';
 import { isKnown, planState } from './plans';
 import { crews } from './production';
 import { campaignsOn, fairHere, lineWait, visitorNews } from './travel';
@@ -25,6 +25,8 @@ function settled(f: (s: GameState) => number) {
   const last = new WeakMap<GameState, { rev: number; n: number }>();
   return (s: GameState) => { let q = last.get(s); if (q?.rev !== s.rev) last.set(s, q = { rev: s.rev, n: f(s) }); return q.n; };
 }
+/** What one town can have without another island. The rest can't all stand in one place, and mustn't be given away by a number. */
+const NEARBY = STRUCTURE_LIST.map((d) => d.id).filter((d) => !PLANS.some((p) => p.isle && p.unlock?.includes(d))), LOCAL_CROPS = (Object.keys(CROPS) as Good[]).filter((g) => !CROPS[g]!.climate);
 const built = (s: GameState) => index(s).structures.filter((x) => isBuilt(x) && !isCamp(x));
 const homes = (s: GameState) => built(s).filter((x) => defOf(x).beds);
 const residents = (s: GameState) => index(s).people.filter((p) => p.kind === 'resident');
@@ -72,8 +74,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'top', group: 'build', name: 'Third Time Lucky', text: 'Get any building to level 3.', now: (s) => +index(s).structures.some(isTop) },
   { id: 'sites', group: 'build', name: 'Busy Bees', text: 'Have six crews hard at work at once.', goal: 6, now: (s) => crews(s).active.length },
   { id: 'row', group: 'build', name: 'Rainbow Row', text: 'Line up five homes along a street, each painted a different colour.', goal: 5, now: rainbowRow },
-  { id: 'every', group: 'build', name: 'One of Everything', text: 'Have one of every building, all standing at once.', goal: STRUCTURE_LIST.length, now: settled((s) => new Set(built(s).filter((x) => !STRUCTURES[x.def].parts).map((x) => x.def)).size) },
-  { id: 'plans', group: 'build', name: 'Nothing Up Our Sleeve', text: 'Collect every blueprint.', goal: PLANS.length, now: (s) => PLANS.filter((p) => isKnown(s, p)).length },
+  { id: 'every', group: 'build', name: 'One of Everything', text: 'Have one of every building, all standing at once.', goal: NEARBY.length, now: settled((s) => new Set(built(s).filter((x) => NEARBY.includes(x.def)).map((x) => x.def)).size) },
+  { id: 'plans', group: 'build', name: 'Nothing Up Our Sleeve', text: 'Collect every blueprint.', goal: PLANS.filter((p) => !p.isle).length, now: (s) => PLANS.filter((p) => !p.isle && isKnown(s, p)).length },
   { id: 'dreamt', group: 'build', name: 'Two for One', text: 'Build a place that one of your residents dreamed up.', secret: (s) => !s.ideas?.pitch && !s.ideas?.pitched.length, now: (s) => +built(s).some((x) => defOf(x).parts) },
 
   { id: 'combos', group: 'near', name: 'Perfect Pairs', text: 'Find 5 combos.', goal: 5, now: (s) => s.combos.length },
@@ -83,7 +85,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'eyesores', group: 'near', name: 'Not in My Backyard', text: 'Have eight places with bad looks, none of them next to a home.', goal: 8, now: settled((s) => built(s).filter((x) => auraOf(x) < 0 && !neighbours(s, x.c, x.r).some((n) => defOf(n).beds)).length) },
   { id: 'view', group: 'near', name: 'Room with a View', text: 'Build a home beside a lake or mountain that was here before you.', now: (s) => +homes(s).some((x) => viewAt(s, x.c, x.r) > 0) },
 
-  { id: 'crops', group: 'work', name: 'A Bit of Everything', text: 'Bring in a harvest of every crop there is.', goal: Object.keys(CROPS).length, now: (s) => done(s, 'crop') },
+  { id: 'crops', group: 'work', name: 'A Bit of Everything', text: 'Bring in a harvest of every crop there is.', goal: LOCAL_CROPS.length, now: (s) => LOCAL_CROPS.filter((g) => s.deeds?.includes(`crop:${g}`)).length },
   { id: 'compost', group: 'work', name: 'Black Gold', text: 'Grow a crop in compost.', now: (s) => +index(s).structures.some((x) => x.farm?.compost) },
   { id: 'habit', group: 'work', name: 'Creature of Habit', text: 'Harvest the same crop ten times in a row on one farm.', goal: 10, now: (s) => most(index(s).structures, (x) => x.farm?.harvests ?? 0) },
   { id: 'towns', group: 'work', name: 'Pen Pals', text: 'Fill an order for every town that writes to you.', goal: FOREIGN_TOWNS.length, now: (s) => done(s, 'order') },

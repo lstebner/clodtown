@@ -96,6 +96,41 @@ function peak(m: Model, x: number, z: number, wide: number, high: number, roll: 
   band(rings[0], rings[1], '#e9eee0', MARK.grass); band(rings[1], rings[2], rock);
   rings[2].forEach((a, i) => face([a, top, rings[2][(i + 1) % n]], Array.from({ length: 3 }, () => [50, 50, 100, 100]), '#ffffff'));
 }
+/** The middle of a volcano, and how high its rim is. */
+export function craterOf(w: Landform): { x: number; y: number; z: number } {
+  const at = w.cells.map(cellPos), mid = (k: 'c' | 'r') => (at.reduce((n, q) => n + q[k], 0) / at.length + 0.5) * PITCH;
+  return { x: mid('c'), y: VENT, z: mid('r') };
+}
+const VENT = 7.6;
+/** One big cone over all of its blocks, with a bite out of the top and a glow inside. */
+export function foldVolcano(m: Model, w: Landform) {
+  const { x, z } = craterOf(w), n = 18, roll = dice(seedOf(w.cells[0], 7)), up = (k: number) => 0.5 + 0.5 * Math.sin(k * 2.4);
+  const rings = ([[8.3, -0.12, 0.05], [6.7, 1.15, 0.5], [4.9, 3.5, 0.7], [3.3, 6, 0.6], [2.35, VENT, 0.9], [1.75, VENT - 0.7, 0.5], [1.5, VENT - 1.3, 0]] as const).map(([wide, y, jag], k) => Array.from({ length: n }, (_, i) => {
+    const a = ((i + (k % 2) / 2) / n) * Math.PI * 2, ridge = k && k < 5 ? 1 + (i % 2 ? 0.055 : -0.055) : 1, q = wide * ridge * (k < 5 ? 0.97 + roll() * 0.05 : 1);
+    return new T.Vector3(x + Math.cos(a) * q, y + (k === 4 ? (up(i) - 0.5) * jag : (roll() - 0.5) * jag), z + Math.sin(a) * q);
+  }));
+  const face = (pts: T.Vector3[], c: string, glow = 0) => { const g = new T.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); m.put(g, c, glow); };
+  const shades = [['#857f6c', '#7b7664'], ['#756e78', '#6b6570'], ['#67606c', '#5d5763'], ['#585260', '#4f4957'], ['#b5532e', '#a04526'], ['#ff8a3c', '#ff7a2b']];
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = rings[k], b = rings[k + 1], c = shades[k][i % 2], glow = k < 4 ? 0 : k === 4 ? 0.5 : 1.4;
+    // Alternate rings are turned half a step, so the folds zigzag up the slope.
+    if (k % 2) { face([a[i], b[j], a[j]], c, glow); face([a[i], b[i], b[j]], c, glow); } else { face([a[i], b[i], a[j]], c, glow); face([a[j], b[i], b[j]], c, glow); }
+  }
+  m.cyl(x, VENT - 1.45, z, 1.55, 1.55, 0.2, '#ffa53a', { seg: n, glow: 1.6 });
+  // Old lava, which never got as far as the road. It only shows its colour after dark.
+  for (const [a, low] of [[1.15, 2.6], [1.95, 1.7], [0.35, 3.4]] as const) {
+    const at = (t: number) => { const y = VENT - 0.2 - t * (VENT - low), q = y > 6 ? 2.35 + ((VENT - y) / 1.6) * 0.95 : y > 3.5 ? 3.3 + ((6 - y) / 2.5) * 1.6 : 4.9 + ((3.5 - y) / 2.35) * 1.8, u = a + Math.sin(t * 5 + a * 3) * 0.07; return { u, q: q + 0.3, y: y + 0.12 }; };
+    for (let i = 0; i < 7; i++) {
+      const p = at(i / 7), q = at((i + 1) / 7), w0 = 0.34 - i * 0.02, w1 = i === 6 ? 0.05 : 0.34 - (i + 1) * 0.02, pt = (o: typeof p, side: number) => new T.Vector3(x + Math.cos(o.u) * o.q - Math.sin(o.u) * side, o.y, z + Math.sin(o.u) * o.q + Math.cos(o.u) * side);
+      face([pt(p, w0), pt(q, w1), pt(p, -w0)], '#f0703a', 0.9); face([pt(p, -w0), pt(q, w1), pt(q, -w1)], '#e0602c', 0.9);
+    }
+  }
+  // Pines and boulders in the corners, where the cone leaves room.
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const px = x + a * 7, pz = z + b * 7; m.tree(px, pz, 2.5 + roll() * 0.8, 'pine', -0.1);
+    for (let i = 0; i < 3; i++) { const q = 0.35 + roll() * 0.35; m.cyl(px - a * (roll() * 2.2) + a * 0.6, -0.12, pz + b * (0.4 - i * 0.8), q * 0.5, q, q, i % 2 ? '#6b6570' : '#857f8a', { seg: 5 }); }
+  }
+}
 const ROCK = ['#9a98a6', '#a8a2a4', '#8f95a8'];
 /** The part of a mountain that stands on one block. It leans on the parts beside it, so that together they make a range. */
 export function foldMountain(m: Model, w: Landform, c: number, r: number) {

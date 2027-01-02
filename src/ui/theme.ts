@@ -117,6 +117,31 @@ export const ART: Record<string, string> = {
   ___|_\__
  |_FISH__|=
  ~~||~~||~~`,
+  mine: art`
+    /\ _/\
+  _/==\===\
+ /  |##|   \
+ oo=|__|=ooo`,
+  gnomery: art`
+  _/\__/\_
+ | GNOMES |
+ |(=) /\  |
+ |____(")_|`,
+  smith: art`
+  (~)  ____
+  _||_/POTS\
+ |(U)(U)(U)|
+ |_________|`,
+  jeweler: art`
+  ___<*>___
+ | JEWELS  |
+ |<>|_ _|<>|
+ |__|_n_|__|`,
+  springs: art`
+  (  )  ( )
+ (~~~o) (~~)
+   ( ~~~~ )
+ (o~~)  ~~~`,
   cannery: art`
   (~)  ____
   _||_/TINS\
@@ -398,6 +423,7 @@ export const FLAMES = ['  ( ) (  )\n (  ) )( )\n )(^)(^^)(\n(^^^)(^^^^)', '  ) (
 export const GOOD_COLOR: Record<Good, string> = {
   strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', orange: '#ff9f1f', avocado: '#5c7d33', banana: '#f2d22e', peach: '#f79a72', almond: '#c08a55', maple: '#c4621d', olive: '#8a9440', pineapple: '#f0aa28', coconut: '#8b6242', timber: '#8a5a33',
   mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', tins: '#9db4c2', clothes: '#4d7fd6',
+  stone: '#a5a2ab', gnome: '#d8352f', copper: '#cf7a40', pots: '#b9652f', gem: '#3fc2ae',
 };
 export const SCENE: Record<SceneKind, string> = {
   busker: '♪ \\o/ ♪', cow: '        (__)\n /------(oo)\n/ |    |(..)\n* ||--||', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
@@ -410,6 +436,7 @@ export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloud
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
 /** Natural lakes and mountains on the classic map, two of each. */
 export const LAND_ART: Record<LandformKind, string[]> = {
+  volcano: ['   ( )\n  /\\_/\\\n / ~~  \\\n/   ~   \\', '    ( )\n  /\\_/\\\n /   ~ \\\n/  ~    \\'],
   lake: [' ~~   ~~~\n   ~~~  ~\n~~~  o>\n   ~~~  ~~', '~~~   ~~\n  ~~~~   ~\n ~   ~~~\n~~~~   ~~'],
   mountain: ['    /\\\n   /^^\\/\\\n  /    \\ \\\n /  /\\  \\ \\', '   /\\\n/\\/^^\\\n/ /    \\\n /  /\\  \\'],
 };

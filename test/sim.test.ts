@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, BANK, onCoast, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
+import { ALL_GOODS, BANK, siteWait, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
 import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
@@ -491,9 +491,11 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   s.cash = 1e8; s.level = 40; s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.slice(); s.rev++;
   s.districts = DISTRICTS.map((d) => d.id); s.owned = s.owned.map(() => true); s.rev++;
   // A quarter of the blocks are big housing; the rest cycle through everything else.
-  const rest = STRUCTURE_LIST.filter((d) => !d.beds && !d.climate), shore: string[] = []; let next = 0;
-  // Whatever needs the sea waits for the next block that has some.
-  const turn = (c: number, r: number): string => { if (onCoast(s, c, r) && shore.length) return shore.shift()!; const d = rest[next++ % rest.length]; if (!d.coast || onCoast(s, c, r)) return d.id; shore.push(d.id); return turn(c, r); };
+  const rest = STRUCTURE_LIST.filter((d) => !d.beds && !d.climate), late: string[] = []; let next = 0;
+  // All of the land is built on here, so there is a mountain to spare for a mine only if one block is kept back.
+  const peak = cell(5, 3); s.wild = [{ kind: 'mountain', name: 'Bump', cells: [peak] }]; s.owned[peak] = false; s.rev++;
+  // Whatever needs the sea or a mountain waits for the next block that has some.
+  const turn = (c: number, r: number): string => { const k = late.findIndex((d) => !siteWait(s, d, c, r)); if (k >= 0) return late.splice(k, 1)[0]; const d = rest[next++ % rest.length]; if (!(d.coast || d.beside) || !siteWait(s, d.id, c, r)) return d.id; late.push(d.id); return turn(c, r); };
   s.owned.forEach((_, i) => {
     const { c, r } = cellPos(i);
     g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : turn(c, r), c, r });

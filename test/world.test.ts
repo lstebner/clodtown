@@ -60,7 +60,7 @@ describe('buying an island', () => {
     g.first.cash = 200000;
     expect(g.dispatch({ type: 'buyIsland', island: 'tropical', name: 'x' }).ok).toBe(true);
     expect(g.first.cash).toBe(200000 - ISLANDS.tropical.price!);
-    expect(islandsForSale(g.first)).toEqual([]);
+    expect(islandsForSale(g.first).map((q) => q.id)).not.toContain('tropical');
     expect(g.dispatch({ type: 'buyIsland', island: 'tropical', name: 'again' }).ok).toBe(false);
   });
   it('goes there, with founders, and brings what only it can have', () => {

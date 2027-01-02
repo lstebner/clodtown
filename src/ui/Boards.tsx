@@ -113,7 +113,7 @@ function Imports() {
   const bare = [s, ...others].filter((q) => !portOf(q)).map((q) => q.town);
   const asked = Object.keys(s.shipIn ?? {}).length;
   return <section class="imports"><details><summary>Ship in from {others.length > 1 ? 'the other islands' : others[0].town}{asked > 0 && <small>{plural(asked, 'good')} on the list</small>}</summary>
-    {bare.length > 0 && <p class="status warn">{bare.length > 1 ? `Build a cargo port on both islands and goods can sail between them!` : `${bare[0]} needs a cargo port before anything can sail.`}</p>}
+    {bare.length > 0 && <p class="status warn">{bare.length > 1 ? `Build a cargo port on ${others.length > 1 ? 'two' : 'both'} islands and goods can sail between them!` : `${bare[0]} needs a cargo port before anything can sail.`}</p>}
     {rows.length > 0 && <><p class="hint">How many should we keep in stock here?</p>
       <div class="keeps">{rows.map((g) => { const n = s.shipIn?.[g] ?? 0, name = GOODS[g].name; return <div key={g} class={n ? 'on' : ''}><GoodPic of={g} size={26} /><b>{cap(name)}<small>{there(g)} over there</small></b><div class="keep"><Nudge label={`Ship in less ${name}`} disabled={n <= 0} tap={() => ask(g, n - 1)} hold={(by) => { ask(g, (s.shipIn?.[g] ?? 0) - by); return (s.shipIn?.[g] ?? 0) > 0; }}>-</Nudge><Count value={n} label={`Ship in ${name}`} save={(k) => ask(g, k)} /><Nudge label={`Ship in more ${name}`} tap={() => ask(g, n + 1)} hold={(by) => ask(g, (s.shipIn?.[g] ?? 0) + by).ok}>+</Nudge></div></div>; })}</div></>}
   </details></section>;

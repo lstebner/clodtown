@@ -1,5 +1,5 @@
 /** Which deck each building's card is in, and which card answers what people are saying. */
-import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, guideDefs, guideNow, guideShows, index, isBuilt, quote, theName, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
+import { buildWait, isKnown, worksHere, PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, guideDefs, guideNow, guideShows, index, isBuilt, quote, theName, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
 
 /** The dark colour is behind white writing. The pale one is behind the picture. */
 export const DECKS = {
@@ -74,11 +74,11 @@ export function answer(s: GameState, key: string): Answer {
   if (kind === 'transit') return s.transit?.open.length ? { transit: s.transit.open.at(-1)! } : { plan: 'buses' };
   const defs = kind === 'want' ? fits((d) => d.venue?.tag === rest) : NEEDS[key]?.() ?? [];
   // The best one the town can pay for now, or else the cheapest to save up for.
-  const known = defs.filter((d) => s.unlocked.includes(d.id)).sort((a, b) => a.cost - b.cost), pay = known.filter((d) => quote(s, d.id).cost <= s.cash);
+  const known = defs.filter((d) => s.unlocked.includes(d.id) && !buildWait(s, d.id)).sort((a, b) => a.cost - b.cost), pay = known.filter((d) => quote(s, d.id).cost <= s.cash);
   const best = kind === 'jobs' ? pay.sort((a, b) => b.jobs / b.cost - a.jobs / a.cost)[0] : pay.at(-1);
   if (known.length) return { card: (best ?? known[0]).id };
-  const plan = PLANS.find((p) => defs.some((d) => p.unlock?.includes(d.id)));
-  return plan ? { plan: plan.id } : null;
+  const plan = PLANS.find((p) => !p.isle && !isKnown(s, p) && defs.some((d) => p.unlock?.includes(d.id))), stuck = defs.find((d) => s.unlocked.includes(d.id) && worksHere(s, d));
+  return plan ? { plan: plan.id } : stuck ? { card: stuck.id } : null;
 }
 
 const SAYINGS: Record<string, string> = {

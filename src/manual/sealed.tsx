@@ -155,14 +155,14 @@ const Pairs = () => <>
   <p>Each shop has room for {word(IDEAS.perShop)} inventions, which sell for {more(IDEAS.price)} more than usual. A new one gets {word(IDEAS.trial)} days to catch on. If nobody orders it, off it goes.</p>
 </>;
 
-const ISLE = ISLANDS.tropical;
+const ISLE = ISLANDS.tropical, ASH = ISLANDS.volcanic;
 const Isles = () => <>
   <p class="lead">So that's what was past the bridge.</p>
   <p>Once your town is doing well, a <b>little boat</b> turns up under the zoom buttons. It opens the sea chart. Every island is on there, with its town drawn in miniature. Pick one and you're there.</p>
   <H>Buying one</H>
-  <p>{ISLE.name} costs <b>{money(ISLE.price!)}</b>. That's a lot of sandwiches, so save up, or sweet-talk the bank. For the money you get a pier, {word((ISLE.start.c1 - ISLE.start.c0 + 1) * (ISLE.start.r1 - ISLE.start.r0 + 1))} blocks ready to build on, four more founders and a town to name.</p>
+  <p>The cheapest is {ISLE.name}, at <b>{money(ISLE.price!)}</b>. {ASH.name} is <b>{money(ASH.price!)}</b>. That's a lot of sandwiches, so save up, or sweet-talk the bank. For the money you get a pier, {word((ISLE.start.c1 - ISLE.start.c0 + 1) * (ISLE.start.r1 - ISLE.start.r0 + 1))} blocks ready to build on, four more founders and a town to name.</p>
   <H>Small, and all yours</H>
-  <p>There are {ISLE.cols * ISLE.rows} blocks in all and no districts to buy. Clear the palms one block at a time, like anywhere else. With so little room, what you leave out matters as much as what you put in.</p>
+  <p>There are {ISLE.cols * ISLE.rows} blocks on one and {ASH.cols * ASH.rows} on the other, and no districts to buy. Clear them one block at a time, like anywhere else. With so little room, what you leave out matters as much as what you put in.</p>
   <H>Meanwhile, back home</H>
   <p>Every town carries on while you're away. People work, shops sell and fires start, whichever island you're looking at. If something goes wrong on another one, a message tells you where.</p>
   <Tip><p>Nothing crosses the water by itself. Your new town needs its own {S.fire.name}, its own {S.warehouse.name} and its own place to get dinner.</p></Tip>
@@ -185,9 +185,41 @@ const Tropics = () => { const all = (Object.keys(CROPS) as Good[]).filter((g) =>
   <div class="aside"><Pic def="resort" /><p>A {S.resort.name} has {S.resort.rooms} rooms at {money(S.resort.roomPrice!)} a night, right over the water. Word gets round, so it also brings {list(S.resort.landmark!.map((k) => more(k)))} more visitors at levels one, two and three. It needs a block by the sea, and you can only have one.</p></div>
   <Tip><p>Rain in the tropics is short and loud. Your crops love it. The ferry doesn't mind either.</p></Tip>
 </>; };
+const MINE = S.mine.digs!, dug = (g: Good) => MINE.find((q) => q.good === g)!, goodName = (g: Good) => <span class="good-name"><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</span>;
+const Mines = () => <>
+  <p>Mountains are good for more than the view.</p>
+  <div class="aside"><Pic def="mine" /><p>A {S.mine.name} goes on a block <b>beside a mountain</b>. Corners count. It costs {money(S.mine.cost)}, needs {word(S.mine.jobs)} people, and never runs out.</p></div>
+  <H>What comes up</H>
+  <p>Stone, mostly. One load is {dug('stone').min} to {dug('stone').max} of it, at {money(GOODS.stone.price)} each. More miners means more loads, and a bigger mine means bigger ones. Weather makes no difference down there.</p>
+  <H>What to do with it</H>
+  <div class="aside"><Pic def="gnomery" /><p>The {S.gnomery.name} turns stone into <b>garden gnomes</b>, which sell for {money(GOODS.gnome.price)} each. Other towns can't get enough of them. Nobody has asked why.</p></div>
+  <H>Save your mountain</H>
+  <p>You can't flatten a mountain while a mine depends on it. If you flattened yours already, there's always another one further out.</p>
+  <Tip><p>A mine isn't pretty. Put it on the side of the mountain where nobody lives.</p></Tip>
+</>;
+const Ash = () => { const all = (Object.keys(CROPS) as Good[]).filter((g) => growsIn(g, 'volcanic')); return <>
+  <p>{ASH.wild![0].name} has been about to go off for three hundred years. Everybody has stopped worrying.</p>
+  <H>Living beside her</H>
+  <p>She takes up {word(ASH.wild![0].cells.length)} blocks in the middle and isn't for moving. In return you get a wonderful view, and somewhere to dig on every side.</p>
+  <H>What grows in ash</H>
+  <p>{cap(list(all.map((g) => GOODS[g].name)))}. That's the lot. There are four seasons, as at home, and a good deal of mist.</p>
+  <H>A nice long soak</H>
+  <div class="aside"><Pic def="springs" /><p>{S.springs.name} cost {money(S.springs.cost)} and have to be right beside the volcano. They bring {list(S.springs.landmark!.map((k) => more(k)))} more visitors at levels one, two and three, stay open all winter, and cheer up any resident who climbs in. One to a town.</p></div>
+  <Tip><p>There's no timber here. Ship in some lumber before you plan anything big.</p></Tip>
+</>; };
+const Ore = () => <>
+  <p>A {S.mine.name} on {ASH.name} can dig for three things. Pick one from the buttons round the mine.</p>
+  <Table cls="small crops" head={['Dig for', 'Sells for', 'In one load']} rows={MINE.map((q) => [goodName(q.good), money(GOODS[q.good].price), `${q.min} to ${q.max}`])} />
+  <p>Changing your mind clears out the shed, so send the trucks round first.</p>
+  <H>Pots and pans</H>
+  <div class="aside"><Pic def="smith" /><p>The {S.smith.name} hammers copper into <b>copper pots</b>, worth {money(GOODS.pots.price)} each. You can build one on any island, if you don't mind shipping the copper.</p></div>
+  <H>Something for the weekend</H>
+  <div class="aside"><Pic def="jeweler" /><p>A {S.jeweler.name} sells gems to people with money, at {money(S.jeweler.venue!.price)} a visit. Your biggest town has the most of those, so that's the one to put it in.</p></div>
+  <Tip><p>Gems are small. A shipload of them goes a very long way.</p></Tip>
+</>;
 const Cargo = () => <>
   <p>Goods stay on the island they were made on, unless you put them on a ship.</p>
-  <div class="aside"><Pic def="port" /><p>Build a {S.port.name} on <b>both</b> islands. Each costs {money(S.port.cost)}, needs a block by the sea, and comes with its own ship. At level one it holds {S.port.port} goods.</p></div>
+  <div class="aside"><Pic def="port" /><p>Build a {S.port.name} at <b>both ends</b>. Each costs {money(S.port.cost)}, needs a block by the sea, and comes with its own ship. At level one it holds {S.port.port} goods.</p></div>
   <H>Asking for something</H>
   <Steps>{[
     <><b>Go to the town that needs it</b>, and open Trade.</>,
@@ -213,8 +245,11 @@ export const SEALED: PageDef[] = [
   { id: 'top', part: 'sealed', title: 'At the top', body: Top },
   { id: 'combos', part: 'sealed', title: 'Combos', body: Combos },
   { id: 'pairs', part: 'sealed', title: 'Two places in one', body: Pairs, when: (k) => k.mixes },
+  { id: 'mines', part: 'sealed', title: 'Mines', body: Mines, when: has('mine') },
   { id: 'isles', part: 'sealed', title: 'Another island', body: Isles, when: has('port') },
   { id: 'share', part: 'sealed', title: 'One big family', body: Share, when: has('port') },
-  { id: 'tropics', part: 'sealed', title: 'Life in the tropics', body: Tropics, when: has('port') },
+  { id: 'tropics', part: 'sealed', title: 'Life in the tropics', body: Tropics, when: has('resort') },
   { id: 'cargo', part: 'sealed', title: 'Cargo ships', body: Cargo, when: has('port') },
+  { id: 'ash', part: 'sealed', title: 'Life on a volcano', body: Ash, when: has('springs') },
+  { id: 'ore', part: 'sealed', title: 'Copper and gems', body: Ore, when: has('springs') },
 ];

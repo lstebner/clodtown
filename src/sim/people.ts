@@ -8,7 +8,8 @@ import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visit
 import type { Category, Emit, GameState, Good, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
-  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonAt, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf } from './util';
+  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonAt, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf, worksHere,
+} from './util';
 
 /** Nobody misses these until the town can build them. */
 const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza']);
@@ -301,7 +302,7 @@ function decideVisitor(s: GameState, p: Person) {
   if (x) return go(s, p, x.id, 'visit');
   p.wants.shift();
   const exists = index(s).venues.some((v) => suits(defOf(v).venue!, want) && isBuilt(v));
-  const locked = !s.unlocked.some((d) => { const v = STRUCTURES[d].venue; return v && suits(v, want); });
+  const locked = !s.unlocked.some((d) => { const v = STRUCTURES[d].venue; return v && worksHere(s, STRUCTURES[d]) && suits(v, want); });
   p.happiness = clamp(p.happiness - (locked ? 3 : 8), 0, 100);
   think(s, p, exists ? `Couldn't get ${TAG_NAMES[want]}. Closed, full or sold out.` : `I was hoping for ${TAG_NAMES[want]}.`, 'bad',
     `want-${want}`, exists ? `The town needs more places for ${TAG_NAMES[want]}.` : `Visitors are hoping for ${TAG_NAMES[want]}.`);

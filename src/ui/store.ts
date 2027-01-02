@@ -7,7 +7,7 @@ import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, 
 /** Screens that open over the map while the town carries on behind them. */
 export type Board = 'town' | 'people' | 'trade' | 'bank';
 /** What can be done with a building, as the buttons in the ring around it. */
-export type Act = 'look' | 'staff' | 'price' | 'crop' | 'ads' | 'grow' | 'paint' | 'name' | 'remove';
+export type Act = 'look' | 'staff' | 'price' | 'crop' | 'dig' | 'ads' | 'grow' | 'paint' | 'name' | 'remove';
 /** What can be seen about a person, as the buttons around their porthole. */
 export type Side = 'now' | 'mood' | 'life' | 'diary';
 export type Selection = { kind: 'structure' | 'person'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | null;
