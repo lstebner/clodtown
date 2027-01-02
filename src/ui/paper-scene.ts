@@ -10,7 +10,7 @@ import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { craterOf, foldLake, foldMountain, foldVolcano } from './paper-land';
 import { SEA, foldBoat, foldBridge, foldCoast, foldFerry, foldFreighter, foldLanding, foldPier, foldShip, foldWaves } from './paper-sea';
-import { PITCH, SIZE, TILT } from './paper-size';
+import { PITCH, SIZE, TILT, POSES, nextPose } from './paper-size';
 import { pride } from './vessels';
 import { KART, OPEN_AIR, POST, SLOPE, SPRINGS, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
@@ -30,6 +30,8 @@ const LIGHTS = {
 const SUNLIGHT: Record<Weather, number> = { clear: 1, cloudy: 0.62, fog: 0.66, rain: 0.42, storm: 0.26, snow: 0.6 };
 /** Picture quality, best first. It steps down by itself if the device can't keep up. */
 const QUALITY = [{ ratio: 2, shadow: 2048, every: 1 }, { ratio: 1.5, shadow: 2048, every: 1 }, { ratio: 1, shadow: 1024, every: 2 }, { ratio: 0.75, shadow: 1024, every: 4 }];
+/** How often the town moves on an ordinary screen. What `QUALITY` counts in refreshes is worked out from it. */
+const RATE = Math.min(60, POSES);
 
 type Dye = { wall?: string; trim?: string; burnt?: boolean };
 /** The colours a structure was given, and a name for them. Empty if it has the ones it came with. */
@@ -66,7 +68,7 @@ export class PaperScene {
   private people: T.InstancedMesh; private bikes: T.InstancedMesh; private extras = new T.Group(); private frames: Record<'on' | 'spot' | 'hover', T.Mesh>; private ring: T.Mesh;
   private fog = new T.Fog('#dfe7ea', 1e5, 2e5); private foggy = 0; private wisps: T.Mesh[] = []; private bow: { group: T.Group; arcs: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[]; grown: number; faded: number } | null = null;
   private weather: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private backdrop: { group: T.Group; sun: T.Mesh; moon: T.Mesh; clouds: T.Mesh[] } | null = null;
-  private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private busyUntil = 0; private low = 1; private snow = 0;
+  private game: unknown; private townKey = ''; private frameNo = 0; private last = performance.now(); private posed = 0; private due = 0; private shot = ''; private drew: 'pose' | 'move' | null = null; private busyUntil = 0; private low = 1; private snow = 0;
   private stops = new T.Group(); private stopsKey = ''; private lines = new T.Group(); private linesKey = ''; private dots: T.Object3D[] = [];
   private blimp: { group: T.Group; ink: CanvasRenderingContext2D; map: T.CanvasTexture; flag: T.Mesh } | null = null; private flight: { from: T.Vector3; way: T.Vector3; far: number; gone: number; rush: number } | null = null; private rest = BLIMP.first;
   private quality = 0; private slow = 0; private lampMap: T.DataTexture; hover: Hit = null;
@@ -812,12 +814,13 @@ export class PaperScene {
     // The soft edges of cut-outs also write to the canvas's own transparency, and the page would show through as specks.
     const gl = this.renderer.getContext() as WebGL2RenderingContext; gl.colorMask(false, false, false, true); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.colorMask(true, true, true, true);
   }
-  /** Called every animation frame. Returns false when nothing needed drawing. */
+  /** Called every animation frame. The town only moves when a pose is due. In between, it is drawn again if the camera has moved. Returns false when nothing needed drawing. */
   frame(): boolean {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), gap = now - this.last; this.last = now;
-    if (isPaused() && now > this.busyUntil && !this.goal) return false;
-    this.frameNo++;
-    const s = ui.game.state, ease = 1 - Math.exp(-dt * (11 + ui.speed * 4)), glide = 1 - Math.exp(-dt * (this.goal?.pace ?? 7));
+    // Several slow seconds in a row, rather than one hiccup, lower the quality a step. Between poses there is time to spare, but not while the camera moves.
+    if (this.drew && !this.fixed && !document.hidden && gap < 400) { this.slow = Math.max(0, this.slow + (gap > (this.drew === 'move' ? 30 : Math.max(30, 800 / RATE)) ? 1 : -1.5)); if (this.slow > 90 && this.quality < QUALITY.length - 1) { this.setQuality(this.quality + 1); this.renderer.setSize(this.width, this.height, false); this.shot = ''; } }
+    this.drew = null;
+    const glide = 1 - Math.exp(-dt * (this.goal?.pace ?? 7));
     if (this.goal) {
       const v = this.view, g = this.goal, k = g.unit ? g.unit / v.unit : 1;
       if (g.x !== undefined) v.x += (g.x - v.x) * glide; if (g.z !== undefined) v.z += (g.z - v.z) * glide; if (g.unit) v.unit *= k ** glide;
@@ -825,11 +828,21 @@ export class PaperScene {
       if (Math.abs((g.x ?? v.x) - v.x) + Math.abs((g.z ?? v.z) - v.z) < 0.05 && Math.abs(k - 1) < 0.004) this.goal = null;
     }
     this.aim();
+    const v = this.view, shot = [v.x, v.z, v.unit, v.turn, v.tilt].join(), moved = shot !== this.shot, due = isPaused() && now > this.busyUntil && !this.goal ? null : nextPose(now, this.due);
+    if (!moved && due === null) return false;
+    this.shot = shot; this.drew = moved ? 'move' : 'pose';
+    if (due !== null) { this.due = due; this.pose(now); } else this.light(ui.game.state, 0);
+    this.render();
+    return true;
+  }
+  /** Moves everything in town on to where it is now. */
+  private pose(now: number) {
+    const dt = Math.min(0.1, (now - this.posed) / 1000), s = ui.game.state, ease = 1 - Math.exp(-dt * (11 + ui.speed * 4)); this.posed = now; this.frameNo++;
     // Buildings fold down while the player is choosing a block, so none are hidden.
     this.low += ((ui.layer?.kind === 'subway' ? 0.06 : ui.placing || ui.layer ? 0.22 : 1) - this.low) * (1 - Math.exp(-dt * 9));
     for (const e of this.entries.values()) {
-      // A small spring, so card pops up and settles.
-      e.speed += ((1 - e.up) * 210 - e.speed * 15) * Math.min(dt, 0.03); e.up = Math.max(0.02, e.up + e.speed * Math.min(dt, 0.03));
+      // A small spring, so card pops up and settles. Worked out in small steps, or it would bounce out of control.
+      if (e.up !== 1 || e.speed) { for (let i = 0; i < 4; i++) { e.speed += ((1 - e.up) * 210 - e.speed * 15) * (dt / 4); e.up = Math.max(0.02, e.up + e.speed * (dt / 4)); } if (Math.abs(1 - e.up) + Math.abs(e.speed) < 1e-4) { e.up = 1; e.speed = 0; } }
       const low = this.low < 0.995 ? Math.max(this.low, Math.min(1, 1.1 / e.top)) : 1;
       e.group.scale.y = e.up * low; if (e.site && e.body) e.body.scale.y = this.progress(e.x);
     }
@@ -838,11 +851,8 @@ export class PaperScene {
     this.felled = this.felled.filter((q) => q.up > 0);
     this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawBoats(s, dt); this.drawCargo(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.flyBlimp(s, now, dt); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
-    if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
-    this.film(); this.render();
-    // Several slow seconds in a row, rather than one hiccup, lower the quality a step.
-    if (!this.fixed && !document.hidden && gap < 400) { this.slow = Math.max(0, this.slow + (gap > 30 ? 1 : -1.5)); if (this.slow > 90 && this.quality < QUALITY.length - 1) { this.setQuality(this.quality + 1); this.renderer.setSize(this.width, this.height, false); } }
-    return true;
+    if (this.frameNo % Math.max(1, Math.round((QUALITY[this.quality].every * RATE) / 60)) === 0) this.renderer.shadowMap.needsUpdate = true;
+    this.film();
   }
 
   // ---- the blimp
@@ -943,11 +953,13 @@ export class PaperScene {
   // ---- portholes
   lenses: Set<Lens> = new Set();
   private peep = new T.PerspectiveCamera(FOV, 1, 2, 400);
-  /** Films one porthole at a time, in a corner of the map that is then painted over. Slower machines film less often. */
+  /** Films a porthole or two with each pose, in a corner of the map that is then painted over. Slower machines film less often. */
   private film() {
-    const all = [...this.lenses], every = [2, 3, 6, 12][this.quality];
-    if (!all.length || this.frameNo % every) return;
-    const lens = all[(this.frameNo / every) % all.length], at = lens.aim(), { width: w } = lens.ink.canvas, ratio = this.renderer.getPixelRatio();
+    const all = [...this.lenses], want = [30, 20, 10, 5][this.quality], most = Math.max(1, Math.round(want / RATE)), every = Math.max(1, Math.round(RATE / want));
+    if (all.length && this.frameNo % every === 0) for (let i = 0; i < Math.min(most, all.length); i++) this.shoot(all[((this.frameNo / every) * most + i) % all.length]);
+  }
+  private shoot(lens: Lens) {
+    const at = lens.aim(), { width: w } = lens.ink.canvas, ratio = this.renderer.getPixelRatio();
     if (!at || this.canvas.width < w || this.canvas.height < w) return;
     const wide = Math.max(at.wide, at.high * 1.25), d = wide / (2 * HALF_TAN), tilt = at.high > 2 ? 0.55 : 0.8, turn = this.view.turn, y = at.high * 0.45, c = this.peep;
     c.position.set(at.x + Math.sin(turn) * Math.cos(tilt) * d, y + Math.sin(tilt) * d, at.z + Math.cos(turn) * Math.cos(tilt) * d); c.lookAt(at.x, y, at.z); c.updateMatrixWorld();

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CARDS, STRUCTURE_LIST, type Farm, type Good } from '../src/sim';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
 import { paintable } from '../src/ui/theme';
+import { nextPose } from '../src/ui/paper-size';
 import { foldField, foldSite, foldStructure, foldVehicle, hasRecipe, rowsOf } from '../src/ui/paper-models';
 
 // Drawing the real sheet of cut-outs needs a browser. Here every cut-out is a plain square.
@@ -60,4 +61,21 @@ describe('papercraft', () => {
 it('every notable person has a look of their own, from the front and behind', () => {
   expect([...NOTABLE_IDS].sort()).toEqual(CARDS.filter((c) => c.person).map((c) => c.id).sort());
   for (const back of [false, true]) expect(new Set(NOTABLE_IDS.map((id) => JSON.stringify(notablePieces(id, back)))).size).toBe(NOTABLE_IDS.length);
+});
+
+describe('how often the town moves', () => {
+  /** How many times a second it moves on a screen that refreshes this often, and the longest wait between two. */
+  const run = (hz: number, poses: number) => {
+    let due = 0, last = 0, n = 0, most = 0;
+    for (let i = 1; i <= hz * 10; i++) { const now = (i * 1000) / hz, next = nextPose(now, due, poses); if (next !== null) { due = next; most = Math.max(most, now - last); last = now; n++; } }
+    return { n: n / 10, most };
+  };
+  it('keeps to the beat on any screen', () => {
+    for (const poses of [16, 24, 30]) for (const hz of [60, 75, 90, 120, 144]) { const q = run(hz, poses); expect(Math.abs(q.n - poses), `${poses} on ${hz} Hz`).toBeLessThan(0.3); expect(q.most, `${poses} on ${hz} Hz`).toBeLessThan(1000 / poses + 1000 / hz + 1); }
+  });
+  it('can move on every refresh, and does on a screen slower than the beat', () => {
+    for (const hz of [30, 60, 120]) expect(run(hz, Infinity).n).toBe(hz);
+    expect(run(10, 16).n).toBe(10);
+    const due = nextPose(5000, 100, 16)!; expect(due).toBeGreaterThan(5000); expect(nextPose(5016, due, 16)).toBeNull();
+  });
 });

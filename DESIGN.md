@@ -650,10 +650,13 @@ one tick must count them live.
 | `Transit.tsx` | Switching to the bus and subway maps, and their cards |
 | `History.tsx` | Records and charts |
 
-**Drawing.** The cards, boards and tags redraw a few times a second. People and vehicles move every frame, outside Preact, and
+**Drawing.** The cards, boards and tags redraw a few times a second. People and vehicles move outside Preact, and
 are eased between ticks. A test runs a full six-district city and checks that the rules can keep up with top speed.
 
 **Drawing in papercraft**
+- **The town moves 30 times a second** (`POSES` in `paper-size.ts`), which leaves time for the rules and for bigger worlds. Luke chose it. 16, for a stop-motion look, felt slow.
+  Dragging, zooming and gliding are as smooth as the screen allows, and so are the boards and cards. In between, the map is only drawn again if the camera moves.
+  The classic map moves on every refresh.
 - Everything is made in code. There are no model or image files. Each building is one mesh of card and one of cut-outs,
   folded once for each type, level and variant, then shared.
 - The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
@@ -667,7 +670,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - The map loads separately, so the classic map never downloads the 3D library.
 - It stops drawing while paused with nothing moving, to save battery. A device that can't keep up gets a lower picture
   quality by itself, a step at a time.
-- Portholes are drawn one a frame, in a corner of the same canvas, and copied out before the main picture is drawn over
+- Portholes are drawn one or two to a pose, in a corner of the same canvas, and copied out before the main picture is drawn over
   them. They come round less often on a device that can't keep up.
 - People, trees and the Rainbow Cow are flat, so the camera can only turn and tilt so far. She is drawn from the side, the front and
   behind, shows whichever suits the way she is heading, and turns over like a page in between. Her side is the same drawing as the logo (`Cow.tsx`).
