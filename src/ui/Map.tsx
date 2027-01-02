@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { oldTown, islandOf, districtLand, type GameState,
+import { landRects, oldTown, islandOf, districtLand, type GameState,
   BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, seasonAt, landsSouth, cellPos, isCamp, topLevel, COLS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, seaward, siteWait, index, landCost, wildAt, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
   rainbowNow,
@@ -7,7 +7,8 @@ import { oldTown, islandOf, districtLand, type GameState,
 import { Dish } from './dishes';
 import { Icon } from './icons';
 import { pride } from './vessels';
-import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, boatSpots, cargoShips, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
+import { outlines } from './outline';
+import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, boatSpots, cargoShips, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, SANDS, LAND_ART, hasPier, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -66,8 +67,8 @@ function Lot({ c, r }: { c: number; r: number }) {
   const on = sel?.kind === 'lot' && sel.c === c && sel.r === r;
   const at = spot(c, r);
   if (!own) {
-    const w = wildAt(s, c, r), buy = !!w || canBuyLand(s, c, r), kind = w ? `${w.kind} ${seasonAt(s) === 'winter' ? 'frozen' : ''}` : '', name = w?.name ?? 'Forest', pic = <pre aria-hidden="true">{w ? LAND_ART[w.kind][(c + r) % 2] : WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
-    if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
+    const dry = islandOf(s).climate === 'desert', art = dry ? SANDS : WILD, w = wildAt(s, c, r), buy = !!w || canBuyLand(s, c, r), kind = `${dry ? 'sand' : ''} ${w ? `${w.kind} ${seasonAt(s) === 'winter' ? 'frozen' : ''}` : ''}`, name = w?.name ?? (dry ? 'Sand' : 'Forest'), pic = <pre aria-hidden="true">{w ? LAND_ART[w.kind][(c + r) % 2] : art[(c * 7 + r * 5 + 60) % art.length]}</pre>;
+    if (!buy) return <button class={`lot wild ${kind}`} style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`${name}, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
       <button class={`lot wild buy ${kind} ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} title={w?.name} aria-label={`${name} to ${w ? 'clear' : 'develop'}, column ${c + 1}, row ${r + 1}`}>
         {pic}{!w && guideShows(s, 'land') && <span>${landCost(s).toLocaleString('en-US')}</span>}
@@ -86,19 +87,22 @@ function Lot({ c, r }: { c: number; r: number }) {
 /** Land inside the map that isn't part of the town yet. */
 function Tract({ id }: { id: string }) {
   const s = ui.game.state, d = islandOf(s).districts.find((q) => q.id === id)!, on = ui.selection?.kind === 'district' && ui.selection.id === id;
-  const q = districtLand(s, d), size = { width: `calc(var(--u) * ${q.cols - ROAD})`, height: `calc(var(--u) * ${q.rows - ROAD})` };
-  return <button class={`tract ${on ? 'on' : ''}`} style={{ ...spot(q.c0, q.r0), ...size }} onClick={() => set({ selection: { kind: 'district', id }, placing: null })}>
+  const q = districtLand(s, d), size = { width: `calc(var(--u) * ${q.cols - ROAD})`, height: `calc(var(--u) * ${q.rows - ROAD})` }, land = landRects(s, d);
+  // Where the coast cuts a corner off, so does the edge of the button.
+  const clip = land.length > 1 ? { clipPath: `polygon(${outlines(land.flatMap((k) => Array.from({ length: (k.c1 - k.c0) * (k.r1 - k.r0) }, (_, i) => ({ c: k.c0 + (i % (k.c1 - k.c0)), r: k.r0 + Math.floor(i / (k.c1 - k.c0)) }))))[0].map(([x, y]) => `${((x - q.c0) / q.cols) * 100}% ${((y - q.r0) / q.rows) * 100}%`).join()})` } : {};
+  return <button class={`tract ${on ? 'on' : ''}`} style={{ ...spot(q.c0, q.r0), ...size, ...clip }} onClick={() => set({ selection: { kind: 'district', id }, placing: null })}>
     <pre aria-hidden="true">{Array.from({ length: 3 }, (_, r) => [0, 1, 2].map((n) => WILD[(r * 2 + n) % WILD.length].split('\n').map((l) => l.padEnd(12)).slice(0, 3)).reduce((x, y) => x.map((l, i) => `${l}      ${y[i] ?? ''}`)).join('\n')).join('\n\n\n')}</pre>
     <span><b>{d.name}</b>{districtSign(s, id)}</span>
   </button>;
 }
 /** The island the town stands on, the bridge to it, and a pier for each place that has one. */
 function Shore() {
-  const s = useUi().game.state, { gate, cols, rows, pier } = islandOf(s), at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
+  const s = useUi().game.state, { gate, pier, climate } = islandOf(s), land = landRects(s), at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
   return <>
     <div class={pier ? 'pier' : 'bridge'} style={landsSouth(s) ? at(gate.x + ROAD / 4, gate.y + ROAD, ROAD / 2, 1.3) : pier ? at(gate.x - 1.3, gate.y + ROAD / 4, 1.3, ROAD / 2) : at(gate.x - SEA, gate.y, SEA, ROAD)} />
-    <div class="island" style={at(LAND.c0, LAND.r0, cols + ROAD, rows + ROAD)} />
-    {index(s).structures.map((x) => { const w = defOf(x).coast && isBuilt(x) ? seaward(s, x.c, x.r) : null, long = defOf(x).line || defOf(x).port ? 1.25 : 0.65;
+    {/* The beach round every piece of it first, and then the land, which covers the beach between two pieces. */}
+    {(land.length > 1 ? ['', 'inland'] : ['']).map((k) => land.map((q) => <div key={`${k}${q.c0},${q.r0}`} class={`island ${k} ${climate === 'desert' ? 'sandy' : ''}`} style={at(q.c0, q.r0, q.c1 - q.c0 + ROAD, q.r1 - q.r0 + ROAD)} />))}
+    {index(s).structures.map((x) => { const w = isBuilt(x) && hasPier(s, x) ? seaward(s, x.c, x.r) : null, long = defOf(x).line || defOf(x).port ? 1.25 : 0.65;
       return w && <div key={x.id} class="pier" style={w.c ? at(x.c + (w.c > 0 ? 1 + ROAD : -long), x.r + 0.5, long, 0.14) : at(x.c + 0.5, x.r + (w.r > 0 ? 1 + ROAD : -long), 0.14, long)} />; })}
   </>;
 }
@@ -209,8 +213,8 @@ export function drawFrame() {
   for (const x of index(s).structures) {
     const at = defOf(x).line && isBuilt(x) ? lineSpot(s, x, minuteOf(s.time) + ui.alpha) : null, y = x.r + 0.5;
     if (at) place(sprite(`l${x.id}`, `scene ${at.kind}`, CRAFT[at.kind]), { x: x.c + 0.5 + at.x / 10, y: at.kind === 'ship' ? y + at.z / 10 : y - (at.kind === 'plane' ? at.y / 20 : 0.1) }, null, 0);
-    if (defOf(x).port && isBuilt(x)) for (const q of cargoShips(s, x, s.time + ui.alpha)) place(sprite(`g${x.id}:${q.from}`, 'scene ship', CRAFT.cargo), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0);
-    if (defOf(x).boats && isBuilt(x)) boatSpots(s, x).forEach((q, i) => place(sprite(`b${x.id}:${i}`, 'scene boat', CRAFT.boat), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0));
+    if (defOf(x).port && isBuilt(x) && hasPier(s, x)) for (const q of cargoShips(s, x, s.time + ui.alpha)) place(sprite(`g${x.id}:${q.from}`, 'scene ship', CRAFT.cargo), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0);
+    if (defOf(x).boats && isBuilt(x) && hasPier(s, x)) boatSpots(s, x).forEach((q, i) => place(sprite(`b${x.id}:${i}`, 'scene boat', CRAFT.boat), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0));
   }
   if (frameNo % 30 === 0) follow();
   for (const [k, q] of sprites) if (q.seen !== frameNo) { q.el.remove(); sprites.delete(k); }

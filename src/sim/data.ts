@@ -38,6 +38,8 @@ export const GOODS: Record<Good, { name: string; price: number; food?: boolean; 
   coconut: { name: 'coconuts', price: 12, food: true, fruit: true },
   cranberry: { name: 'cranberries', price: 12, food: true, fruit: true },
   crab: { name: 'crab', price: 18, food: true, after: 'crabber' },
+  date: { name: 'dates', price: 15, food: true, fruit: true },
+  salt: { name: 'salt', price: 9, after: 'saltworks' },
   stone: { name: 'stone', price: 6, after: 'mine' },
   gnome: { name: 'garden gnomes', price: 18, after: 'mine' },
   copper: { name: 'copper', price: 12, after: 'smith' },
@@ -52,13 +54,13 @@ const FRUIT = ALL_GOODS.filter((g) => GOODS[g].fruit);
 /** A jar or two on the shelf, so that people get to taste them. */
 const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron', 'maple', 'tins'];
 
-export interface CropDef { plant: number; rate: number; min: number; max: number; night: number; indoor?: boolean; /** Growth in rain and in snow, if unlike most crops. */ rain?: number; snow?: number; /** The only climate it grows in. Most of the rest need a mild one, and a few grow anywhere. */ climate?: Climate; note: string }
+export interface CropDef { plant: number; rate: number; min: number; max: number; night: number; indoor?: boolean; /** Growth in rain and in snow, if unlike most crops. */ rain?: number; snow?: number; /** The only climate it grows in. Most of the rest need a mild one, and a few grow anywhere. */ climate?: Climate; /** Grows as well in a desert as anywhere, with nobody watering it. */ arid?: boolean; note: string }
 /** plant and rate are 0.01-1, as in the design doc. night multiplies growth after dark. */
 export const CROPS: Partial<Record<Good, CropDef>> = {
   strawberry: { plant: 0.4, rate: 0.55, min: 34, max: 54, night: 0.25, note: 'Quick and dependable' },
   corn: { plant: 0.3, rate: 0.42, min: 58, max: 85, night: 0.3, note: 'Slower, bigger harvests' },
   pumpkin: { plant: 0.6, rate: 0.34, min: 58, max: 88, night: 0.4, note: 'Slow and valuable' },
-  agave: { plant: 0.7, rate: 0.45, min: 48, max: 75, night: 0.1, note: 'Sun lover, for leather' },
+  agave: { plant: 0.7, rate: 0.45, min: 48, max: 75, night: 0.1, arid: true, note: 'Sun lover, for leather' },
   apple: { plant: 0.5, rate: 0.44, min: 44, max: 68, night: 0.3, note: 'Steady orchard fruit' },
   orange: { plant: 0.5, rate: 0.42, min: 48, max: 74, night: 0.15, note: 'Soaks up the sunshine' },
   avocado: { plant: 0.7, rate: 0.34, min: 50, max: 76, night: 0.4, note: 'In no hurry, and worth it' },
@@ -81,11 +83,12 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
   cocoa: { plant: 0.7, rate: 0.38, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, for the chocolatier' },
   pineapple: { plant: 0.6, rate: 0.36, min: 54, max: 80, night: 0.5, rain: 1.1, climate: 'tropical', note: 'Only grows in the tropics' },
   cranberry: { plant: 0.5, rate: 0.36, min: 54, max: 80, night: 0.5, rain: 1.3, snow: 0.8, climate: 'northern', note: 'Only grows up north, in a bog' },
+  date: { plant: 0.6, rate: 0.36, min: 50, max: 74, night: 0.5, rain: 0.4, climate: 'desert', arid: true, note: 'Only grows in the desert, and never gets thirsty' },
   coconut: { plant: 0.4, rate: 0.38, min: 60, max: 86, night: 0.6, rain: 1, climate: 'tropical', note: 'Only grows in the tropics' },
 };
 
 /** Crops from the first town that can be grown in other climates as well. Whatever is grown under a roof doesn't care either way. */
-const HARDY: Record<Exclude<Climate, 'mild'>, Good[]> = { tropical: ['corn', 'agave', 'rice', 'melon', 'orange', 'avocado', 'banana'], volcanic: ['potato', 'carrot', 'agave', 'saffron', 'grape', 'olive'], northern: ['potato', 'carrot', 'timber', 'apple', 'maple'] };
+const HARDY: Record<Exclude<Climate, 'mild'>, Good[]> = { tropical: ['corn', 'agave', 'rice', 'melon', 'orange', 'avocado', 'banana'], volcanic: ['potato', 'carrot', 'agave', 'saffron', 'grape', 'olive'], northern: ['potato', 'carrot', 'timber', 'apple', 'maple'], desert: ['agave', 'melon', 'saffron', 'olive', 'almond'] };
 export const growsIn = (g: Good, climate: Climate) => { const c = CROPS[g]!; return c.climate ? c.climate === climate : climate === 'mild' || !!c.indoor || HARDY[climate].includes(g); };
 
 export type LineKind = 'train' | 'plane' | 'ship';
@@ -108,7 +111,7 @@ export interface StructureDef {
   /** Only works in this climate. */
   climate?: Climate;
   /** Has to be on a block beside one of these. A volcano is a kind of mountain. */
-  beside?: 'mountain' | 'volcano';
+  beside?: 'mountain' | 'volcano' | 'dune';
   /** Has a ship that trades with the other islands. This is how much it carries. */
   port?: number;
   /** Sends boats out for something. `work` is the labour one trip takes, and `min` to `max` is what it brings back. */
@@ -130,7 +133,7 @@ export interface StructureDef {
   /** Residents who visit are this much happier for a couple of days. For places that are there for the town's good more than its income. */
   lift?: { label: string; value: number };
   /** Sells power to the county. `rate` is what a level 1 farm earns in an hour of full sun or a good wind. */
-  power?: { from: 'sun' | 'wind'; rate: number };
+  power?: { from: 'sun' | 'wind'; rate: number; /** At the top level it keeps going all night, at this much of full power. */ night?: number };
   /** Residents a level 1 works gives clean water to. */
   water?: number;
   /** How many times as many visitors come, at each level. */
@@ -156,7 +159,7 @@ const list: StructureDef[] = [
   def({ id: 'skyscraper', name: 'Skyscraper', category: 'housing', blurb: 'Forty-eight beds in the clouds.', cost: 16000, build: 2200, beds: 48, rent: 20, upkeep: 70 }),
 
   def({ id: 'farm', name: 'Farm', category: 'agriculture', blurb: 'Grows one field crop at a time.', cost: 800, build: 300, jobs: 2, shifts: ['early'], crops: ['strawberry', 'corn', 'pumpkin', 'agave', 'wheat', 'potato', 'carrot', 'rice', 'melon', 'saffron', 'pineapple', 'cranberry'], storage: 110, aura: 1 }),
-  def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Fruit, nuts, timber, even syrup.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple', 'orange', 'avocado', 'banana', 'peach', 'almond', 'maple', 'olive', 'coconut'], storage: 110, aura: 2 }),
+  def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Fruit, nuts, timber, even syrup.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple', 'orange', 'avocado', 'banana', 'peach', 'almond', 'maple', 'olive', 'coconut', 'date'], storage: 110, aura: 2 }),
   def({ id: 'mushroom', name: 'Mushroom Farm', category: 'agriculture', blurb: 'Grows through night and storm.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['mushroom'], storage: 110 }),
   def({ id: 'pasture', name: 'Sheep Farm', category: 'agriculture', blurb: 'Sheep. Wool. More sheep.', cost: 1100, build: 360, jobs: 2, shifts: ['early'], crops: ['wool'], storage: 110, aura: 1 }),
   def({ id: 'greenhouse', name: 'Greenhouse', category: 'agriculture', blurb: 'Exotic crops under glass, whatever the weather.', cost: 6500, build: 800, jobs: 4, wage: 36, shifts: ['early'], crops: ['coffee', 'cocoa'], storage: 200, upkeep: 20, aura: 1 }),
@@ -168,6 +171,7 @@ const list: StructureDef[] = [
   def({ id: 'compost', name: 'Compost Factory', category: 'manufacturing', blurb: 'Mushrooms to compost. Speeds up farms.', cost: 1300, build: 540, jobs: 2, shifts: ['early'], recipe: { in: 'mushroom', inQty: 2, out: 'compost', outQty: 2, work: 26 }, storage: 60, aura: -4 }),
   def({ id: 'textile', name: 'Clothing Factory', category: 'manufacturing', blurb: 'Wool to clothes.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'wool', inQty: 2, out: 'clothes', outQty: 2, work: 34 }, storage: 60, aura: -2 }),
   def({ id: 'crabber', name: 'Crab Dock', category: 'agriculture', blurb: 'Pots go down empty and come up cross.', cost: 3200, build: 600, jobs: 3, shifts: ['early'], coast: true, climate: 'northern', boats: { good: 'crab', work: 420, min: 6, max: 9 }, storage: 110 }),
+  def({ id: 'saltworks', name: 'Salt Works', category: 'manufacturing', blurb: 'Sea goes in, sun comes out, salt stays put.', cost: 2200, build: 600, jobs: 3, shifts: ['early'], coast: true, climate: 'desert', digs: [{ good: 'salt', work: 480, min: 12, max: 18 }], storage: 110 }),
   def({ id: 'cannery', name: 'Cannery', category: 'manufacturing', blurb: 'Fish to tinned fish. Keep upwind.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'fish', inQty: 2, out: 'tins', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'mine', name: 'Mine', category: 'manufacturing', blurb: "Digs under a mountain all day. The mountain hasn't noticed.", cost: 2400, build: 720, jobs: 4, shifts: ['early'], beside: 'mountain', digs: [{ good: 'stone', work: 560, min: 15, max: 21 }, { good: 'copper', work: 560, min: 11, max: 15, climate: 'volcanic' }, { good: 'gem', work: 560, min: 3, max: 5, climate: 'volcanic' }], storage: 110, aura: -3 }),
   def({ id: 'gnomery', name: 'Gnome Works', category: 'manufacturing', blurb: 'Stone in, garden gnomes out. Every one is different, sort of.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'stone', inQty: 2, out: 'gnome', outQty: 2, work: 30 }, storage: 60, aura: -1 }),
@@ -185,6 +189,7 @@ const list: StructureDef[] = [
   def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
   def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, wage: 30, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
   def({ id: 'crabshack', name: 'Crab Shack', category: 'food', blurb: 'Bibs are free. You will need one.', cost: 2600, build: 560, jobs: 3, wage: 32, venue: { tag: 'seafood', price: 27, seats: 16, stay: 40, eat: 80, fun: 26, uses: ['crab'] }, storage: 40, upkeep: 12, aura: 1 }),
+  def({ id: 'taffy', name: 'Taffy Shop', category: 'food', blurb: 'Salt water taffy. Your dentist sends their regards.', cost: 1900, build: 480, jobs: 2, wage: 30, venue: { tag: 'sweets', price: 23, seats: 12, stay: 25, eat: 25, fun: 36, uses: ['salt'] }, storage: 40, upkeep: 10, aura: 1 }),
   def({ id: 'catcafe', name: 'Cat Cafe', category: 'food', blurb: 'The coffee is fine. Nobody came for the coffee.', cost: 6500, build: 700, jobs: 3, wage: 30, venue: { tag: 'cats', price: 27, seats: 20, stay: 60, eat: 25, fun: 58, uses: ['coffee'] }, storage: 70, upkeep: 22, aura: 2 }),
   def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, wage: 40, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
   def({ id: 'department', name: 'Department Store', category: 'food', blurb: 'Five floors of clothes and leather.', cost: 12000, build: 1400, jobs: 7, wage: 34, venue: { tag: 'fashion', price: 58, seats: 44, stay: 70, eat: 0, fun: 48, uses: ['clothes', 'leather'] }, storage: 140, upkeep: 45 }),
@@ -216,6 +221,7 @@ const list: StructureDef[] = [
   def({ id: 'resort', name: 'Beach Resort', category: 'entertainment', blurb: 'Huts on stilts, a hammock each, no clocks. One to a town.', cost: 28000, build: 2000, jobs: 8, wage: 38, shifts: ['late', 'early'], rooms: 40, roomPrice: 96, coast: true, climate: 'tropical', landmark: [1.3, 1.45, 1.7], only: true, upkeep: 90, aura: 4 }),
 
   def({ id: 'skilodge', name: 'Ski Lodge', category: 'entertainment', blurb: 'Down the mountain, back up, cocoa, repeat. One to a town.', cost: 48000, build: 2400, jobs: 8, wage: 38, venue: { tag: 'ski', price: 46, seats: 80, stay: 150, eat: 0, fun: 96 }, climate: 'northern', beside: 'mountain', snowy: true, landmark: [1.4, 1.6, 1.9], only: true, lift: { label: 'Went down the big slope', value: 10 }, upkeep: 120, aura: 4 }),
+  def({ id: 'rally', name: 'Dune Rally', category: 'entertainment', blurb: 'Up the dune, over the dune, mostly into the dune. One to a town.', cost: 40000, build: 2200, jobs: 7, wage: 38, venue: { tag: 'rally', price: 42, seats: 70, stay: 100, eat: 0, fun: 94 }, climate: 'desert', beside: 'dune', landmark: [1.35, 1.5, 1.8], only: true, lift: { label: 'Went flying off a dune', value: 9 }, upkeep: 110, aura: 2 }),
   def({ id: 'springs', name: 'Hot Springs', category: 'entertainment', blurb: 'The volcano heats it for free. One to a town.', cost: 30000, build: 2000, jobs: 6, wage: 38, venue: { tag: 'swim', price: 36, seats: 60, stay: 110, eat: 0, fun: 92 }, climate: 'volcanic', beside: 'volcano', landmark: [1.3, 1.45, 1.7], only: true, lift: { label: 'Soaked in the hot springs', value: 10 }, upkeep: 90, aura: 4 }),
 
   def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 18, wage: 34, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
@@ -227,6 +233,7 @@ const list: StructureDef[] = [
   def({ id: 'port', name: 'Cargo Port', category: 'infrastructure', blurb: 'A crane, a stack of crates and a ship for the other islands. One to a town.', cost: 12000, build: 1100, jobs: 5, wage: 40, shifts: ['early', 'late'], coast: true, port: 96, storage: 240, only: true, upkeep: 40, aura: -2 }),
   def({ id: 'airport', name: 'Airport', category: 'infrastructure', blurb: 'Visitors from far away, with money to spend. One to a town.', cost: 60000, build: 3400, jobs: 14, wage: 48, line: { by: 'plane', times: [600, 840, 1020], people: 24, room: 100, wallet: 2.5 }, only: true, upkeep: 260, aura: -5 }),
   def({ id: 'solar', name: 'Solar Farm', category: 'infrastructure', blurb: 'Sells power to the county. It likes a clear day.', cost: 6000, build: 700, power: { from: 'sun', rate: 34 }, upkeep: 8 }),
+  def({ id: 'suntower', name: 'Sun Tower', category: 'infrastructure', blurb: 'A ring of mirrors and one very hot tower. Needs desert sun.', cost: 26000, build: 1600, climate: 'desert', power: { from: 'sun', rate: 150, night: 0.35 }, upkeep: 30, aura: 1 }),
   def({ id: 'wind', name: 'Wind Farm', category: 'infrastructure', blurb: 'Sells power to the county. The worse the weather, the better.', cost: 10000, build: 1000, power: { from: 'wind', rate: 15 }, upkeep: 20, aura: -2 }),
   def({ id: 'water', name: 'Water Works', category: 'infrastructure', blurb: 'Clean water, which people only notice when they have it.', cost: 9000, build: 1100, jobs: 4, wage: 44, water: 150, upkeep: 50, aura: -2 }),
   def({ id: 'fire', name: 'Fire Station', category: 'infrastructure', blurb: 'On call day and night.', cost: 1200, build: 480, jobs: 2, wage: 48, trucks: 1, upkeep: 12 }),
@@ -272,6 +279,9 @@ const SPECIAL: Record<string, Specialty> = {
   springs: { name: 'Bucket list', text: 'Brings far more visitors to the island.' },
   skilodge: { name: 'Snow cannons', text: 'Open all year, snow or no snow.' },
   crabber: { name: 'Storm boats', text: 'Goes out in any weather.' },
+  saltworks: { name: 'Fancy flakes', text: 'One load in five is twice the size.' },
+  rally: { name: 'Night rally', text: 'Brings far more visitors to the island.' },
+  suntower: { name: 'Hot salt', text: 'Stores the heat, and keeps making power all night.' },
   dock: { name: 'Storm boats', text: 'Goes out fishing in any weather.' },
   dump: { name: 'Recycling plant', text: 'No smell at all, so neighbours stop minding.' },
 };
@@ -291,7 +301,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
   coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
   swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread', records: 'some new records', karts: 'a few laps', animals: 'the animals',
-  juice: 'a cold juice', salad: 'a good salad', cats: 'a cuddle with a cat', pizza: 'a slice of pizza', seafood: 'some crab', ski: 'a day on the slopes',
+  juice: 'a cold juice', salad: 'a good salad', cats: 'a cuddle with a cat', pizza: 'a slice of pizza', seafood: 'some crab', ski: 'a day on the slopes', rally: 'a spin over the dunes',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -389,12 +399,15 @@ export const PLANS: PlanDef[] = [
   { id: 'bog', branch: 'crops', name: 'Bog Standard', text: 'Cranberries. They only grow up north.', crop: ['cranberry'], isle: 'northern', free: true },
   { id: 'tropics', branch: 'crops', name: 'Island Time', text: 'Pineapples and coconuts. They only grow in the tropics.', crop: ['pineapple', 'coconut'], isle: 'tropical', free: true },
 
+  { id: 'dates', branch: 'crops', name: 'Hot Date', text: 'Dates for your tree farms. They only grow in the desert.', crop: ['date'], isle: 'desert', free: true },
+
   { id: 'timber', branch: 'goods', name: 'Timber Trade', text: 'Your own lumber, which everything you build needs.', unlock: ['treefarm', 'mill'], level: 2, free: true },
   { id: 'fungi', branch: 'goods', name: 'Fun with Fungi', text: 'Compost speeds up crops.', unlock: ['mushroom', 'compost'] },
   { id: 'wool', branch: 'goods', name: 'Dyed in the Wool', text: 'Wool to clothes, and somewhere to sell them.', unlock: ['pasture', 'textile', 'boutique'] },
   { id: 'agave', branch: 'goods', after: 'wool', name: 'Desert Leather', text: 'Comes with agave seeds. Boutiques sell leather too.', unlock: ['leather'], crop: ['agave'] },
   { id: 'fishing', branch: 'goods', name: 'Gone Fishing', text: 'Boats for the coast, and a cannery for the catch.', unlock: ['dock', 'cannery'], level: 5 },
   { id: 'crabs', branch: 'goods', name: 'In a Pinch', text: 'Crab boats for cold water, and somewhere to eat what they catch.', unlock: ['crabber', 'crabshack'], isle: 'northern', free: true },
+  { id: 'salt', branch: 'goods', name: 'Worth Its Salt', text: 'Salt from the sea, and a shop that turns it into taffy.', unlock: ['saltworks', 'taffy'], isle: 'desert', free: true },
   { id: 'port', branch: 'goods', name: 'Ship Shape', text: 'Goods for your other islands.', unlock: ['port'], isle: 'any', free: true },
   { id: 'mining', branch: 'goods', after: 'fishing', name: 'Can You Dig It', text: 'A mine beside a mountain, and something silly to carve.', unlock: ['mine', 'gnomery'], level: 8 },
   { id: 'copper', branch: 'goods', name: 'Heavy Metal', text: 'Copper from under a volcano, hammered into pots.', unlock: ['smith'], isle: 'volcanic', free: true },
@@ -444,6 +457,8 @@ export const PLANS: PlanDef[] = [
   { id: 'solar', branch: 'services', name: 'Bright Idea', text: 'Money from sunshine, with nobody to pay.', unlock: ['solar'], level: 9 },
   { id: 'wind', branch: 'services', after: 'solar', name: 'Second Wind', text: 'Money from bad weather.', unlock: ['wind'], level: 12 },
 
+  { id: 'suntower', branch: 'services', name: 'Smoke and Mirrors', text: 'More power than any solar farm, minus the smoke.', unlock: ['suntower'], isle: 'desert', free: true },
+
   { id: 'motel', branch: 'tourism', name: 'Room for the Night', text: 'Visitors stay over and spend again the next day.', unlock: ['motel'], level: 4 },
   { id: 'hotel', branch: 'tourism', after: 'motel', name: 'Ring for Service', text: 'Fifty rooms for people with money.', unlock: ['hotel'], level: 12 },
   { id: 'agency', branch: 'tourism', name: 'Spread the Word', text: 'Pay for campaigns, from flyers to a TV spot.', unlock: ['agency'], level: 6 },
@@ -452,6 +467,7 @@ export const PLANS: PlanDef[] = [
   { id: 'cruise', branch: 'tourism', after: 'station', name: 'Ship Ahoy', text: 'A shipload of visitors at a time. One to a town.', unlock: ['cruise'], level: 15 },
   { id: 'resort', branch: 'tourism', name: 'Do Not Disturb', text: 'A resort on the beach, if the beach is tropical.', unlock: ['resort'], isle: 'tropical', free: true },
   { id: 'ski', branch: 'tourism', name: 'All Downhill', text: 'A ski lodge, if you have a mountain and a long winter.', unlock: ['skilodge'], isle: 'northern', free: true },
+  { id: 'rally', branch: 'tourism', name: 'Sand in Everything', text: 'Buggies, if you have a dune to drive them off.', unlock: ['rally'], isle: 'desert', free: true },
   { id: 'springs', branch: 'tourism', name: 'In Hot Water', text: 'A long soak beside a volcano.', unlock: ['springs'], isle: 'volcanic', free: true },
   { id: 'airport', branch: 'tourism', after: 'station', name: 'Cleared for Landing', text: 'Flights full of big spenders. One to a town.', unlock: ['airport'], level: 20 },
 ];
@@ -525,7 +541,7 @@ export const MILESTONES: Milestone[] = [
 export const LEVEL_UNLOCKS: Record<number, string[]> = {};
 for (const p of PLANS) if (p.free && p.level) (LEVEL_UNLOCKS[p.level] ??= []).push(...p.unlock!);
 
-export interface District { id: string; name: string; dc: number; dr: number; /** Any one of these must be bought first. */ needs: string[] }
+export interface District { id: string; name: string; dc: number; dr: number; /** Any one of these must be bought first. */ needs: string[]; /** Where it is, on an island whose districts aren't all the same size. The far ends are not included. */ area?: { c0: number; c1: number; r0: number; r1: number } }
 /** Position in whole districts from Old Town. The west side is the road out of town. */
 export const DISTRICTS: District[] = [
   { id: 'north', name: 'North', dc: 0, dr: -1, needs: ['home'] },
@@ -538,6 +554,8 @@ export const DISTRICTS: District[] = [
 /** A piece of land with sea all round it, for one town. A district that reaches past its edge is cut off there, so a small island can be part of one. */
 export interface Island {
   c0: number; r0: number; cols: number; rows: number;
+  /** Which of those blocks are land, one line for each row, if it isn't a rectangle. Every other character than # is sea. There must be no bays narrower than three blocks. */
+  shape?: string[];
   /** Those that need nothing bought first belong to the town from the start. */
   districts: District[];
   /** Blocks developed at the start. Both ends are included. */
@@ -560,7 +578,8 @@ export interface Island {
 export const ISLANDS: Record<string, Island> = {
   home: { ...WORLD, districts: DISTRICTS, start: { c0: 0, c1: 4, r0: 1, r1: 4 }, gate: { x: 0, y: 3 }, climate: 'mild' },
   tropical: {
-    c0: 0, r0: 0, cols: 7, rows: 6, districts: [{ id: 'home', name: 'Old Town', dc: 0, dr: 0, needs: [] }], start: { c0: 0, c1: 2, r0: 1, r1: 3 }, gate: { x: 0, y: 2 },
+    c0: 0, r0: -1, cols: 7, rows: 8, shape: ['.#####.', ...Array(6).fill('#######'), '.#####.'], districts: [{ id: 'home', name: 'Old Town', dc: 0, dr: 0, needs: [], area: { c0: 0, c1: 7, r0: -1, r1: 7 } }],
+    start: { c0: 0, c1: 2, r0: 1, r1: 3 }, gate: { x: 0, y: 2 },
     climate: 'tropical', pier: true, name: 'Coconut Cay', about: 'Warm all year, with a beach on every side.', price: 150000,
   },
   volcanic: {
@@ -574,6 +593,31 @@ export const ISLANDS: Record<string, Island> = {
     districts: [{ id: 'home', name: 'Old Town', dc: 1, dr: 0, needs: [] }, { id: 'west', name: 'West End', dc: 0, dr: 0, needs: ['home'] }, { id: 'east', name: 'East End', dc: 2, dr: 0, needs: ['home'] }],
     climate: 'northern', pier: true, name: 'Winterwick', about: 'Enormous, and winter lasts half the year. Bring spare socks.', price: 750000, brings: ['roots'],
   },
+  // Taller than wide, with broad shoulders, a horn in the east and a cape in the south. Its pier points west, towards the first island.
+  desert: {
+    c0: 0, r0: -4, cols: 12, rows: 13, start: { c0: 0, c1: 2, r0: -1, r1: 1 }, gate: { x: 0, y: 0 },
+    shape: [
+      '..#######...',
+      '.##########.',
+      '###########.',
+      '###########.',
+      '############',
+      '############',
+      '.###########',
+      '....########',
+      '....#######.',
+      '....#######.',
+      '....######..',
+      '.....#####..',
+      '.....####...',
+    ],
+    districts: [
+      { id: 'home', name: 'Old Town', dc: 0, dr: 0, needs: [], area: { c0: 0, c1: 6, r0: -4, r1: 3 } },
+      { id: 'east', name: 'Horn', dc: 1, dr: 0, needs: ['home'], area: { c0: 6, c1: 12, r0: -4, r1: 3 } },
+      { id: 'south', name: 'Cape', dc: 0, dr: 1, needs: ['home', 'east'], area: { c0: 4, c1: 12, r0: 3, r1: 9 } },
+    ],
+    climate: 'desert', pier: true, name: 'Dunesland', about: "Hot, dry and mostly sand. You'll be finding it in your shoes for years.", price: 600000, brings: ['agave', 'water'],
+  },
 };
 
 export const FIRST_NAMES = 'Ada Bo Cleo Dov Edie Fitz Gus Hana Ines Jory Kit Lark Milo Nell Otis Pia Quill Rosa Sol Tam Uma Vic Wren Xan Yuki Zed Bea Cal Dot Emi Flo Gil Huck Ivy Jun Koa Lou Mab Ned Opal Pip Remy Sage Teo Ursa Vera Walt Yara Zola Ash Birdie Cosmo Dune'.split(' ');
@@ -583,5 +627,8 @@ export const ROAD_NAMES = 'Maple Clover Bramble Foxglove Lantern Teapot Marigold
 /** Enough for every lake and mountain a map can have. */
 export const LAKE_NAMES = 'Loon Lake,Lake Dibble,Lake Wobbegong,Mirror Lake,Soggy Bottom,Duckweed Pond,Lake Gurgle,Lake Tiddler,Teaspoon Lake,Otter Lake,Lake Plop,Moonpuddle,Lake Hush,Big Splash'.split(',');
 export const MOUNTAIN_NAMES = 'Mount Crumpet,Mount Biggish,The Old Molar,Mount Grumble,Nosebleed Peak,Mount Wheeze,Bald Gerald,Mount Meringue,Goat Hill,Mount Pudding,Sleepy Giant,Mount Oof,The Pointy One,Mount Maybe'.split(',');
+/** What lakes and dunes are called in a desert. */
+export const OASIS_NAMES = 'The Last Drop,Camel Cove,Mirage Lake,Puddle of Hope,Thirsty Pool,The Good Puddle'.split(',');
+export const DUNE_NAMES = 'Big Sandy,The Sneaky One,Mount Sift,Old Slidey,The Long Nap,Grit Hill,Sir Sandsalot,The Hourglass,Sand in My Shoe,Dusty Dave,The Shifter,Lumpy Ridge'.split(',');
 export const FOREIGN_TOWNS = ['Oakvale', 'Port Mallow', 'Grimsby Flats', 'New Turnip', 'Saltmarsh', 'Lower Wobble', 'Fennimore'];
 export const FESTIVALS = { spring: 'Blossom Fair', summer: 'Lantern Night', autumn: 'Harvest Festival', winter: 'Frost Market' };

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { landsSouth, DAY, DISTRICTS, Game, ISLANDS, WORLD, addressOf, cellPos, createState, districtAt, districtLand, districtState, index, inMap, islandOf, isOpen, landCost, oldTown, onCoast, seaward, statusOf, streetName, type GameState, type Island } from '../src/sim';
+import { landSize, landsSouth, DAY, DISTRICTS, Game, ISLANDS, WORLD, addressOf, cellPos, createState, districtAt, districtLand, districtState, index, inMap, islandOf, isOpen, landCost, oldTown, onCoast, seaward, statusOf, streetName, type GameState, type Island } from '../src/sim';
 import { botTurn } from '../scripts/bot';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
 import { foldBridge, foldCoast, foldWaves } from '../src/ui/paper-sea';
@@ -26,8 +26,8 @@ describe('every island', () => {
       expect(streetName(s, q.gate.y)).toBe('Main Street'); expect(addressOf(s, { c: q.c0, r: q.gate.y })).toMatch(/^2 /);
       expect(landCost(s), id).toBe(landCost(createState(1)));
       // Every block of land is in exactly one district.
-      const land = blocks(s).filter((b) => inMap(s, b.c, b.r)); expect(land).toHaveLength(q.cols * q.rows); expect(land.every((b) => districtAt(s, b.c, b.r)), id).toBe(true);
-      expect(q.districts.reduce((n, d) => { const l = districtLand(s, d); return n + l.cols * l.rows; }, 0), id).toBe(q.cols * q.rows);
+      const land = blocks(s).filter((b) => inMap(s, b.c, b.r)); expect(land).toHaveLength(landSize(q)); expect(land.every((b) => districtAt(s, b.c, b.r)), id).toBe(true);
+      for (const b of land) { const l = districtLand(s, districtAt(s, b.c, b.r)!); expect(b.c >= l.c0 && b.c < l.c1 && b.r >= l.r0 && b.r < l.r1, id).toBe(true); }
     }
   });
   it('is the one towns have always had, unless it says otherwise', () => {

@@ -1,6 +1,6 @@
 import type { Category, LandformKind, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */
@@ -28,7 +28,7 @@ export const DISTRICT_PRICES = [10000, 18000, 30000, 45000, 60000];
 /** What developing the first block costs, and how much more each one after it costs, wherever in the town it is. */
 export const DEVELOP = { first: 200, step: 35 };
 /** Natural lakes and mountains. clear: what getting rid of one block costs, before it can be developed. Nobody can afford to flatten a volcano. looks: what one adds to the looks of every block beside it. */
-export const LANDFORMS: Record<LandformKind, { clear: number; looks: number }> = { lake: { clear: 12000, looks: 4 }, mountain: { clear: 20000, looks: 3 }, volcano: { clear: Infinity, looks: 4 } };
+export const LANDFORMS: Record<LandformKind, { clear: number; looks: number }> = { lake: { clear: 12000, looks: 4 }, mountain: { clear: 20000, looks: 3 }, volcano: { clear: Infinity, looks: 4 }, dune: { clear: 7000, looks: 3 } };
 /** The fewest and most blocks one covers, in Old Town and in the other districts. */
 export const LANDFORM_SIZE = { home: [2, 3], away: [2, 5] } as const;
 /**

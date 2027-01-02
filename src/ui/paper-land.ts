@@ -2,37 +2,13 @@
 import * as T from 'three';
 import { cell, cellPos, type Landform, type Season } from '../sim';
 import { MARK, Model, PAPER as C, dice } from './paper-kit';
+import { outlines, type Spot } from './outline';
 import { PITCH } from './paper-size';
 
-type Spot = [number, number];
 /** How far the shore stays from the edge of its blocks, where there may be a road. */
 const SHORE = 1.65;
 const seedOf = (c: number, r: number) => (c + 40) * 131 + (r + 40) * 37;
 
-/** The edges round a set of blocks, as corners in order, with the blocks on the right of each step. More than one loop if they don't all join up. */
-function outlines(blocks: { c: number; r: number }[]): Spot[][] {
-  const has = new Set(blocks.map((q) => `${q.c},${q.r}`)), next = new Map<string, Spot[]>(), loops: Spot[][] = [];
-  const edge = (a: Spot, b: Spot) => { const k = a.join(); next.set(k, [...(next.get(k) ?? []), b]); };
-  for (const { c, r } of blocks) {
-    if (!has.has(`${c},${r - 1}`)) edge([c, r], [c + 1, r]);
-    if (!has.has(`${c + 1},${r}`)) edge([c + 1, r], [c + 1, r + 1]);
-    if (!has.has(`${c},${r + 1}`)) edge([c + 1, r + 1], [c, r + 1]);
-    if (!has.has(`${c - 1},${r}`)) edge([c, r + 1], [c, r]);
-  }
-  while (next.size) {
-    const first = next.keys().next().value!, loop: Spot[] = [];
-    let at = first.split(',').map(Number) as Spot, from: Spot | null = null;
-    do {
-      const ways: Spot[] = next.get(at.join())!, turn = (b: Spot) => (from ? (at[0] - from[0]) * (b[1] - at[1]) - (at[1] - from[1]) * (b[0] - at[0]) : 0);
-      // Where two blocks only meet at a corner, stay with the one being followed.
-      const to: Spot = ways.reduce((a, b) => (turn(b) > turn(a) ? b : a)), rest = ways.filter((q) => q !== to);
-      if (rest.length) next.set(at.join(), rest); else next.delete(at.join());
-      loop.push(at); from = at; at = to;
-    } while (at.join() !== first);
-    loops.push(loop);
-  }
-  return loops;
-}
 /** A soft shoreline inside an outline, in the town's units. `deep` is how much further in than the shore. */
 function shoreline(loop: Spot[], deep: number, seed: number): Spot[] {
   const n = loop.length, bends: { at: Spot; a: Spot; b: Spot; out: boolean }[] = [];
@@ -57,7 +33,8 @@ function shoreline(loop: Spot[], deep: number, seed: number): Spot[] {
     return [p[0] - ((b[1] - a[1]) / len) * by, p[1] + ((b[0] - a[0]) / len) * by];
   });
 }
-export function foldLake(m: Model, w: Landform, season: Season) {
+/** `dry` makes it an oasis, with palms round it. */
+export function foldLake(m: Model, w: Landform, season: Season, dry = false) {
   const blocks = w.cells.map(cellPos), lay = (pts: Spot[], y: number, c: string, glow = 0) => m.lay(() => m.shape(pts.map(([x, z]) => [x, -z]), 0, 0, 0, 0.1, c, { glow }), y);
   for (const loop of outlines(blocks)) {
     const seed = seedOf(...loop[0]);
@@ -69,7 +46,8 @@ export function foldLake(m: Model, w: Landform, season: Season) {
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const k = roll(), size = roll();
       if (all.has(cell(c + a, r)) || all.has(cell(c, r + b))) continue;
-      if (k < 0.45) m.cyl(x + a * 2.85, -0.1, z + b * 2.85, 0.2 + size * 0.2, 0.42 + size * 0.3, 0.35 + size * 0.3, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 });
+      if (dry && k > 0.3) m.palm(x + a * 2.9, z + b * 2.9, 2.6 + size * 1.3, -0.1);
+      else if (k < 0.45) m.cyl(x + a * 2.85, -0.1, z + b * 2.85, 0.2 + size * 0.2, 0.42 + size * 0.3, 0.35 + size * 0.3, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 });
       else m.cut('bush', x + a * 3.05, -0.1, z + b * 3.05, 0.8);
     }
     const from = roll() * 6, far = 1.2 + roll() * 0.6;
@@ -142,4 +120,31 @@ export function foldMountain(m: Model, w: Landform, c: number, r: number) {
   if (east) peak(m, x + PITCH / 2, z + (roll() - 0.5), 3.85, 3.5 + roll() * 1.1, roll, rock);
   if (south) peak(m, x + (roll() - 0.5), z + PITCH / 2, 3.85, 3.4 + roll() * 0.9, roll, rock);
   if (east && south && all.has(cell(c + 1, r + 1))) peak(m, x + PITCH / 2, z + PITCH / 2, 4.2, 4.6 + roll(), roll, rock);
+}
+
+const SAND = { back: '#f0cf8d', crest: '#f8e0ac', slip: '#d5a45f' };
+export const soft = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+/** A sheet of sand over an oblong, folded into low triangles. The steep side of a ridge is in its own shadow. */
+export function sandSheet(m: Model, x0: number, z0: number, w: number, d: number, n: number, k: number, high: (x: number, z: number) => number) {
+  const at = (i: number, j: number) => { const x = x0 + (i / n) * w, z = z0 + (j / k) * d; return new T.Vector3(x, high(x, z), z); }, tri = (a: T.Vector3, b: T.Vector3, c: T.Vector3) => {
+    if (Math.max(a.y, b.y, c.y) < -0.1) return;
+    const g = new T.BufferGeometry().setFromPoints([a, b, c]); g.computeVertexNormals(); const q = g.attributes.normal.getX(0), up = g.attributes.normal.getY(0); m.put(g, q > 0.42 ? SAND.slip : up > 0.96 ? SAND.crest : SAND.back);
+  };
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), e = at(i + 1, j + 1); if ((i + j) % 2) { tri(a, c, b); tri(b, c, e); } else { tri(a, c, e); tri(a, e, b); } }
+}
+/** The part of a dune that is on one block. Its ridges run on from one block to the next, so together they are one big dune. They all lean the same way, as the wind does. */
+export function foldDune(m: Model, w: Landform, c: number, r: number) {
+  const all = new Set(w.cells), x0 = c * PITCH, z0 = r * PITCH, out: [number, number, number, number][] = [];
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !all.has(cell(c + a, r + b))) out.push([(c + a) * PITCH, (r + b) * PITCH, (c + a + 1) * PITCH, (r + b + 1) * PITCH]);
+  // How far a point is from the nearest block the dune isn't on, where there may be a road.
+  const room = (x: number, z: number) => Math.min(9, ...out.map(([a, b, e, f]) => Math.hypot(Math.max(a - x, 0, x - e), Math.max(b - z, 0, z - f))));
+  sandSheet(m, x0, z0, PITCH, PITCH, 14, 12, (x, z) => {
+    const p = (x + Math.sin(z * 0.28 + 1) * 1.5 + z * 0.22) / 6.2, t = p - Math.floor(p), ridge = t < 0.72 ? soft(t / 0.72) : 1 - soft((t - 0.72) / 0.28), swell = 0.8 + 0.2 * Math.sin(x * 0.21 + z * 0.33);
+    return -0.14 + soft((room(x, z) - 1.35) / 3.3) * (0.75 + 2.9 * ridge) * swell;
+  });
+}
+/** A small drift on an empty block, shaped like a new moon. Nobody minds if it is built on. */
+export function foldDrift(m: Model, c: number, r: number, roll: () => number, road: { w: boolean; e: boolean; n: boolean; s: boolean }) {
+  const w = 2.5 + roll() * 1, d = 2 + roll() * 0.9, h = 0.7 + roll() * 0.55, x = c * PITCH + PITCH / 2 + (+road.w - +road.e) * 0.9 + (roll() - 0.5) * 1.2, z = r * PITCH + PITCH / 2 + (+road.n - +road.s) * 1 + (roll() - 0.5) * 1.6;
+  sandSheet(m, x - w, z - d, w * 2, d * 2, 9, 7, (px, pz) => { const v = (pz - z) / d, u = (px - x) / w - v * v * 0.35 + 0.1, side = 1 - v * v; return -0.14 + h * Math.max(0, side) * (u < 0.3 ? soft((u + 1) / 1.3) : 1 - soft((u - 0.3) / 0.35)); });
 }

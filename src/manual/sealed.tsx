@@ -1,5 +1,5 @@
 /** What comes later in the game. Each page stays sealed until one of the reader's towns knows about it, or the reader can't wait. */
-import { CROPS, GOODS, ISLANDS, SHIP, growsIn, type Good, CAMPAIGNS, CAMPAIGN_TOWN, CLEAN_WATER, COMBOS, COMBO_BONUS, DAYS_PER_MONTH, FAIRS, IDEAS, LEVEL_SIZE, LIFT_DAYS, MAX_LEVEL, PITCH, PLAN, RIDE, STRUCTURES, STRUCTURE_LIST, TRANSIT, clockText, specialtyOf } from '../sim';
+import { CROPS, GOODS, ISLANDS, LANDFORMS, PARCHED, SHIP, landSize, growsIn, type Good, CAMPAIGNS, CAMPAIGN_TOWN, CLEAN_WATER, COMBOS, COMBO_BONUS, DAYS_PER_MONTH, FAIRS, IDEAS, LEVEL_SIZE, LIFT_DAYS, MAX_LEVEL, PITCH, PLAN, RIDE, STRUCTURES, STRUCTURE_LIST, TRANSIT, clockText, specialtyOf } from '../sim';
 import type { ComponentChildren } from 'preact';
 import { GoodPic } from '../ui/goods';
 import { H, Pic, Seal, Steps, Table, Tip, cap, gameTime, list, money, more, num, word, type PageDef } from './kit';
@@ -155,7 +155,7 @@ const Pairs = () => <>
   <p>Each shop has room for {word(IDEAS.perShop)} inventions, which sell for {more(IDEAS.price)} more than usual. A new one gets {word(IDEAS.trial)} days to catch on. If nobody orders it, off it goes.</p>
 </>;
 
-const ISLE = ISLANDS.tropical, ASH = ISLANDS.volcanic, NORTH = ISLANDS.northern;
+const ISLE = ISLANDS.tropical, ASH = ISLANDS.volcanic, NORTH = ISLANDS.northern, SANDS = ISLANDS.desert;
 const Isles = () => <>
   <p class="lead">So that's what was past the bridge.</p>
   <p>Once your town is doing well, a <b>little boat</b> turns up under the zoom buttons. It opens the sea chart. Every island is on there, with its town drawn in miniature. Pick one and you're there.</p>
@@ -167,12 +167,13 @@ const Isles = () => <>
   <p>Every town carries on while you're away. People work, shops sell and fires start, whichever island you're looking at. If something goes wrong on another one, a message tells you where.</p>
   <Tip><p>Nothing crosses the water by itself. Your new town needs its own {S.fire.name}, its own {S.warehouse.name} and its own place to get dinner.</p></Tip>
 </>;
-const SALE = [ISLE, ASH, NORTH];
+const SALE = [ISLE, ASH, SANDS, NORTH];
 const Which = () => <>
   <p>You can have them all in the end. It's only a question of what you fancy first.</p>
-  <Table cls="small crops" head={['Island', 'Price', 'Blocks', 'Districts']} rows={SALE.map((q) => [<b>{q.name}</b>, money(q.price!), String(q.cols * q.rows), q.districts.length > 1 ? `One, and ${word(q.districts.length - 1)} more to buy` : 'Just the one'])} />
+  <Table cls="small crops" head={['Island', 'Price', 'Blocks', 'Districts']} rows={SALE.map((q) => [<b>{q.name}</b>, money(q.price!), String(landSize(q)), q.districts.length > 1 ? `One, and ${word(q.districts.length - 1)} more to buy` : 'Just the one'])} />
   <H>{ISLE.name}</H><p>Hot, sunny and good for a holiday. The easy one.</p>
   <H>{ASH.name}</H><p>A volcano with a town round it. You dig for a living here.</p>
+  <H>{SANDS.name}</H><p>Hot, dry and broad in the shoulders. Hardly anything grows, and the sun pays you anyway.</p>
   <H>{NORTH.name}</H><p>The biggest by far, with the coldest feet. The town starts in the middle, and there's a district to buy on either side.</p>
   <H>Whichever you choose</H>
   <p>A new town starts from nothing, so keep some money back for building it. And have a look at what it can't grow before you go. Somebody will have to send it.</p>
@@ -208,6 +209,43 @@ const Ski = () => <>
   <H>Don't flatten it</H>
   <p>The mountain, that is. As long as the lodge needs it, it stays.</p>
   <Tip><p>Skiers need somewhere to sleep and something hot to eat. Put both nearby before the snow comes.</p></Tip>
+</>;
+const Desert = () => { const all = (Object.keys(CROPS) as Good[]).filter((g) => growsIn(g, 'desert')), only = all.filter((g) => CROPS[g]!.climate === 'desert'), rest = all.filter((g) => !only.includes(g)), arid = all.filter((g) => CROPS[g]!.arid); return <>
+  <p>{SANDS.name} gets about three clouds a month. People come out to look at them.</p>
+  <H>Hot and thirsty</H>
+  <p>It's summer all year, so nothing outdoors ever shuts. But it's so dry that most crops grow at only <b>{Math.round(PARCHED * 100)}%</b> of their usual speed, until the town has a {S.water.name}. {cap(list(arid.map((g) => GOODS[g].name)))} don't mind either way.</p>
+  <H>What grows there</H>
+  <p>{cap(list(only.map((g) => GOODS[g].name)))} grow on {S.treefarm.name}s here and nowhere else. They sell for {money(GOODS.date.price)} each, and go into all sorts of desserts. {cap(list(rest.map((g) => GOODS[g].name)))} manage as well. Ship in the rest, and plenty of lumber.</p>
+  <Tip><p>There's always an oasis near where you land. Houses beside it look lovely, so think twice before you drain it.</p></Tip>
+</>; };
+const Mirrors = () => <>
+  <p>A solar farm is a field of panels. This is the same idea, showing off.</p>
+  <div class="aside"><Pic def="suntower" /><p>A {S.suntower.name} costs {money(S.suntower.cost)}. Dozens of mirrors point at the top of it, which gets very hot indeed. It only works under desert sun.</p></div>
+  <H>What it makes</H>
+  <p>Up to <b>{money(S.suntower.power!.rate)} an hour</b> at noon on a clear day, which out here is most of them. It takes one block, and nobody has to work there. Build as many as you have room for.</p>
+  <H>After dark</H>
+  <p>At level {MAX_LEVEL} it keeps its heat in a tank of melted salt, and goes on making power all night.</p>
+  <H>Is it better than a {S.solar.name}?</H>
+  <p>Per dollar, no. Per block, by miles. {SANDS.name} has plenty of sun and only so much land.</p>
+  <Tip><p>People quite like looking at it, just not for long.</p></Tip>
+</>;
+const Salt = () => <>
+  <p>The sea is full of salt, and the sun does most of the work. All you need is a rake.</p>
+  <H>Raking it up</H>
+  <div class="aside"><Pic def="saltworks" /><p>{S.saltworks.name} go <b>by the sea</b>, in the desert. One load is {S.saltworks.digs![0].min} to {S.saltworks.digs![0].max} salt, worth {money(GOODS.salt.price)} each.</p></div>
+  <H>What to do with it</H>
+  <div class="aside"><Pic def="taffy" /><p>A {S.taffy.name} turns it into salt water taffy, at {money(S.taffy.venue!.price)} a bag. You can have one in any town, if you ship the salt in.</p></div>
+  <p>Residents who've tried it start having ideas. Salted date caramels have been mentioned.</p>
+  <Tip><p>One works keeps a few shops going. Sell what's left.</p></Tip>
+</>;
+const Dunes = () => <>
+  <p>A dune is a hill that hasn't made up its mind.</p>
+  <H>Leave it or shovel it</H>
+  <p>Blocks beside one get <b>+{LANDFORMS.dune.looks} looks</b>. If it's in the way, shovelling costs {money(LANDFORMS.dune.clear)} a block, which is a lot less than flattening a mountain.</p>
+  <H>Or drive over it</H>
+  <div class="aside"><Pic def="rally" /><p>A {S.rally.name} costs {money(S.rally.cost)} and goes <b>beside a dune</b>. A spin is {money(S.rally.venue!.price)}, and it brings {list(S.rally.landmark!.map((k) => more(k)))} more visitors to town at levels one, two and three. One to a town.</p></div>
+  <p>Once it's built, the dune next to it has to stay.</p>
+  <Tip><p>There's sand in everything afterwards. That's how people know they've been.</p></Tip>
 </>;
 const Share = () => <>
   <p>Your islands are one family, with one purse. They just don't live together.</p>
@@ -295,6 +333,10 @@ export const SEALED: PageDef[] = [
   { id: 'cargo', part: 'sealed', title: 'Cargo ships', body: Cargo, when: has('port') },
   { id: 'ash', part: 'sealed', title: 'Life on a volcano', body: Ash, when: has('springs') },
   { id: 'ore', part: 'sealed', title: 'Copper and gems', body: Ore, when: has('springs') },
+  { id: 'desert', part: 'sealed', title: 'Life in the desert', body: Desert, when: has('rally') },
+  { id: 'mirrors', part: 'sealed', title: 'Mirrors', body: Mirrors, when: has('rally') },
+  { id: 'salt', part: 'sealed', title: 'Salt', body: Salt, when: has('rally') },
+  { id: 'dunes', part: 'sealed', title: 'Dunes', body: Dunes, when: has('rally') },
   { id: 'north', part: 'sealed', title: 'Life up north', body: North, when: has('skilodge') },
   { id: 'crabs', part: 'sealed', title: 'Crabs', body: Crabs, when: has('skilodge') },
   { id: 'ski', part: 'sealed', title: 'Ski season', body: Ski, when: has('skilodge') },

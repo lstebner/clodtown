@@ -13,7 +13,7 @@ import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Climate, Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, cropsFor, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf, huntOf, digsFor } from './util';
+import { byWater, cell, cellPos, clamp, cropsFor, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf, huntOf, digsFor } from './util';
 import { clearWild, layLand, wildAt, isBeside, besideWhat, stranded } from './wild';
 import { islandsForSale, learnClimate, lend, meetKin, packWorld, sail, townsOf, unpackWorld, welcome } from './world';
 
@@ -92,11 +92,11 @@ export function buildWait(s: GameState, def: string): string | null {
 /** Why a building can't go on a particular block, or null if it can. */
 export function siteWait(s: GameState, def: string, c: number, r: number): string | null {
   const d = STRUCTURES[def], it = d.name.endsWith('s') ? `${d.name} have` : `A ${d.name.toLowerCase()} has`;
-  return d.coast && !onCoast(s, c, r) ? `${it} to be by the sea.` : d.beside && !isBeside(s, d.beside, c, r) ? `${it} to be beside a ${besideWhat(s, d)}.` : null;
+  return d.coast && !onCoast(s, c, r) ? (byWater(s, c, r) ? "There isn't room for a pier here." : `${it} to be by the sea.`) : d.beside && !isBeside(s, d.beside, c, r) ? `${it} to be beside a ${besideWhat(s, d)}.` : null;
 }
 /** Why some crops won't do here. */
-const ONLY_IN: Record<Climate, string> = { mild: 'at home', tropical: 'in the tropics', volcanic: 'beside a volcano', northern: 'up north' };
-const BAD_SOIL: Record<Climate, string> = { northern: "It's much too cold here", mild: "It's too cold here", tropical: "It's too warm here", volcanic: 'The soil here is all ash, which is no good' };
+const ONLY_IN: Record<Climate, string> = { mild: 'at home', tropical: 'in the tropics', volcanic: 'beside a volcano', northern: 'up north', desert: 'in the desert' };
+const BAD_SOIL: Record<Climate, string> = { desert: "It's much too dry here", northern: "It's much too cold here", mild: "It's too cold here", tropical: "It's too warm here", volcanic: 'The soil here is all ash, which is no good' };
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
@@ -182,7 +182,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (!wild) return no('There is nothing to clear there.');
       if (wild.kind === 'volcano') return no(`${wild.name} isn't going anywhere.`);
       const digging = stranded(s, cmd.c, cmd.r);
-      if (digging) return no(defOf(digging).digs ? `${digging.name} is still digging under there.` : `${digging.name} needs that mountain.`);
+      if (digging) return no(defOf(digging).digs ? `${digging.name} is still digging under there.` : `${digging.name} needs that ${wild.kind}.`);
       if (s.cash < cost) return short(s, cost);
       const { was, gone } = clearWild(s, cmd.c, cmd.r)!;
       earn(s, -cost);
@@ -562,6 +562,8 @@ function migrate15(s: GameState) {
 function migrate16(s: GameState) { s.version = 17; restock(s); }
 /** Version 18 added cranberries and crab. */
 function migrate17(s: GameState) { s.version = 18; restock(s); }
+/** Version 19 added dates and salt. */
+function migrate18(s: GameState) { s.version = 19; restock(s); }
 /** Gives every town a price and a "keep" number for goods it has never heard of. */
 function restock(s: GameState) {
   for (const q of [s, ...(s.world?.isles ?? [])]) { q.version = s.version; if (q.market) for (const g of ALL_GOODS) q.market[g] ??= 1; for (const g of ALL_GOODS) q.keep[g] ??= DEFAULT_KEEP; }
@@ -648,6 +650,7 @@ export class Game {
       if (s?.version === 15) migrate15(s);
       if (s?.version === 16) migrate16(s);
       if (s?.version === 17) migrate17(s);
+      if (s?.version === 18) migrate18(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

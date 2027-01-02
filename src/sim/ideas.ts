@@ -23,10 +23,10 @@ const traitsOf = (f: FormDef, g: Good) => (f.worn ? SEEN : EATEN).get(g) ?? vect
 const pair = (a: string, b: string) => (a < b ? `${a}+${b}` : `${b}+${a}`);
 interface Palate { goes: number[]; quirks: Map<string, number> }
 /** What goes with what here. Every town leans a little its own way, and has a few pairs it adores and a few it can't stand. */
-function palateFor(seed: number | null): Palate {
-  const goes = new Array<number>(N * N).fill(0), quirks = new Map<string, number>(), lean = (k: string) => (seed === null ? 0 : (hash(`${seed}:${k}:a`) + hash(`${seed}:${k}:b`) + hash(`${seed}:${k}:c`) - 1.5) * 0.9);
+function palateFor(seed: number): Palate {
+  const goes = new Array<number>(N * N).fill(0), quirks = new Map<string, number>(), lean = (k: string) => (hash(`${seed}:${k}:a`) + hash(`${seed}:${k}:b`) + hash(`${seed}:${k}:c`) - 1.5) * 0.9;
   for (const [a, b, v] of HARMONY) { const i = TRAITS.indexOf(a), j = TRAITS.indexOf(b); goes[i * N + j] = goes[j * N + i] = v + lean(`${a}/${b}`); }
-  if (seed !== null) for (const list of [COOKS, DYES]) for (const a of list) for (const b of list) if (a < b) { const h = hash(`${seed}:${a}+${b}`); if (h < 0.15) quirks.set(pair(a, b), 1.5); else if (h > 0.9) quirks.set(pair(a, b), -1.5); }
+  for (const list of [COOKS, DYES]) for (const a of list) for (const b of list) if (a < b) { const h = hash(`${seed}:${a}+${b}`); if (h < 0.15) quirks.set(pair(a, b), 1.5); else if (h > 0.9) quirks.set(pair(a, b), -1.5); }
   return { goes, quirks };
 }
 const palates = new Map<number, Palate>();
@@ -42,21 +42,14 @@ function raw(p: Palate, f: FormDef, goods: Good[]): number {
   for (let i = 0; i < goods.length; i++) for (let j = i + 1; j < goods.length; j++) { sum += mix(p, traitsOf(f, goods[i]), traitsOf(f, goods[j])); n++; }
   return Math.min(...fit) * 0.6 + (fit.reduce((a, b) => a + b, 0) / fit.length) * 0.4 + (n ? sum / n : 0.25);
 }
-/** What any two ingredients thrown together come to in an average town, so that scores mean the same for food and for clothes. */
-let scales: { food: [number, number]; worn: [number, number] } | undefined;
-function scaleOf(worn: boolean) {
-  if (!scales) {
-    const plain = palateFor(null), of = (forms: FormDef[], goods: Good[]): [number, number] => {
-      const all = forms.flatMap((f) => goods.flatMap((a, i) => goods.slice(i + 1).map((b) => raw(plain, f, [a, b])))), mean = all.reduce((a, b) => a + b, 0) / all.length;
-      return [mean, Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / all.length)];
-    };
-    scales = { food: of(FORMS.filter((f) => !f.worn), COOKS), worn: of(FORMS.filter((f) => f.worn), DYES) };
-  }
-  return worn ? scales.worn : scales.food;
-}
+/**
+ * What any two ingredients thrown together came to in an average town, and how far they spread, so that scores mean the same for food and for clothes. They were
+ * worked out once, and stay as they are: otherwise every new ingredient would change what towns that have never seen it make of their inventions.
+ */
+const SCALE = { food: [0.5509323873661915, 0.30245891097891986], worn: [0.7353704610035716, 0.16962683887708335] } as const;
 /** How good a mixture is in this town. 0 is an average random one, 1 is good, 2 is superb. */
 export function quality(seed: number, form: string, goods: Good[]): number {
-  const f = FORM[form], p = palate(seed), [mean, sd] = scaleOf(!!f.worn);
+  const f = FORM[form], p = palate(seed), [mean, sd] = f.worn ? SCALE.worn : SCALE.food;
   let q = (raw(p, f, goods) - mean) / sd;
   for (let i = 0; i < goods.length; i++) for (let j = i + 1; j < goods.length; j++) q += (p.quirks.get(pair(goods[i], goods[j])) ?? 0) / Math.max(1, goods.length - 1);
   // Opinions about clothes run stronger than they should, and nothing is ever endlessly good or bad.

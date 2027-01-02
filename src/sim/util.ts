@@ -57,7 +57,7 @@ export const islandOf = (s: GameState): Island => ISLANDS[s.island ?? 'home'];
 /** The season a town is having. It is always summer in the tropics, whatever the calendar says. */
 export const seasonAt = (s: GameState, t = s.time): Season => {
   const { climate } = islandOf(s);
-  if (climate === 'tropical') return 'summer';
+  if (climate === 'tropical' || climate === 'desert') return 'summer';
   // Up north winter takes half the year, from November to April, and the others share the rest.
   if (climate === 'northern') { const m = monthIndex(t); return m < 4 || m > 9 ? 'winter' : m === 4 ? 'spring' : m < 8 ? 'summer' : 'autumn'; }
   return seasonOf(t);
@@ -70,22 +70,42 @@ export const worksHere = (s: GameState, d: StructureDef) => !d.climate || d.clim
 export const digsFor = (s: GameState, d: StructureDef) => d.digs?.filter((q) => !q.climate || q.climate === islandOf(s).climate) ?? [];
 /** What a place sends its boats or its miners out for. */
 export const huntOf = (x: Structure) => { const d = defOf(x); return d.boats ?? d.digs?.find((q) => q.good === x.dig) ?? d.digs?.[0]; };
+/** Whether a block of the frame is land on this island, rather than sea. */
+export const isLand = (q: Island, c: number, r: number) => c >= q.c0 && r >= q.r0 && c < q.c0 + q.cols && r < q.r0 + q.rows && (!q.shape || q.shape[r - q.r0][c - q.c0] === '#');
+/** How many blocks an island has. */
+export const landSize = (q: Island) => (q.shape ? q.shape.reduce((n, l) => n + [...l].filter((k) => k === '#').length, 0) : q.cols * q.rows);
 /** Whether a block is on the island, rather than out at sea. */
-export const inMap = (s: GameState, c: number, r: number) => { const q = islandOf(s); return c >= q.c0 && r >= q.r0 && c < q.c0 + q.cols && r < q.r0 + q.rows; };
-/** Which way the sea is from a block on the coast, as a step of one block, or null inland. A corner looks south first, then west. */
+export const inMap = (s: GameState, c: number, r: number) => isLand(islandOf(s), c, r);
+/** Every stretch of land as a rectangle, as few as it takes, in one district or on the whole island. The far ends are not included. */
+export function landRects(s: GameState, d?: District): { c0: number; c1: number; r0: number; r1: number }[] {
+  const q = d ? districtLand(s, d) : (({ c0, r0, cols, rows }) => ({ c0, c1: c0 + cols, r0, r1: r0 + rows }))(islandOf(s)), out: { c0: number; c1: number; r0: number; r1: number }[] = [], has = (c: number, r: number) => inMap(s, c, r) && (!d || districtAt(s, c, r) === d);
+  for (let r = q.r0; r < q.r1; r++) for (let c = q.c0; c < q.c1; c++) {
+    if (!has(c, r)) continue;
+    const from = c; while (c < q.c1 && has(c, r)) c++;
+    const over = out.find((k) => k.c0 === from && k.c1 === c && k.r1 === r);
+    if (over) over.r1++; else out.push({ c0: from, c1: c, r0: r, r1: r + 1 });
+  }
+  return out;
+}
+/** Whether a block has sea on any side. */
+export const byWater = (s: GameState, c: number, r: number) => inMap(s, c, r) && (!inMap(s, c + 1, r) || !inMap(s, c - 1, r) || !inMap(s, c, r + 1) || !inMap(s, c, r - 1));
+const OUTWARD = [{ c: 0, r: 1 }, { c: -1, r: 0 }, { c: 1, r: 0 }, { c: 0, r: -1 }];
+/**
+ * Which way the open sea is from a block on the coast, as a step of one block, or null if there is none. A corner looks south first, then west.
+ * A pier and its ship need room, so the land next door can't stick out on either side.
+ */
 export function seaward(s: GameState, c: number, r: number): { c: number; r: number } | null {
   if (!inMap(s, c, r)) return null;
-  const { c0, r0, cols, rows } = islandOf(s);
-  return r === r0 + rows - 1 ? { c: 0, r: 1 } : c === c0 ? { c: -1, r: 0 } : c === c0 + cols - 1 ? { c: 1, r: 0 } : r === r0 ? { c: 0, r: -1 } : null;
+  return OUTWARD.find((w) => [1, 2, 3].every((n) => [-1, 0, 1].every((k) => !inMap(s, c + w.c * n + w.r * k, r + w.r * n + w.c * k)))) ?? null;
 }
 export const onCoast = (s: GameState, c: number, r: number) => !!seaward(s, c, r);
 const PLOT = { cols: COLS, rows: ROWS }, plotOf = (s: GameState) => islandOf(s).plot ?? PLOT;
 /** Whether people come ashore on the south coast, rather than the west. */
 export const landsSouth = (s: GameState) => { const q = islandOf(s); return q.gate.y === q.r0 + q.rows; };
-export const districtAt = (s: GameState, c: number, r: number) => (inMap(s, c, r) ? islandOf(s).districts.find((d) => d.dc === Math.floor(c / plotOf(s).cols) && d.dr === Math.floor(r / plotOf(s).rows)) : undefined);
-/** The part of a district that is land. The far ends are not included. */
+export const districtAt = (s: GameState, c: number, r: number) => (inMap(s, c, r) ? islandOf(s).districts.find((d) => (d.area ? c >= d.area.c0 && c < d.area.c1 && r >= d.area.r0 && r < d.area.r1 : d.dc === Math.floor(c / plotOf(s).cols) && d.dr === Math.floor(r / plotOf(s).rows))) : undefined);
+/** The rectangle a district's land fits in. The far ends are not included, and some of it can be sea: see `landRects`. */
 export function districtLand(s: GameState, d: District) {
-  const q = islandOf(s), { cols, rows } = plotOf(s), c0 = Math.max(q.c0, d.dc * cols), r0 = Math.max(q.r0, d.dr * rows), c1 = Math.min(q.c0 + q.cols, (d.dc + 1) * cols), r1 = Math.min(q.r0 + q.rows, (d.dr + 1) * rows);
+  const q = islandOf(s), { cols, rows } = plotOf(s), { c0, c1, r0, r1 } = d.area ?? { c0: Math.max(q.c0, d.dc * cols), r0: Math.max(q.r0, d.dr * rows), c1: Math.min(q.c0 + q.cols, (d.dc + 1) * cols), r1: Math.min(q.r0 + q.rows, (d.dr + 1) * rows) };
   return { c0, c1, r0, r1, cols: c1 - c0, rows: r1 - r0, x: (c0 + c1) / 2, y: (r0 + r1) / 2 };
 }
 /** The district a town starts in. */

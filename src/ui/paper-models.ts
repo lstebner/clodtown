@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { STRUCTURES, partsOf, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
 import { GOOD_COLOR } from './theme';
+import { sandSheet, soft } from './paper-land';
 import { MARK, Model, PAPER as C, tint, twistColour, type SignName } from './paper-kit';
 import { VESSEL, mixOf, type Vessel } from './vessels';
 
@@ -14,11 +15,14 @@ export const foldRotor = (m: Model) => { for (let i = 0; i < 3; i++) { const a =
 export const KART = { x: 2.05, d: 1.35, z: 0.75 };
 /** The slope at the ski lodge: where its middle is, where it starts and ends, and how high it starts. */
 export const SLOPE = { x: 1.7, from: -2.5, to: 2.3, high: 2.7 };
+/** Where the buggies go round at a dune rally, and the dune in their way. Heights are above the ground. */
+export const RALLY = { x: 0.45, z: 0.75, a: 2.05, b: 1.55 };
+export const rallyHill = (x: number, z: number) => 1.75 * soft(1.25 * (1 - Math.hypot((x - 0.75) / 2.35, (z + 0.95) / 1.95)));
 /** The pools at the hot springs: where each one is, and how wide. */
 export const SPRINGS = [[-1.55, 1.05, 1.15], [1.6, 0.35, 0.95], [1.45, 2.3, 0.72]] as const;
 type Recipe = (m: Model, level: number, variant: number) => void;
 /** Places where people stay in sight. */
-export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo', 'springs', 'skilodge'];
+export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo', 'springs', 'skilodge', 'rally'];
 const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
 
 // ---- parts that several buildings share
@@ -165,6 +169,19 @@ const RECIPES: Record<string, Recipe> = {
   leather(m, lv) { works(m, 'leather', C.peach, '#9c6a48', lv); for (const x of [1, 2.2]) m.box(x, Y, 2.3, 0.08, 1.3, 0.08, C.dark).box(x + 0.3, Y + 0.35, 2.3, 0.75, 0.85, 0.05, '#9c6a48'); },
   compost(m, lv) { works(m, 'compost', C.sage, '#7d8a5a', lv, { stacks: 0 }); for (let i = 0; i < 2 + lv; i++) m.cyl(0.5 + (i % 3) * 1, Y, 2 + (i > 2 ? 0.7 : 0), 0.05, 0.65, 0.75, '#7a5a40', { seg: 7 }); },
   textile(m, lv) { works(m, 'textile', C.brick, C.slate, lv); bunting(m, 1.9, 2.4, 5); for (const x of [-2.6, 2.6]) m.box(x, Y, 2.4, 0.1, 1.9, 0.1, C.white); },
+  // Shallow pans of sea water, each a bit drier than the last, and the salt heaped up beside them.
+  saltworks(m, lv) {
+    m.box(0, Y, 0, 6.1, 0.05, 6, '#e6cf9e', { plain: true });
+    const pans = ['#9fd4de', '#bfe3e4', '#f2c3c9', '#f7dfe0', '#ffffff', '#f4f8fa'];
+    for (let i = 0; i < 6; i++) { const x = -1.95 + (i % 3) * 1.95, z = 0.25 + Math.floor(i / 3) * 1.75; m.box(x, Y, z, 1.85, 0.16, 1.62, C.sand).box(x, Y + 0.06, z, 1.6, 0.12, 1.37, pans[i], { plain: true, glow: i < 2 ? MARK.water : 0 }); }
+    for (let i = 0; i < 2 + lv * 2; i++) { const back = i > 3, x = back ? 0.55 + (i - 4) * 0.75 : -0.1 + i * 0.85, r = 0.46 + (i % 3) * 0.06; m.cyl(x, Y, back ? -2.5 : -1.6 + (i % 2) * 0.12, 0.03, r, r * 1.35, i % 2 ? '#ffffff' : '#f1f5f8', { seg: 9 }); }
+    m.walls(-1.95, Y, -1.9, 2, 1.5, 1.7, C.cream).gable(-1.95, Y + 1.5, -1.9, 2.4, 0.95, 2.1, C.cream, C.blue).door(-1.95, Y, -1.05, C.blue, 0.7, 1.1).sign('saltworks', -1.95, Y + 1.4, -0.98, 0.75, { most: 1.9 });
+    // A little windmill does the pumping.
+    const h = 2.6 + lv * 0.5, x = 2.45, z = -2.35; m.cyl(x, Y, z, 0.1, 0.28, h, C.wood, { seg: 6 }); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; m.box(x + Math.cos(a) * 0.5, Y + h + Math.sin(a) * 0.5 - 0.13, z + 0.16, 0.85, 0.26, 0.04, i % 2 ? C.white : C.blue, { rz: a, plain: true }); } m.ball(x, Y + h, z + 0.2, 0.13, C.red);
+    // A rake, left where somebody had had enough.
+    m.box(-0.9, Y + 0.28, 1.1, 0.07, 0.06, 1.9, C.wood, { ry: 0.5, plain: true }).box(-1.35, Y + 0.26, 0.28, 0.9, 0.08, 0.1, C.wood, { ry: 0.5, plain: true });
+    if (lv > 2) m.cut('star', -1.95, Y + 2.55, -1.1, 0.75);
+  },
   cannery(m, lv) {
     works(m, 'cannery', C.glass, C.teal, lv);
     // A tin as big as a shed, so nobody has to ask what they make.
@@ -259,6 +276,16 @@ const RECIPES: Record<string, Recipe> = {
     }
     if (lv < 3) m.walls(2.1, Y, rows[rows.length - 1] + 0.2, 1.1, 1, 0.9, C.cream).parapet(2.1, Y + 1, rows[rows.length - 1] + 0.2, 1.1, 0.9, C.yellow).cut('sun', 2.1, Y + 1.35, rows[rows.length - 1] + 0.3, 1, { glow: 0.4 });
     else m.cut('sun', -2.6, Y + 0.6, 2.85, 0.9, { glow: 0.4 });
+  },
+  // Mirrors all round, each turned to throw the sun at the top of the tower, which glows with it.
+  suntower(m, lv) {
+    m.box(0, Y, 0, 6.1, 0.04, 6, '#e3cb97', { plain: true });
+    const z0 = -0.9, h = 4.6 + lv * 0.9; m.cyl(0, Y, z0, 0.42, 0.72, h, m.wall(C.cream), { seg: 12 }).cyl(0, Y + h * 0.45, z0, 0.6, 0.62, 0.22, m.trim(C.orange), { seg: 12 }).cyl(0, Y + h, z0, 0.6, 0.6, 0.95, '#fff0b8', { seg: 12, glow: 1.5 }).cyl(0, Y + h + 0.95, z0, 0.5, 0.68, 0.22, C.slate, { seg: 12 }).cyl(0, Y + h - 0.16, z0, 0.7, 0.55, 0.18, C.slate, { seg: 12 });
+    for (const [r, n, from] of [[1.75, 7, 0], [2.65, 11, 0.3], ...(lv > 1 ? [[3.45, 15, 0.1]] : [])] as const) for (let i = 0; i < n; i++) {
+      const a = ((i + from) / n) * Math.PI * 2, x = Math.sin(a) * r, z = z0 + 0.9 + Math.cos(a) * r; if (Math.abs(x) > 2.75 || Math.abs(z) > 2.75 || Math.hypot(x, z - z0) < 1.15) continue;
+      const way = Math.atan2(-x, z0 - z); m.box(x, Y, z, 0.08, 0.4, 0.08, C.metal, { plain: true }).box(x, Y + 0.42, z, 0.72, 0.05, 0.6, C.white, { rx: 0.55, ry: way }).box(x, Y + 0.46, z, 0.62, 0.05, 0.5, i % 3 ? '#a8d8ef' : '#d5eefa', { rx: 0.55, ry: way, plain: true });
+    }
+    if (lv > 2) for (const q of [-1, 1]) m.cyl(q * 1.1, Y, z0 - 1.5, 0.5, 0.5, 1.1, C.white, { seg: 12 }).cyl(q * 1.1, Y + 1.1, z0 - 1.5, 0.3, 0.52, 0.25, m.trim(C.orange), { seg: 12 });
   },
   wind(m, lv, v) {
     m.box(0, Y, 0, 0.7, 0.03, 5.9, C.sand, { plain: true });
@@ -377,6 +404,15 @@ const RECIPES: Record<string, Recipe> = {
     m.cut('cat2', -1.5, Y + 0.7, s.front + 0.1, 0.72).cut('cat3', 1.5, Y + 0.7, s.front + 0.1, 0.72);
     m.cyl(2.3, Y, 2.3, 0.5, 0.5, 0.12, C.plum).cyl(2.3, Y + 0.1, 2.3, 0.14, 0.14, 1.1, C.kraft, { seg: 8 }).cyl(2.3, Y + 1.2, 2.3, 0.55, 0.55, 0.12, C.plum).cut('cat2', 2.3, Y + 1.3, 2.3, 0.95);
     parasol(m, -2, 2.35, C.plum); if (lv > 2) { parasol(m, -0.5, 2.5, C.pink); m.cut('cat', 0.9, Y, 2.7, 0.9); }
+  },
+  taffy(m, lv) {
+    const s = shop(m, 'taffy', '#9bd5cf', C.white, { w: 4.4, h: 2.2, awning: C.pink }); if (lv > 1) tower(m, 0, -1, 3.6, 2.8, 1, 1.5, '#b5e0da', C.white, 3, s.roof);
+    // One sweet, in its wrapper, as big as a bathtub.
+    const y = s.roof + (lv > 1 ? 1.9 : 0) + 0.85, n = 5; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5, r = 0.8 * Math.sqrt(1 - (t * 1.5) ** 2); m.cyl(t * 2, y - 0.2, -0.9, r, r, 0.4, i % 2 ? C.white : C.pink, { rz: HALF, seg: 14 }); }
+    for (const q of [-1, 1]) m.cyl(q * 1.35, y - 0.3, -0.9, q > 0 ? 0.72 : 0.16, q > 0 ? 0.16 : 0.72, 0.6, C.pink, { rz: -HALF, seg: 9 });
+    m.box(-0.45, s.roof + (lv > 1 ? 1.9 : 0), -0.9, 0.2, 0.3, 0.5, C.dark).box(0.45, s.roof + (lv > 1 ? 1.9 : 0), -0.9, 0.2, 0.3, 0.5, C.dark);
+    parasol(m, -1.9, 2.35, C.teal); if (lv > 2) parasol(m, 1.9, 2.35, C.pink);
+    for (let i = 0; i < 1 + lv; i++) m.cyl(0.9 + i * 0.5, Y, 2.35 + (i % 2) * 0.2, 0.2, 0.2, 0.5, C.glass, { seg: 10 }).cyl(0.9 + i * 0.5, Y + 0.05, 2.35 + (i % 2) * 0.2, 0.16, 0.16, 0.36, pick(i, C.pink, C.teal, C.yellow, C.plum), { seg: 10 }).cyl(0.9 + i * 0.5, Y + 0.5, 2.35 + (i % 2) * 0.2, 0.22, 0.22, 0.09, C.red, { seg: 10 });
   },
   crabshack(m, lv) {
     const s = shop(m, 'crabshack', '#dfe9ea', C.red, { w: 4.8, h: 2.3, awning: C.red }); if (lv > 1) tower(m, 0, -1, 4, 2.8, 1, 1.4, '#cddcde', C.red, 3, s.roof);
@@ -525,6 +561,19 @@ const RECIPES: Record<string, Recipe> = {
     for (const [x, z, c] of [[0.95, 1.1, C.yellow], [-2.6, 1.3, C.red]] as const) parasol(m, x, z, c);
     for (const [i, x] of [1.25, 1.95].entries()) m.box(x, Y + 0.2, 2.3, 0.45, 0.08, 1.05, C.white).box(x, Y + 0.3, 1.9, 0.45, 0.3, 0.08, pick(i, C.teal, C.orange));
     m.palm(2.5, 0.4, 3.6).palm(-2.7, -2.6, 3.2).palm(-2.6, 2.6, 2.6).cut('flowers', 0.6, Y, 2.7, 0.6); if (lv > 2) { m.palm(1, -2.75, 3.4).bulbs(-0.9, Y + 1.75, 0.15, 3.2, 8); bunting(m, Y + 2, 2.6, 5); }
+  },
+  // A lap of sand with a dune in the way. The buggies go over it: see drawPeople.
+  rally(m, lv) {
+    m.box(0, Y, 0, 6.1, 0.04, 6, '#ecd19a', { plain: true }); sandSheet(m, -2.9, -2.95, 5.85, 5.2, 16, 14, (x, z) => { const h = rallyHill(x, z); return h > 0.02 ? Y + 0.04 + h : -0.12; });
+    // The track, marked out with flags all the way over.
+    const at = (t: number, k: number): [number, number] => [RALLY.x + Math.cos(t) * RALLY.a * k, RALLY.z + Math.sin(t) * RALLY.b * k];
+    for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2, [x, z] = at(t, 1); m.box(x, Y + 0.05 + rallyHill(x, z), z, 0.2, 0.05, 0.42, '#cf9f5c', { ry: Math.atan2(-Math.sin(t) * RALLY.a, Math.cos(t) * RALLY.b), plain: true }); }
+    for (let i = 0; i < 10; i++) { const [x, z] = at((i / 10) * Math.PI * 2 + 0.3, 1.26); if (Math.abs(x) > 2.95 || z > 2.85 || z < -2.9) continue; const y = Y + rallyHill(x, z); m.box(x, y, z, 0.05, 0.75, 0.05, C.white, { plain: true }).shape([[0, 0], [0.4, -0.13], [0, -0.26]], x, y + 0.75, z, 0.03, pick(i, C.red, C.orange, C.teal)); }
+    // Start here.
+    for (const q of [-1, 1]) m.box(0.45 + q * 0.95, Y, 2.3, 0.14, 1.75, 0.14, C.dark); m.box(0.45, Y + 1.7, 2.3, 2.2, 0.16, 0.2, C.dark).sign('rally', 0.45, Y + 1.72, 2.42, 0.8, { most: 2.9 });
+    m.walls(-2.15, Y, -2.1, 1.5, 1.3, 1.5, C.orange).parapet(-2.15, Y + 1.3, -2.1, 1.5, 1.5, C.white).door(-2.15, Y, -1.35, C.dark, 0.6, 1); if (lv > 1) { for (const a of [-0.55, 0.55]) for (const b of [-0.5, 0.5]) m.box(-2.15 + a, Y + 1.5, -2.1 + b, 0.1, 0.95, 0.1, C.white); m.box(-2.15, Y + 2.45, -2.1, 1.7, 0.12, 1.5, C.red); }
+    for (let i = 0; i < 2 + lv; i++) for (let k = 0; k < 2; k++) m.cyl(-2.7 + (i % 2) * 0.55, Y + k * 0.26, 0.1 + Math.floor(i / 2) * 0.6, 0.26, 0.26, 0.26, pick(i + k, C.dark, C.white, C.red), { seg: 9 });
+    m.cactus(-2.6, 2.5, 1.6).cut('scrub', -1.7, Y, 2.75, 0.6); if (lv > 2) { for (const x of [-2.8, 2.8]) m.box(x, Y, 2.75, 0.1, 2.3, 0.1, C.white); bunting(m, Y + 2.25, 2.75, 5.5); m.bulbs(0.45, Y + 1.92, 2.42, 2.2, 7); }
   },
   // A chalet beside a run of its own, with a chair lift up the far side. `v` is 1 when the snow has gone. Guests go down it: see drawPeople.
   skilodge(m, lv, v) {
@@ -752,10 +801,15 @@ export function foldBlimp(m: Model) {
   m.box(-6.4, -2.6, 0, 2.2, 5.2, 0.2, '#5b90b8').box(-6.4, -0.1, 0, 2.2, 0.2, 5.2, '#5b90b8').box(0, -3.7, 0, 3.4, 0.9, 1.2, '#40527f').box(0.3, -3.35, 0, 2.6, 0.35, 1.26, '#fff2c4', { glow: 1.1 });
   return m;
 }
-export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'kart', cargo?: string) {
+export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'kart' | 'buggy', cargo?: string) {
   if (kind === 'kart') {
     m.box(0, 0.12, 0, 0.62, 0.22, 1.1, cargo ?? C.red).box(0, 0.12, 0.62, 0.8, 0.12, 0.2, C.white).box(0, 0.3, -0.42, 0.56, 0.42, 0.14, C.dark).box(0, 0.36, 0.34, 0.3, 0.16, 0.08, C.dark);
     for (const z of [-0.38, 0.38]) for (const x of [-0.4, 0.4]) m.cyl(x, 0.02, z, 0.17, 0.17, 0.16, C.dark, { rz: HALF, seg: 8 });
+    return m;
+  }
+  if (kind === 'buggy') {
+    m.box(0, 0.26, 0, 0.5, 0.18, 1.15, cargo ?? C.red).box(0, 0.4, 0.4, 0.42, 0.14, 0.34, cargo ?? C.red).box(0, 0.42, -0.42, 0.44, 0.24, 0.24, C.dark); for (const x of [-0.24, 0.24]) m.box(x, 0.42, -0.24, 0.05, 0.6, 0.05, C.dark, { plain: true }).box(x, 0.98, -0.02, 0.05, 0.05, 0.5, C.dark, { plain: true }); m.box(0, 1.02, -0.24, 0.53, 0.05, 0.05, C.dark, { plain: true });
+    for (const z of [-0.42, 0.44]) for (const x of [-0.42, 0.42]) m.cyl(x, 0.1, z, 0.25, 0.25, 0.2, C.dark, { rz: HALF, seg: 9 }); m.box(-0.2, 0.5, -0.5, 0.03, 1.1, 0.03, C.white, { plain: true }).shape([[0, 0], [0.3, -0.1], [0, -0.2]], -0.2, 1.6, -0.5, 0.02, C.orange, { ry: HALF });
     return m;
   }
   if (kind === 'train') {

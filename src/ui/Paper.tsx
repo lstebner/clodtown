@@ -152,8 +152,8 @@ function Tags({ hover }: { hover: Hit }) {
     if (own && ui.placing && siteWait(s, ui.placing, c, r)) return;
     const wild = wildAt(s, c, r); if (wild?.kind === 'volcano' && wild.cells[0] !== i) return;
     const looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (!ui.placing ? 'Build here' : extras ? `looks ${looks > 0 ? '+' : ''}${looks}` : '+') : `$${(wild ? clearCost(s, c, r) : landCost(s)).toLocaleString('en-US')}`;
-    out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : land && !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : wild?.kind === 'volcano' ? 6 : 0.3, (r + 0.5) * PITCH + 1])}
-      aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `${wild?.name ?? 'Forest'} at ${addressOf(s, { c, r })}, ${text} to ${wild ? 'clear' : 'develop'}`} onClick={() => pickLot(c, r)}>{wild && <b>{wild.name}</b>}{wild?.kind !== 'volcano' && <span>{text}</span>}</button>);
+    out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : land && !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : wild?.kind === 'dune' ? 3 : wild?.kind === 'volcano' ? 6 : 0.3, (r + 0.5) * PITCH + 1])}
+      aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `${wild?.name ?? (islandOf(s).climate === 'desert' ? 'Sand' : 'Forest')} at ${addressOf(s, { c, r })}, ${text} to ${wild ? 'clear' : 'develop'}`} onClick={() => pickLot(c, r)}>{wild && <b>{wild.name}</b>}{wild?.kind !== 'volcano' && <span>{text}</span>}</button>);
   });
   for (const d of islandOf(s).districts) {
     if (s.districts.includes(d.id)) continue;

@@ -26,6 +26,7 @@ function nextWeather(s: GameState) {
     winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
     tropical: [['clear', 7], ['cloudy', 1.5], ['rain', 2.5], ['storm', 0.8]],
     northern: [['clear', 3.5], ['cloudy', 2.5], ['snow', 4]],
+    desert: [['clear', 9], ['cloudy', 1.5], ['rain', 0.3]],
     volcanic: [['clear', 4], ['cloudy', 2], ['fog', 2.2], ['rain', 2], ['storm', 0.5]],
   };
   // Snow falls on a volcano like anywhere else. The rest of the year it mostly steams.

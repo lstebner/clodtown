@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { islandOf, districtLand, activeGoals, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, isUsable, lineWait, seaward, stormBound, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type LineKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { islandOf, districtLand, activeGoals, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, isUsable, lineWait, onCoast, seaward, stormBound, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type LineKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -152,6 +152,26 @@ export const ART: Record<string, string> = {
  | CRAB SHK|
  |[_]| |[_]|
  |___|n|___|`,
+  saltworks: art`
+  ___ SALT
+ |_|_|_|_|
+ |_|_|_|_|
+ /\\ /\\  /\\`,
+  taffy: art`
+  >(@)<  ~
+ | TAFFY |
+ |[_]|[_]|
+ |___|n|_|`,
+  rally: art`
+  |>   __
+   ___/  \\_
+ _/ o=o   \\
+ DUNE RALLY`,
+  suntower: art`
+  \\  |#|  /
+  -- | | --
+  /  | |  \\
+ \\_\\_|_|_/_/`,
   skilodge: art`
   /\  _o_
  /  \ |||\
@@ -376,7 +396,7 @@ export const ART: Record<string, string> = {
 /** Field rows at each stage of growth. */
 const FIELD: Partial<Record<Good, string[]>> = {
   strawberry: ['.', ',', 'v', '%'], corn: ['.', 'i', 'l', 'Y'], pumpkin: ['.', '~', 'o', 'O'], agave: ['.', 'v', 'w', 'W'],
-  apple: ['.', 't', 'T', '&'], orange: ['.', 't', 'T', 'o'], avocado: ['.', 't', 'Y', 'd'], banana: ['.', 't', 'Y', 'J'], peach: ['.', 't', 'T', '8'], almond: ['.', 't', 'T', '*'], maple: ['.', 't', 'T', '$'], olive: ['.', 't', 'Y', ':'], pineapple: ['.', ',', 'w', 'V'], coconut: ['.', 't', 'Y', 'o'], cranberry: ['~', '~', ';', ':'], timber: ['.', 'i', '^', 'A'], mushroom: ['.', ',', 'n', 'm'], melon: ['.', '~', 'o', '@'], wheat: ['.', ',', '|', '#'], potato: ['.', ',', 'w', '8'], carrot: ['.', '\'', 'v', 'V'], rice: ['~', 'i', '!', 'f'], saffron: ['.', ',', 'i', '*'], grape: ['.', 't', 'Y', '%'], coffee: ['.', 'i', 'f', '&'], cocoa: ['.', 'i', 'T', '0'], wool: ['.', 'o', 'e', '@'],
+  apple: ['.', 't', 'T', '&'], orange: ['.', 't', 'T', 'o'], avocado: ['.', 't', 'Y', 'd'], banana: ['.', 't', 'Y', 'J'], peach: ['.', 't', 'T', '8'], almond: ['.', 't', 'T', '*'], maple: ['.', 't', 'T', '$'], olive: ['.', 't', 'Y', ':'], pineapple: ['.', ',', 'w', 'V'], coconut: ['.', 't', 'Y', 'o'], date: ['.', 't', 'Y', '"'], cranberry: ['~', '~', ';', ':'], timber: ['.', 'i', '^', 'A'], mushroom: ['.', ',', 'n', 'm'], melon: ['.', '~', 'o', '@'], wheat: ['.', ',', '|', '#'], potato: ['.', ',', 'w', '8'], carrot: ['.', '\'', 'v', 'V'], rice: ['~', 'i', '!', 'f'], saffron: ['.', ',', 'i', '*'], grape: ['.', 't', 'Y', '%'], coffee: ['.', 'i', 'f', '&'], cocoa: ['.', 'i', 'T', '0'], wool: ['.', 'o', 'e', '@'],
 };
 /** Upgraded structures grow a roof line at level 2 and a frontage at level 3. Each is 11 characters wide. */
 const TRIM: Record<Category, { roof: [string, string]; front: string }> = {
@@ -436,7 +456,7 @@ export function artOf(x: Structure): string {
 export const FLAMES = ['  ( ) (  )\n (  ) )( )\n )(^)(^^)(\n(^^^)(^^^^)', '  ) ( )  (\n ( )( ( ) \n (^)(^)(^)\n(^^^^)(^^^)'];
 
 export const GOOD_COLOR: Record<Good, string> = {
-  strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', orange: '#ff9f1f', avocado: '#5c7d33', banana: '#f2d22e', peach: '#f79a72', almond: '#c08a55', maple: '#c4621d', olive: '#8a9440', pineapple: '#f0aa28', coconut: '#8b6242', cranberry: '#c3203d', crab: '#e8553d', timber: '#8a5a33',
+  strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', orange: '#ff9f1f', avocado: '#5c7d33', banana: '#f2d22e', peach: '#f79a72', almond: '#c08a55', maple: '#c4621d', olive: '#8a9440', pineapple: '#f0aa28', coconut: '#8b6242', cranberry: '#c3203d', crab: '#e8553d', date: '#a4532a', salt: '#eef4f7', timber: '#8a5a33',
   mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', tins: '#9db4c2', clothes: '#4d7fd6',
   stone: '#a5a2ab', gnome: '#d8352f', copper: '#cf7a40', pots: '#b9652f', gem: '#3fc2ae',
 };
@@ -449,9 +469,12 @@ export const RAINBOW = { orange: '#ee8d3c', yellow: '#f6cf4f', green: '#72bd62',
 export const ARC = ['#d9534a', RAINBOW.orange, RAINBOW.yellow, RAINBOW.green, RAINBOW.blue, RAINBOW.violet];
 export const WEATHER: Record<Weather, string> = { clear: 'Clear', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', storm: 'Storm', snow: 'Snow' };
 export const WILD = ['  ^   ^\n ^^^ ^^^\n  |   |', ' ,  "   ,\n   ,  .\n "   ,  "', '   @@\n  @@@@  ,\n   ||  "', ' .   ~~~\n   ~~~~~\n  ~~~  .'];
+/** The same for a desert. */
+export const SANDS = ['   _\n  | | _\n|_| |_|\n  | |', '  .    .\n .   .  .\n   .   .', '  _  _\n | || |\n  \\||\'\n   ||', ' .  __  .\n  .\'  `.\n .   .  .'];
 /** Natural lakes and mountains on the classic map, two of each. */
 export const LAND_ART: Record<LandformKind, string[]> = {
   volcano: ['   ( )\n  /\\_/\\\n / ~~  \\\n/   ~   \\', '    ( )\n  /\\_/\\\n /   ~ \\\n/  ~    \\'],
+  dune: ['     __\n  __/  \\_\n_/  . .  \\_\n . .   .  .', '    ___\n .-\'   `-.\n\' . . .   `\n .   .  . .'],
   lake: [' ~~   ~~~\n   ~~~  ~\n~~~  o>\n   ~~~  ~~', '~~~   ~~\n  ~~~~   ~\n ~   ~~~\n~~~~   ~~'],
   mountain: ['    /\\\n   /^^\\/\\\n  /    \\ \\\n /  /\\  \\ \\', '   /\\\n/\\/^^\\\n/ /    \\\n /  /\\  \\'],
 };
@@ -472,7 +495,7 @@ export const dashesAlong = (pts: Point[], on = 0.35, off = 0.3): [Point, Point][
   return Array.from({ length: Math.ceil(n / (on + off)) }, (_, k): [Point, Point] => [at(k * (on + off)), at(Math.min(n, k * (on + off) + on))]);
 });
 /** The shirt closest to each dye, for anyone who has bought something in it. */
-const DYED: Partial<Record<Good, number>> = { strawberry: 4, pumpkin: 2, carrot: 0, saffron: 2, agave: 1, apple: 6, orange: 2, avocado: 6, banana: 2, peach: 0, almond: 7, maple: 2, olive: 6, pineapple: 2, coconut: 7, cranberry: 4, mushroom: 7, melon: 0, grape: 3, coffee: 7, cocoa: 7, wine: 4 };
+const DYED: Partial<Record<Good, number>> = { strawberry: 4, pumpkin: 2, carrot: 0, saffron: 2, agave: 1, apple: 6, orange: 2, avocado: 6, banana: 2, peach: 0, almond: 7, maple: 2, olive: 6, pineapple: 2, coconut: 7, date: 7, cranberry: 4, mushroom: 7, melon: 0, grape: 3, coffee: 7, cocoa: 7, wine: 4 };
 export const shirtNo = (p: { id: number; wears?: Good }) => (p.wears && DYED[p.wears]) ?? p.id % SHIRTS.length;
 export const shirt = (p: { id: number; wears?: Good }) => SHIRTS[shirtNo(p)];
 
@@ -492,6 +515,8 @@ export function isLit(s: GameState, x: Structure, tone: Tone) {
   return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
 }
 
+/** Salt works only need to be near the sea. A few towns on Coconut Cay have a pier from when there was less beach in front of it, which has gone. */
+export const hasPier = (s: GameState, x: Structure) => !!defOf(x).coast && !defOf(x).digs && onCoast(s, x.c, x.r);
 /** A spot on the water, `out` from the middle of a block on the coast and `side` along the shore, in tenths of a block. `turn` faces out to sea. */
 export function offshore(s: GameState, at: { c: number; r: number }, out: number, side: number) {
   const w = seaward(s, at.c, at.r) ?? { c: 0, r: 1 };
@@ -587,10 +612,11 @@ export function roadLabels(s: GameState): RoadLabel[] {
   };
   for (const d of islandOf(s).districts) if (s.districts.includes(d.id)) {
     const { c0: c, r0: r, cols, rows } = districtLand(s, d);
-    for (let y = r; y <= r + rows; y++) { const x = spot(c, cols, 2, (i) => hasStreet(s, i, y)); if (x !== null) out.set(`s${d.dc},${y}`, { name: streetName(s, y), x: x + 0.5, y, up: false }); }
-    for (let x = c; x <= c + cols; x++) { const y = spot(r, rows, 1, (i) => hasAvenue(s, x, i)); if (y !== null) out.set(`a${x},${d.dr}`, { name: avenueName(s, x), x, y: y + 0.5, up: true }); }
+    for (let y = r; y <= r + rows; y++) { const x = spot(c, cols, 2, (i) => hasStreet(s, i, y)); if (x !== null) out.set(`s${c},${y}`, { name: streetName(s, y), x: x + 0.5, y, up: false }); }
+    for (let x = c; x <= c + cols; x++) { const y = spot(r, rows, 1, (i) => hasAvenue(s, x, i)); if (y !== null) out.set(`a${x},${r}`, { name: avenueName(s, x), x, y: y + 0.5, up: true }); }
   }
-  return [...out.values()];
+  // Districts that don't line up can put the same name twice in nearly the same place.
+  const all = [...out.values()]; return all.filter((l, i) => !all.some((k, j) => j < i && k.name === l.name && k.up === l.up && Math.abs(k.x - l.x) + Math.abs(k.y - l.y) < 3));
 }
 
 export const RIDES: Record<TransitKind, string> = { bus: 'Buses', subway: 'Subway' };

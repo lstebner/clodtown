@@ -100,7 +100,7 @@ export function botTurn(g: Game, upgrades = true) {
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
   order.splice(30, 0, 'statue', 'solar', 'water', 'wind');
   order.push('golf', 'zoo', 'monument');
-  order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise'); order.splice(12, 0, 'port'); order.splice(24, 0, 'resort', 'springs', 'skilodge'); order.splice(18, 0, 'crabber', 'crabshack'); order.splice(20, 0, 'mine', 'gnomery', 'smith', 'jeweler');
+  order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise'); order.splice(12, 0, 'port'); order.splice(24, 0, 'resort', 'springs', 'skilodge'); order.splice(18, 0, 'crabber', 'crabshack', 'saltworks', 'taffy', 'suntower', 'rally'); order.splice(20, 0, 'mine', 'gnomery', 'smith', 'jeweler');
   order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
   // Anything that needs the sea waits until there is a block beside it, and a cannery waits for somebody to fish.
   const shore = s.owned.some((own, i) => own && !ix.grid.has(i) && onCoast(s, cellPos(i).c, cellPos(i).r));
@@ -108,7 +108,7 @@ export function botTurn(g: Game, upgrades = true) {
   const fits = (d: string, c: number, r: number) => !STRUCTURES[d].beside || !siteWait(s, d, c, r), room = (d: string) => s.owned.some((own, i) => own && !ix.grid.has(i) && fits(d, cellPos(i).c, cellPos(i).r));
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
-  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && (!STRUCTURES[d].coast || shore) && (d !== 'cannery' || n('dock') > 0) && (d !== 'gnomery' || n('mine') > 0) && (d !== 'crabshack' || n('crabber') > 0) && room(d) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
+  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && (!STRUCTURES[d].coast || shore) && (d !== 'cannery' || n('dock') > 0) && (d !== 'gnomery' || n('mine') > 0) && (d !== 'crabshack' || n('crabber') > 0) && (d !== 'taffy' || n('saltworks') > 0) && room(d) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
     ?? ['stand', 'arcade', 'farm', 'park', 'diner', 'warehouse'].sort((a, b) => n(a) - n(b))[0];
   // Deliveries are piling up: more trucks come first.
   const waiting = s.jobs.filter((j) => j.vehicle === null).length;

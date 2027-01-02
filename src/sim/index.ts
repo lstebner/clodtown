@@ -9,7 +9,7 @@ export { Game, createState, buildWait, siteWait, quote, landCost, clearCost, can
 export { seedFrom } from './seed';
 export { ACHIEVEMENT, ACHIEVEMENTS, FEAT_GROUPS, feats, featsWon, hasFeat, type Achievement, type Feat, type FeatGroup } from './achievements';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
-export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
+export { landmarkDraw, powerPay, powerShare, PARCHED, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { salvage, exportPrice, saleQuote, saleLeft, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
 export { buildSpeed, crews, repairCost, stormBound } from './production';
@@ -22,7 +22,7 @@ export { cashText, notables, type Notable } from './cards';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, rainbowNow, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, inMap, isBuilt, isShut, onCoast, islandOf, districtLand, oldTown, seaward, isUsable, isDaytime, along,
-  cropsFor, digsFor, worksHere, huntOf, isPort, seasonAt, daysShut, landsSouth, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
+  isLand, landSize, landRects, byWater, cropsFor, digsFor, worksHere, huntOf, isPort, seasonAt, daysShut, landsSouth, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { isBeside, besideWhat, stranded, viewAt, wildAt } from './wild';
 export { cargoOf, cratesAt, islandsForSale, portOf, shipSize, shipWait, townsOf } from './world';

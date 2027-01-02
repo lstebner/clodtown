@@ -12,7 +12,7 @@ import { enrol, strike,
 } from './util';
 
 /** Nobody misses these until the town can build them. */
-const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza', 'seafood', 'ski']);
+const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza', 'seafood', 'ski', 'rally']);
 const JOB_CATS: Category[] = ['agriculture', 'manufacturing', 'food', 'entertainment', 'infrastructure'];
 
 export function makePerson(s: GameState, kind: Person['kind'], name?: string): Person {

@@ -1,47 +1,51 @@
 /** Folds everything beyond the edge of the map: the beach, the sea, the bridge to the mainland, piers, boats and ships. */
-import { landsSouth, districtAt, isDeveloped, islandOf, type GameState } from '../sim';
+import { inMap, landRects, landsSouth, districtAt, isDeveloped, islandOf, type GameState } from '../sim';
 import { MARK, Model, PAPER as C, dice } from './paper-kit';
+import { rim, type Spot } from './outline';
 import { PITCH } from './paper-size';
 import { PIER, pierEnd } from './theme';
 
-type Spot = [number, number];
 /** How far the sea reaches beyond the map before the board ends, in blocks, and how high it lies. */
 export const SEA = { wide: 3, y: -0.72 };
 /** The pavement and road round the outermost blocks end here, measured from the middle of a block. Piers start from it. */
 const QUAY = PITCH / 2 + 1.1;
 const box = (s: GameState) => { const { c0, r0, cols, rows } = islandOf(s); return { x0: c0 * PITCH, x1: (c0 + cols) * PITCH, z0: r0 * PITCH, z1: (r0 + rows) * PITCH }; };
 
-/** A line right round the island, `out` from the edge of the map, wandering up to `sway` further. Never closer, so it can't cut into a road. */
+/** A line right round the island, `out` from the edge of its blocks, wandering up to `sway` further. Never closer, so it can't cut into a road. */
 function coast(s: GameState, out: number, sway: number, seed: number): Spot[] {
-  const { x0, x1, z0, z1 } = box(s), round = 4, pts: { at: Spot; way: Spot }[] = [], roll = dice(seed), waves = [1.7, 3.1, 6.3].map((k) => ({ k: Math.round(k * 7), at: roll() * 6 }));
-  const side = (a: Spot, b: Spot, way: Spot) => { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6); for (let i = 0; i < n; i++) pts.push({ at: [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n], way }); };
-  const bend = (x: number, z: number, from: number) => { for (let i = 0; i < 5; i++) { const t = from + (i / 5) * (Math.PI / 2); pts.push({ at: [x + Math.cos(t) * round, z + Math.sin(t) * round], way: [Math.cos(t), Math.sin(t)] }); } };
-  const l = x0 - out, r = x1 + out, t = z0 - out, b = z1 + out, q = round;
-  side([l + q, t], [r - q, t], [0, -1]); bend(r - q, t + q, -Math.PI / 2); side([r, t + q], [r, b - q], [1, 0]); bend(r - q, b - q, 0);
-  side([r - q, b], [l + q, b], [0, 1]); bend(l + q, b - q, Math.PI / 2); side([l, b - q], [l, t + q], [-1, 0]); bend(l + q, t + q, Math.PI);
-  return pts.map(({ at, way }, i) => { const a = (i / pts.length) * Math.PI * 2, by = sway * (0.5 + waves.reduce((n, w) => n + Math.sin(a * w.k + w.at), 0) / 6); return [at[0] + way[0] * by, at[1] + way[1] * by]; });
+  const bends = rim(islandOf(s), PITCH, out, 5), roll = dice(seed), waves = [1.7, 3.1, 6.3].map((k) => ({ k: Math.round(k * 7), at: roll() * 6 })), pts: Spot[] = [];
+  bends.forEach(({ from, at, to }, i) => {
+    for (let k = 0; k < 5; k++) { const t = k / 5, u = 1 - t; pts.push([u * u * from[0] + 2 * u * t * at[0] + t * t * to[0], u * u * from[1] + 2 * u * t * at[1] + t * t * to[1]]); }
+    const b = bends[(i + 1) % bends.length].from, n = Math.max(1, Math.round(Math.hypot(b[0] - to[0], b[1] - to[1]) / 1.6)); for (let k = 0; k < n; k++) pts.push([to[0] + ((b[0] - to[0]) * k) / n, to[1] + ((b[1] - to[1]) * k) / n]);
+  });
+  const all = pts.filter((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05; });
+  return all.map((p, i) => {
+    const a = all[(i + all.length - 1) % all.length], b = all[(i + 1) % all.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = (i / all.length) * Math.PI * 2, by = sway * (0.5 + waves.reduce((n, w) => n + Math.sin(t * w.k + w.at), 0) / 6);
+    return [p[0] + ((b[1] - a[1]) / len) * by, p[1] - ((b[0] - a[0]) / len) * by];
+  });
 }
 const lay = (m: Model, pts: Spot[], low: number, top: number, c: string, glow = 0) => m.lay(() => m.shape(pts.map(([x, z]) => [x, -z]), 0, 0, 0, top - low, c, { glow }), (low + top) / 2);
 
 /** The board, the sea on it and the beach round the town. `wild` is the colour of the forest floor in a district. */
 export function foldCoast(m: Model, s: GameState, wild: (open: boolean) => string) {
-  const { x0, x1, z0, z1 } = box(s), e = SEA.wide * PITCH, x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0 + e * 2, d = z1 - z0 + e * 2, { c0, r0, cols, rows, gate } = islandOf(s);
+  const { x0, x1, z0, z1 } = box(s), e = SEA.wide * PITCH, x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0 + e * 2, d = z1 - z0 + e * 2, { gate, climate } = islandOf(s), dry = climate === 'desert';
   m.box(x, -1.35, z, w + 2.4, 0.3, d + 2.4, C.kraft).box(x, -1.05, z, w + 1.6, 0.2, d + 1.6, C.white).box(x, -0.86, z, w, SEA.y + 0.86, d, '#a9cbe2', { glow: MARK.water, plain: true });
   lay(m, coast(s, 7.6, 3.4, 5), SEA.y - 0.06, SEA.y + 0.035, '#e6f5fb', MARK.water);
   lay(m, coast(s, 3.5, 2, 11), SEA.y, SEA.y + 0.07, '#ffffff');
   // The sand round a volcano is black, and up north there are only pebbles.
-  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, { volcanic: '#77717c', northern: '#b4bcc2', mild: C.sand, tropical: C.sand }[islandOf(s).climate]);
+  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, { volcanic: '#77717c', northern: '#b4bcc2', mild: C.sand, tropical: C.sand, desert: '#f6e2ae' }[climate]);
   // Where the forest runs down to the beach, its edge is ragged. Along a road there is only sand.
-  for (const [n, at] of [[cols, (i: number) => [c0 + i, r0, 0, -1]], [cols, (i: number) => [c0 + i, r0 + rows - 1, 0, 1]], [rows, (i: number) => [c0, r0 + i, -1, 0]], [rows, (i: number) => [c0 + cols - 1, r0 + i, 1, 0]]] as [number, (i: number) => number[]][]) for (let i = 0; i < n; i++) {
-    const [c, r, a, b] = at(i), roll = dice((c + 40) * 91 + (r + 40) * 53 + a * 7 + b), px = (c + 0.5 + a / 2) * PITCH, pz = (r + 0.5 + b / 2) * PITCH, along = (u: number, out: number): Spot => [px + a * out - b * u, pz + b * out + a * u];
-    if (landsSouth(s) ? b > 0 && (c === gate.x || c === gate.x - 1) : c === c0 && a < 0 && (r === gate.y || r === gate.y - 1)) { /* the bridge lands here */ }
-    else if (roll() < 0.55) { const [rx, rz] = along((roll() - 0.5) * 7, 2.1 + roll() * 0.8), big = roll(); m.cyl(rx, -0.3, rz, 0.2 + big * 0.25, 0.4 + big * 0.35, 0.4 + big * 0.4, big < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }); }
+  for (const q of landRects(s)) for (let r = q.r0; r < q.r1; r++) for (let c = q.c0; c < q.c1; c++) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    if (inMap(s, c + a, r + b)) continue;
+    const roll = dice((c + 40) * 91 + (r + 40) * 53 + a * 7 + b), px = (c + 0.5 + a / 2) * PITCH, pz = (r + 0.5 + b / 2) * PITCH, along = (u: number, out: number): Spot => [px + a * out - b * u, pz + b * out + a * u];
+    if (landsSouth(s) ? b > 0 && r === gate.y - 1 && (c === gate.x || c === gate.x - 1) : c === gate.x && a < 0 && (r === gate.y || r === gate.y - 1)) { /* the bridge lands here */ }
+    else if (roll() < 0.55) { const [rx, rz] = along((roll() - 0.5) * 7, 2.1 + roll() * 0.8), big = roll(); m.cyl(rx, -0.3, rz, 0.2 + big * 0.25, 0.4 + big * 0.35, 0.4 + big * 0.4, dry ? (big < 0.5 ? '#c99f72' : '#b88a5f') : big < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }); }
     if (isDeveloped(s, c, r)) continue;
     const green = wild(s.districts.includes(districtAt(s, c, r)?.id ?? ''));
     for (let k = 0; k < 4; k++) {
       const big = 1 + roll() * 0.9, [bx, bz] = along(-3.75 + k * 2.5 + (roll() - 0.5) * 0.9, -0.35);
       m.cyl(bx, -0.2, bz, big, big, 0.085, green, { seg: 9 });
-      if (roll() < 0.4) m.cut('bush', bx + a * 0.5, -0.12, bz + b * 0.5 + 0.1, 0.6 + roll() * 0.4);
+      if (roll() < (dry ? 0.2 : 0.4)) m.cut(dry ? 'scrub' : 'bush', bx + a * 0.5, -0.12, bz + b * 0.5 + 0.1, 0.6 + roll() * 0.4);
     }
   }
 }
@@ -62,6 +66,9 @@ export function foldWaves(m: Model, s: GameState, set: number) {
     if (south ? z > z1 && Math.abs(x - gate) < 6 : x < x0 && Math.abs(z - gate) < 2.2) continue;
     strip(Math.max(x0 - e + 4, Math.min(x1 + e - 4, x)), z, n);
   }
+  // More of them where the island leaves room inside its own corners.
+  const { c0, r0, cols, rows, shape } = islandOf(s);
+  if (shape) for (let r = r0; r < r0 + rows; r++) for (let c = c0; c < c0 + cols; c++) if (roll() < 0.3 && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !inMap(s, c + a, r + b)))) strip((c + 0.3 + roll() * 0.4) * PITCH, (r + roll()) * PITCH, 3);
 }
 
 /** The road in from the mainland, hung from two towers. It ends under the arch with the town's name on. */

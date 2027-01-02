@@ -63,7 +63,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     const f = x.farm, name = GOODS[f.crop].name, pc = `${Math.floor(f.progress)}%`;
     if (f.phase === 'grow') {
       const g = growthFactor(s, x);
-      return st('good', `growing ${pc}`, `Growing ${name}, ${pc}.${g === 0 ? ' Nothing grows in snow.' : g < 0.5 ? ' Slow right now.' : g > 1.35 ? ' Racing along!' : ''}`);
+      return st('good', `growing ${pc}`, `Growing ${name}, ${pc}.${g === 0 ? ' Nothing grows in snow.' : !CROPS[f.crop]!.arid && !CROPS[f.crop]!.indoor && waterSupply(s).dry < 1 ? ' Slow, because it needs clean water out here.' : g < 0.5 ? ' Slow right now.' : g > 1.35 ? ' Racing along!' : ''}`);
     }
     if (f.phase === 'harvest' && f.progress >= 100 && storageOf(x) - (x.stock[f.crop] ?? 0) < CROPS[f.crop]!.min * 0.5) return st('warn', 'barn full', `The barn is full. ${whyNoTruck(s)}`);
     const verb = { till: 'tilling', plant: 'planting', harvest: 'harvesting' }[f.phase];
@@ -84,6 +84,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   if (d.digs) {
     const what = GOODS[huntOf(x)!.good].name, pc = `${Math.floor(x.progress)}%`;
     if (dockFull(x)) return st('warn', 'full', `No room for another load. ${whyNoTruck(s)}`);
+    if (!d.beside) return duty ? st('good', `raking ${pc}`, `Raking up ${what}, ${pc}`) : st('idle', 'off shift', 'Drying out nicely until the morning shift');
     return duty ? st('good', `digging ${pc}`, `Digging for ${what}, ${pc}`) : st('idle', 'off shift', 'All quiet down there until the morning shift');
   }
   if (d.port) {

@@ -2,21 +2,21 @@ export type Good =
   | 'strawberry' | 'corn' | 'pumpkin' | 'agave' | 'apple' | 'timber' | 'mushroom' | 'wool'
   | 'wheat' | 'potato' | 'carrot' | 'rice' | 'fish' | 'melon' | 'saffron' | 'grape' | 'coffee' | 'cocoa' | 'orange' | 'avocado' | 'banana' | 'peach' | 'almond' | 'maple' | 'olive'
   | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins'
-  | 'pineapple' | 'coconut' | 'cranberry' | 'crab'
+  | 'pineapple' | 'coconut' | 'cranberry' | 'crab' | 'date' | 'salt'
   | 'stone' | 'gnome' | 'copper' | 'pots' | 'gem';
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
   | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair'
-  | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza' | 'seafood' | 'ski';
+  | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza' | 'seafood' | 'ski' | 'rally';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow';
-/** What the weather is like all year. Mild has four seasons, and the tropics have one. A volcano has the same four, with a lot more mist. */
-export type Climate = 'mild' | 'tropical' | 'volcanic' | 'northern';
+/** What the weather is like all year. Mild has four seasons, and the tropics have one. A volcano has the same four, with a lot more mist. In a desert it is always summer, and hardly ever rains. */
+export type Climate = 'mild' | 'tropical' | 'volcanic' | 'northern' | 'desert';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
 /** What was here before the town. */
-export type LandformKind = 'lake' | 'mountain' | 'volcano';
+export type LandformKind = 'lake' | 'mountain' | 'volcano' | 'dune';
 /** `cells` are the blocks it still covers. */
 export interface Landform { kind: LandformKind; name: string; cells: number[] }
 export type Mood = 'good' | 'bad' | 'meh';

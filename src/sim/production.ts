@@ -20,7 +20,7 @@ export function growthFactor(s: GameState, x: Structure): number {
   let f = isDaytime(s.time) ? 1 : crop.night;
   if (crop.indoor) f *= isTop(x) ? 1.25 : 1;
   else {
-    const sky = s.weather === 'snow' ? crop.snow ?? 0 : s.weather === 'rain' || s.weather === 'storm' ? crop.rain ?? 0.6 : s.rainedUntil > s.time ? 1.5 : waterSupply(s).dry;
+    const sky = s.weather === 'snow' ? crop.snow ?? 0 : s.weather === 'rain' || s.weather === 'storm' ? crop.rain ?? 0.6 : s.rainedUntil > s.time ? 1.5 : crop.arid ? Math.max(1, waterSupply(s).dry) : waterSupply(s).dry;
     // Top farms shrug off bad weather and still enjoy the good.
     f *= isTop(x) ? Math.max(1, sky) : sky;
   }
