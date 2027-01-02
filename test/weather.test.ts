@@ -16,12 +16,12 @@ describe('weather', () => {
     expect(foggy.spring).toBeGreaterThan(2); expect(foggy.autumn).toBeGreaterThan(2); expect(foggy.summer + foggy.winter).toBe(0);
   }, 30000);
   it('brings a rainbow when the sun comes out after rain, and sometimes two', () => {
-    let wetAt = -1e9, now = false, single = 0, double = 0;
+    let wetAt = -1e9, now: number | null = null, single = 0, double = 0;
     const said = years(5, 240, (s) => {
       if (s.weather === 'rain' || s.weather === 'storm') wetAt = s.time;
       const q = rainbowNow(s);
-      if (q) { expect(s.weather).toBe('clear'); expect(isDaytime(s.time)).toBe(true); expect(s.time - wetAt).toBeLessThan(2 * DAY); if (!now) q.double ? double++ : single++; }
-      now = !!q;
+      if (q) { expect(s.weather).toBe('clear'); expect(isDaytime(s.time)).toBe(true); expect(s.time - wetAt).toBeLessThan(2 * DAY); if (now !== q.from) q.double ? double++ : single++; }
+      now = q?.from ?? null;
     });
     expect(single).toBeGreaterThan(5); expect(double).toBeGreaterThan(0); expect(single).toBeGreaterThan(double * 2);
     expect(said.filter((t) => t.includes('double rainbow')).length).toBe(double);

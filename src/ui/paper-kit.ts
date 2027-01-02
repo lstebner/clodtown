@@ -26,7 +26,8 @@ export function dice(seed: number) {
 type Path = Path2D;
 type Layer = [Colour, (p: Path) => void];
 export interface Cell { u: number; v: number; w: number; h: number; /** Width over height. */ ratio: number }
-const SHEET = 2048;
+/** The sheet of cut-outs. Any phone that can run the game can take one this tall. */
+const WIDE = 2048, TALL = 3072;
 /** Notable people to a row on the sheet. */
 export const STAR_ROW = 8;
 const blobs = (list: [number, number, number][]) => (p: Path) => { for (const [x, y, r] of list) { p.moveTo(x + r, y); p.arc(x, y, r, 0, 7); } };
@@ -62,6 +63,10 @@ const CROPS: Record<string, Layer[]> = {
   strawberry: bush('#7fbf62', '#e2455a', 7), corn: stalk('#7fb558', '#f4cf4d', 12), pumpkin: ground('#7fb558', '#ee8a34'), melon: ground('#8cc46a', '#5fa356'),
   agave: [['#6fae93', all(poly(48, 132, 6, 60, 40, 118), poly(48, 132, 28, 34, 50, 118), poly(48, 132, 48, 22, 60, 118), poly(48, 132, 72, 34, 62, 120), poly(48, 132, 92, 60, 60, 124))]],
   apple: orchard('#7cbc63', '#d8404c'), coffee: orchard('#5c9a5b', '#8a4b2c'), cocoa: orchard('#6aa458', '#b0602f'),
+  orange: orchard('#6fb45c', '#f6982a'), avocado: orchard('#93c76f', '#41602f'), peach: orchard('#8cc470', '#ff9a78'), olive: orchard('#a9b98f', '#4c4660'),
+  // Almonds are all blossom, and maples have a bucket for the sap.
+  almond: orchard('#f4c6d2', '#fffdf5'), maple: [['#8d6440', rects(43, 84, 10, 48)], ['#df6531', blobs([[48, 46, 30], [26, 66, 20], [70, 66, 20]])], ['#f2a441', blobs([[38, 36, 10], [64, 52, 9], [26, 68, 8], [50, 66, 7]])], ['#aeb6c6', poly(51, 100, 69, 100, 66, 118, 54, 118)]],
+  banana: [['#a98a58', poly(42, 132, 55, 132, 52, 48, 46, 48)], ['#5fae50', all(oval(27, 54, 25, 8, -0.55), oval(71, 54, 25, 8, 0.55), oval(28, 33, 25, 8, 0.4), oval(70, 33, 25, 8, -0.4), oval(49, 24, 8, 20))], ['#f7d046', all(oval(39, 70, 5, 11, 0.3), oval(49, 74, 5, 12), oval(59, 70, 5, 11, -0.3))]],
   timber: [['#8d6440', rects(43, 104, 10, 28)], ['#4f9768', all(poly(48, 6, 76, 54, 20, 54), poly(48, 32, 84, 86, 12, 86), poly(48, 60, 90, 114, 6, 114))]],
   mushroom: [['#f7eddc', rects(40, 84, 16, 48, 14, 104, 10, 28, 72, 98, 11, 34)], ['#c98a63', all(poly(10, 88, 26, 56, 48, 48, 70, 56, 86, 88), poly(2, 106, 18, 86, 36, 106), poly(60, 100, 78, 78, 95, 100))]],
   wool: [['#4a4c60', rects(26, 102, 7, 28, 62, 102, 7, 28)], ['#fffdf5', blobs([[34, 82, 21], [58, 80, 23], [46, 94, 20]])], ['#4a4c60', oval(80, 74, 12, 15)]],
@@ -71,7 +76,7 @@ const CROPS: Record<string, Layer[]> = {
   saffron: [['#6fae6a', rects(26, 84, 5, 48, 46, 72, 5, 60, 66, 86, 5, 46)], ['#a77cc4', all(poly(12, 66, 28, 90, 46, 64, 28, 74), poly(30, 50, 48, 80, 68, 50, 48, 62), poly(52, 68, 68, 92, 86, 68, 68, 76))], ['#ee6a3c', blobs([[28, 74, 4], [48, 60, 5], [68, 78, 4]])]],
   grape: [['#a87b50', rects(12, 60, 5, 72, 80, 60, 5, 72)], ['#7fb558', blobs([[24, 60, 20], [50, 52, 23], [74, 62, 20]])], ['#7d4f9e', blobs([[30, 82, 8], [38, 90, 8], [32, 98, 8], [62, 80, 8], [70, 88, 8], [64, 97, 8]])]],
 };
-export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], airport: ['AIRPORT', '#40627f'] } as const;
+export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], juice: ['JUICE', '#d9731a'], salad: ['SALADS', '#4b8a34'], catcafe: ['CAT CAFE', '#6d5aa8'], pizza: ['PIZZA', '#b8402f'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], airport: ['AIRPORT', '#40627f'] } as const;
 export type SignName = keyof typeof SIGNS;
 
 /** What a place lends to the look of a two-in-one place along with its name. */
@@ -81,11 +86,11 @@ export interface Sheet { texture: T.Texture; cells: Record<string, Cell>; people
 /** Draws every cut-out once. Each gets a white border first, as if snipped from card. `twists` are words for more signs, by name. */
 export function makeSheet(shirts: string[], twists: Record<string, string>): Sheet {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SHEET;
+  canvas.width = WIDE; canvas.height = TALL;
   const g = canvas.getContext('2d')!, cells: Record<string, Cell> = {};
-  let x = 4, y = 4, row = 0;
-  const room = (w: number, h: number) => { if (x + w + 6 > SHEET) { x = 4; y += row + 6; row = 0; } const at = { x, y }; x += w + 6; row = Math.max(row, h); return at; };
-  const cell = (at: { x: number; y: number }, w: number, h: number): Cell => ({ u: at.x / SHEET, v: 1 - (at.y + h) / SHEET, w: w / SHEET, h: h / SHEET, ratio: w / h });
+  // Everything waits its turn, then goes on tallest first, in the first row with space left, so that little is wasted.
+  const queue: { w: number; h: number; put: (at: { x: number; y: number }) => void }[] = [];
+  const cell = (at: { x: number; y: number }, w: number, h: number): Cell => ({ u: at.x / WIDE, v: 1 - (at.y + h) / TALL, w: w / WIDE, h: h / TALL, ratio: w / h });
   const draw = (at: { x: number; y: number }, w: number, h: number, layers: Layer[], border: number) => {
     g.save(); g.beginPath(); g.rect(at.x, at.y, w, h); g.clip(); g.translate(at.x, at.y);
     g.lineJoin = 'round';
@@ -95,9 +100,9 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
     for (const [c, p] of cut) { g.fillStyle = c; g.fill(p); }
     g.restore();
   };
-  const add = (name: string, w: number, h: number, layers: Layer[], border = 4) => { const at = room(w, h); draw(at, w, h, layers, border); cells[name] = cell(at, w, h); };
+  const add = (name: string, w: number, h: number, layers: Layer[], border = 4) => { queue.push({ w, h, put: (at) => { draw(at, w, h, layers, border); cells[name] = cell(at, w, h); } }); };
   /** Four in a row, one for each season from spring. The shader steps along them. */
-  const seasons = (name: string, f: (i: number) => Layer[]) => { if (x + 4 * 146 > SHEET) { x = SHEET; } for (let i = 0; i < 4; i++) add(i ? `${name}${i}` : name, 140, 190, f(i)); };
+  const seasons = (name: string, f: (i: number) => Layer[]) => { queue.push({ w: 4 * 146 - 6, h: 190, put: (at) => { for (let i = 0; i < 4; i++) { const q = { x: at.x + i * 146, y: at.y }; draw(q, 140, 190, f(i), 4); cells[i ? `${name}${i}` : name] = cell(q, 140, 190); } } }); };
   seasons('tree', (i) => drawTree(LEAVES[i], i === 3)); seasons('tree2', (i) => drawTree(LEAVES2[i], i === 3)); seasons('pine', (i) => pine(NEEDLES[i]));
   for (const [k, layers] of Object.entries(CROPS)) add(k, 96, 138, layers);
   add('sprout', 96, 138, [['#8cc46a', all(rects(45, 104, 6, 28), oval(32, 102, 17, 8, 0.5), oval(64, 98, 17, 8, -0.5))]]);
@@ -108,6 +113,9 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
   add('smoke', 120, 120, [['#cfd3da', blobs([[60, 84, 27], [38, 56, 22], [74, 48, 26], [54, 28, 18]])]]);
   add('trash', 120, 84, [['#4a4c60', blobs([[36, 54, 24], [78, 50, 28]])], ['#6a6d84', blobs([[56, 62, 19]])], ['#c9a24c', rects(28, 22, 14, 10, 70, 14, 15, 10)]]);
   add('duck', 96, 84, [['#f3c553', all(oval(40, 54, 32, 21), blobs([[68, 28, 17]]))], ['#ee8d3c', poly(82, 24, 94, 30, 82, 35)], ['#33283a', blobs([[72, 24, 2.6]])]]);
+  // Sitting up and facing the street, each with a collar of its own.
+  const cat = (fur: string, bib: string, collar: string): Layer[] => [[fur, all(oval(74, 88, 9, 22, 0.5), oval(46, 84, 26, 26), blobs([[46, 42, 25]]), poly(22, 36, 22, 6, 44, 20), poly(70, 36, 70, 6, 48, 20))], [bib, all(oval(46, 90, 14, 18), oval(46, 52, 12, 8), oval(33, 108, 9, 5), oval(59, 108, 9, 5))], [collar, rects(30, 63, 32, 6)], ['#33283a', all(oval(36, 41, 3, 4.5), oval(56, 41, 3, 4.5))], ['#e58a96', all(poly(42, 48, 50, 48, 46, 53), poly(26, 28, 27, 14, 37, 21), poly(66, 28, 65, 14, 55, 21))]];
+  add('cat', 96, 118, cat('#ee9a4a', '#fff3dc', '#5b90b8')); add('cat2', 96, 118, cat('#5a5f78', '#fffdf5', '#d9583c')); add('cat3', 96, 118, cat('#efe3cf', '#fffdf5', '#4f9768'));
   add('elephant', 150, 120, [['#8f9bb0', all(oval(66, 54, 44, 32), rects(30, 64, 16, 46, 54, 68, 14, 42, 82, 64, 16, 46), blobs([[110, 46, 24]]), poly(120, 40, 134, 48, 140, 92, 130, 96, 124, 64, 114, 62))], ['#a9b4c6', oval(98, 46, 15, 20)], ['#fffdf5', poly(114, 62, 126, 66, 118, 76)], ['#33283a', blobs([[119, 40, 3]])]]);
   add('giraffe', 110, 190, [['#f0c063', all(oval(46, 104, 34, 21), rects(18, 108, 10, 72, 34, 112, 9, 68, 56, 112, 9, 68, 68, 106, 10, 74), poly(60, 100, 74, 34, 86, 36, 80, 108), oval(86, 30, 17, 11, 0.25), rects(74, 8, 4, 16, 84, 8, 4, 16))], ['#b5743a', blobs([[34, 98, 7], [52, 110, 7], [58, 94, 6], [24, 110, 5], [72, 82, 5], [76, 62, 5], [80, 46, 4], [76, 9, 4], [86, 9, 4]])], ['#33283a', blobs([[88, 27, 2.6]])]]);
   add('penguin', 70, 96, [['#ee8d3c', all(oval(26, 88, 10, 4), oval(44, 88, 10, 4))], ['#3b4256', all(oval(35, 54, 23, 34), blobs([[35, 24, 17]]))], ['#fffdf5', all(oval(35, 60, 14, 25), blobs([[35, 27, 10]]))], ['#ee8d3c', poly(31, 28, 40, 28, 35, 36)], ['#33283a', blobs([[30, 23, 2.2], [40, 23, 2.2]])]]);
@@ -127,22 +135,31 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const [k, [text, c]] of Object.entries(SIGNS)) {
     g.font = '800 40px Overpass, sans-serif';
-    const w = Math.ceil(g.measureText(text).width) + 40, at = room(w, 64);
-    g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 64); g.fillStyle = c; g.fillRect(at.x + 6, at.y + 6, w - 12, 52);
-    g.fillStyle = '#fffdf5'; g.fillText(text, at.x + w / 2, at.y + 35);
-    cells[`sign-${k}`] = cell(at, w, 64);
+    const w = Math.ceil(g.measureText(text).width) + 40;
+    queue.push({ w, h: 64, put: (at) => {
+      g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 64); g.fillStyle = c; g.fillRect(at.x + 6, at.y + 6, w - 12, 52);
+      g.font = '800 40px Overpass, sans-serif'; g.fillStyle = '#fffdf5'; g.fillText(text, at.x + w / 2, at.y + 35);
+      cells[`sign-${k}`] = cell(at, w, 64);
+    } });
   }
   // The first word of a two-in-one place, to hang over the name of its other half.
   for (const [k, twist] of Object.entries(twists)) {
     g.font = '800 30px Overpass, sans-serif';
-    const w = Math.ceil(g.measureText(twist).width) + 30, at = room(w, 48);
-    g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 48); g.fillStyle = twistColour(k); g.fillRect(at.x + 5, at.y + 5, w - 10, 38);
-    g.fillStyle = '#fffdf5'; g.fillText(twist, at.x + w / 2, at.y + 26);
-    cells[`twist-${k}`] = cell(at, w, 48);
+    const w = Math.ceil(g.measureText(twist).width) + 30;
+    queue.push({ w, h: 48, put: (at) => {
+      g.fillStyle = '#fffdf5'; g.fillRect(at.x, at.y, w, 48); g.fillStyle = twistColour(k); g.fillRect(at.x + 5, at.y + 5, w - 10, 38);
+      g.font = '800 30px Overpass, sans-serif'; g.fillStyle = '#fffdf5'; g.fillText(twist, at.x + w / 2, at.y + 26);
+      cells[`twist-${k}`] = cell(at, w, 48);
+    } });
+  }
+  const rows: { x: number; y: number }[] = []; let foot = 4;
+  for (const q of queue.sort((a, b) => b.h - a.h)) {
+    let row = rows.find((r) => r.x + q.w + 6 <= WIDE);
+    if (!row) { rows.push((row = { x: 4, y: foot })); foot += q.h + 6; }
+    q.put({ x: row.x, y: row.y }); row.x += q.w + 6;
   }
   // People go last, on an even grid, so a person is just a step along it: shirts and hats across, looks down, then the same again from behind.
-  x = 4; y += row + 6; row = 0;
-  const px = 64, py = 94, top = y;
+  const px = 64, py = 94, top = foot;
   shirts.forEach((shirt, i) => { for (let look = 0; look < 8; look++) for (const hat of [0, 1]) draw({ x: 4 + (i + hat * shirts.length) * px, y: top + look * py }, px, py, drawPerson(shirt, look % 4, !!hat, look > 3), 3); });
   // Notable people stand to the right of everyone else, eight to a row.
   const stars = shirts.length * 2, path = (d: string) => (p: Path) => p.addPath(new Path2D(d));
@@ -151,10 +168,10 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
   const beside = 8 + (stars + STAR_ROW) * px;
   for (const [view, dx, dy] of [['side', 0, 0], ['front', 0, 242], ['back', 248, 242]] as [CowView, number, number][]) {
     const { w, h } = cowCell(view), at = { x: beside + dx, y: top + dy };
-    if (at.x + w > SHEET || at.y + h > SHEET) throw new Error('No room for the cow');
+    if (at.x + w > WIDE || at.y + h > TALL) throw new Error('No room for the cow');
     g.save(); g.translate(at.x, at.y); paintCow(g, view); g.restore(); cells[`cow-${view}`] = cell(at, w, h);
   }
-  if (top + 8 * py > SHEET || NOTABLE_IDS.length > STAR_ROW * 4) throw new Error('The cut-out sheet is full');
+  if (top + 8 * py > TALL || NOTABLE_IDS.length > STAR_ROW * 4) throw new Error('The cut-out sheet is full');
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 4;
   return { texture, cells, people: { first: cell({ x: 4, y: top }, px, py), across: shirts.length, stars } };

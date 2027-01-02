@@ -26,10 +26,13 @@ const Farms = () => <>
 /** Hours for a field to ripen in steady daylight. */
 const ripe = (g: Good) => { const c = CROPS[g]!; return Math.round(((100 / (c.rate * c.rate * GROW_AMOUNT)) * GROW_EVERY) / 60); };
 const Crops = () => {
-  const { known, isBroken } = useSeals(), all = Object.keys(CROPS) as Good[], open = isBroken('crops'), mine = all.filter((g) => open || knowsCrop(known, g)), rest = all.length - mine.length;
+  const { known, isBroken } = useSeals(), all = Object.keys(CROPS) as Good[], open = isBroken('crops'), mine = all.filter((g) => open || knowsCrop(known, g)), rest = all.length - mine.length, trees = mine.filter((g) => STRUCTURES.treefarm.crops!.includes(g));
+  const size = mine.length > 19 ? 'tiny' : mine.length > 12 ? 'small' : '';
+  const list = (first: string, goods: Good[]) => goods.length > 0 && <Table cls={`crops ${size}`} head={[first, 'Grows in', 'Harvest', 'Sells for', 'Good to know']} rows={goods.map((g) => { const c = CROPS[g]!; return [<span class="good-name"><GoodPic of={g} size={size === 'tiny' ? 18 : 22} />{cap(GOODS[g].name)}</span>, `${ripe(g)} h`, `${c.min} to ${c.max}`, money(GOODS[g].price), c.note]; })} />;
   return <>
     <p>Growing time is in hours of decent daylight. Nights and bad weather make it longer.</p>
-    <Table cls={`crops ${mine.length > 12 ? 'small' : ''}`} head={['Crop', 'Grows in', 'Harvest', 'Sells for', 'Good to know']} rows={mine.map((g) => { const c = CROPS[g]!; return [<span class="good-name"><GoodPic of={g} size={22} />{cap(GOODS[g].name)}</span>, `${ripe(g)} h`, `${c.min} to ${c.max}`, money(GOODS[g].price), c.note]; })} />
+    {list('Crop', mine.filter((g) => !trees.includes(g)))}
+    {list('Tree crop', trees)}
     {rest > 0 && <Seal id="crops" small>{cap(word(rest))} more {rest === 1 ? 'crop' : 'crops'} to discover.</Seal>}
     {mine.length <= 12 && <Tip><p>Grow a few different things. Shops like a mix, other towns ask for all sorts, and selling a lot of one good drags its price down.</p></Tip>}
   </>;

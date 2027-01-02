@@ -21,6 +21,13 @@ export const GOODS: Record<Good, { name: string; price: number; food?: boolean; 
   grape: { name: 'grapes', price: 8 },
   coffee: { name: 'coffee', price: 10 },
   cocoa: { name: 'cocoa', price: 12 },
+  orange: { name: 'oranges', price: 7, food: true, fruit: true },
+  avocado: { name: 'avocados', price: 11, food: true },
+  banana: { name: 'bananas', price: 4, food: true, fruit: true },
+  peach: { name: 'peaches', price: 9, food: true, fruit: true },
+  almond: { name: 'almonds', price: 14, food: true },
+  maple: { name: 'maple syrup', price: 16 },
+  olive: { name: 'olives', price: 8, food: true },
   lumber: { name: 'lumber', price: 19 },
   leather: { name: 'leather', price: 18 },
   compost: { name: 'compost', price: 15 },
@@ -33,7 +40,7 @@ export const PAINTS: Paint[] = ['white', 'cream', 'yellow', 'orange', 'brick', '
 const FOODS = ALL_GOODS.filter((g) => GOODS[g].food);
 const FRUIT = ALL_GOODS.filter((g) => GOODS[g].fruit);
 /** A jar or two on the shelf, so that people get to taste them. */
-const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron'];
+const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron', 'maple'];
 
 export interface CropDef { plant: number; rate: number; min: number; max: number; night: number; indoor?: boolean; /** Growth in rain and in snow, if unlike most crops. */ rain?: number; snow?: number; note: string }
 /** plant and rate are 0.01-1, as in the design doc. night multiplies growth after dark. */
@@ -43,6 +50,13 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
   pumpkin: { plant: 0.6, rate: 0.34, min: 58, max: 88, night: 0.4, note: 'Slow and valuable' },
   agave: { plant: 0.7, rate: 0.45, min: 48, max: 75, night: 0.1, note: 'Sun lover, for leather' },
   apple: { plant: 0.5, rate: 0.44, min: 44, max: 68, night: 0.3, note: 'Steady orchard fruit' },
+  orange: { plant: 0.5, rate: 0.42, min: 48, max: 74, night: 0.15, note: 'Soaks up the sunshine' },
+  avocado: { plant: 0.7, rate: 0.34, min: 50, max: 76, night: 0.4, note: 'In no hurry, and worth it' },
+  banana: { plant: 0.3, rate: 0.4, min: 80, max: 106, night: 0.1, rain: 1, note: 'Big bunches, hates cold nights' },
+  peach: { plant: 0.5, rate: 0.38, min: 54, max: 80, night: 0.2, rain: 0.4, note: 'Sweet, but sulks in the rain' },
+  almond: { plant: 0.7, rate: 0.3, min: 50, max: 76, night: 0.4, note: 'Slow, and worth a lot' },
+  maple: { plant: 0.6, rate: 0.32, min: 36, max: 54, night: 0.5, snow: 1.4, note: 'Runs fastest in the snow' },
+  olive: { plant: 0.8, rate: 0.4, min: 48, max: 74, night: 0.4, rain: 0.8, note: 'Tough old trees, good on pizza' },
   timber: { plant: 0.8, rate: 0.38, min: 58, max: 82, night: 0.5, note: 'For the lumber mill' },
   mushroom: { plant: 0.3, rate: 0.48, min: 41, max: 61, night: 1.6, indoor: true, note: 'Loves the dark, ignores weather' },
   wool: { plant: 0.1, rate: 0.42, min: 37, max: 58, night: 0.6, note: 'Shear, wait, repeat' },
@@ -53,7 +67,7 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
   melon: { plant: 0.5, rate: 0.36, min: 60, max: 85, night: 0.4, note: 'Big fruit, bigger harvests' },
   saffron: { plant: 0.9, rate: 0.28, min: 24, max: 36, night: 0.3, note: 'Very slow, very precious' },
   grape: { plant: 0.6, rate: 0.42, min: 60, max: 90, night: 0.3, note: 'For the winery' },
-  coffee: { plant: 0.6, rate: 0.44, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, so weather is no bother' },
+  coffee: { plant: 0.6, rate: 0.44, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, rain or shine' },
   cocoa: { plant: 0.7, rate: 0.38, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, for the chocolatier' },
 };
 
@@ -110,7 +124,7 @@ const list: StructureDef[] = [
   def({ id: 'skyscraper', name: 'Skyscraper', category: 'housing', blurb: 'Forty-eight beds in the clouds.', cost: 16000, build: 2200, beds: 48, rent: 20, upkeep: 70 }),
 
   def({ id: 'farm', name: 'Farm', category: 'agriculture', blurb: 'Grows one field crop at a time.', cost: 800, build: 300, jobs: 2, shifts: ['early'], crops: ['strawberry', 'corn', 'pumpkin', 'agave', 'wheat', 'potato', 'carrot', 'rice', 'melon', 'saffron'], storage: 110, aura: 1 }),
-  def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Apples to eat or timber to mill.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple'], storage: 110, aura: 2 }),
+  def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Fruit, nuts, timber, even syrup.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple', 'orange', 'avocado', 'banana', 'peach', 'almond', 'maple', 'olive'], storage: 110, aura: 2 }),
   def({ id: 'mushroom', name: 'Mushroom Farm', category: 'agriculture', blurb: 'Grows through night and storm.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['mushroom'], storage: 110 }),
   def({ id: 'pasture', name: 'Sheep Farm', category: 'agriculture', blurb: 'Sheep. Wool. More sheep.', cost: 1100, build: 360, jobs: 2, shifts: ['early'], crops: ['wool'], storage: 110, aura: 1 }),
   def({ id: 'greenhouse', name: 'Greenhouse', category: 'agriculture', blurb: 'Exotic crops under glass, whatever the weather.', cost: 6500, build: 800, jobs: 4, wage: 36, shifts: ['early'], crops: ['coffee', 'cocoa'], storage: 200, upkeep: 20, aura: 1 }),
@@ -126,9 +140,13 @@ const list: StructureDef[] = [
   def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, wage: 32, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
   def({ id: 'bakery', name: 'Bakery', category: 'food', blurb: 'Wheat in, warm bread out. The whole street smells of it.', cost: 1400, build: 480, jobs: 3, wage: 32, venue: { tag: 'baked', price: 14, seats: 10, stay: 20, eat: 55, fun: 14, uses: ['wheat'] }, storage: 48, upkeep: 8, aura: 2 }),
   def({ id: 'sweets', name: 'Dessert Shop', category: 'food', blurb: 'Turns fruit into something worse for you.', cost: 1000, build: 420, jobs: 2, venue: { tag: 'sweets', price: 16, seats: 8, stay: 30, eat: 35, fun: 26, uses: FRUIT }, storage: 36, aura: 1 }),
+  def({ id: 'juice', name: 'Juice Shop', category: 'food', blurb: 'Squeezed while you wait. Mind the pips.', cost: 900, build: 360, jobs: 2, wage: 28, venue: { tag: 'juice', price: 14, seats: 8, stay: 15, eat: 30, fun: 18, uses: ['orange', 'apple', 'peach', 'banana', 'strawberry', 'melon', 'carrot'] }, storage: 36, aura: 1 }),
+  def({ id: 'salad', name: 'Salad Shop', category: 'food', blurb: 'Crunchy, colourful and gone by two.', cost: 1300, build: 450, jobs: 3, wage: 30, venue: { tag: 'salad', price: 18, seats: 12, stay: 30, eat: 70, fun: 10, uses: ['avocado', 'carrot', 'corn', 'apple', 'orange', 'mushroom', 'olive', 'almond', 'peach'] }, storage: 40, upkeep: 8, aura: 1 }),
+  def({ id: 'pizza', name: 'Pizza Shop', category: 'food', blurb: 'Hot, cheesy and never cut evenly.', cost: 1700, build: 500, jobs: 3, wage: 32, venue: { tag: 'pizza', price: 19, seats: 14, stay: 35, eat: 75, fun: 22, uses: ['wheat', 'olive', 'mushroom'] }, storage: 44, upkeep: 10, aura: 1 }),
   def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS, treats: TREATS }, storage: 80, upkeep: 14 }),
   def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
   def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, wage: 30, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
+  def({ id: 'catcafe', name: 'Cat Cafe', category: 'food', blurb: 'The coffee is fine. Nobody came for the coffee.', cost: 6500, build: 700, jobs: 3, wage: 30, venue: { tag: 'cats', price: 27, seats: 20, stay: 60, eat: 25, fun: 58, uses: ['coffee'] }, storage: 70, upkeep: 22, aura: 2 }),
   def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, wage: 40, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
   def({ id: 'department', name: 'Department Store', category: 'food', blurb: 'Five floors of clothes and leather.', cost: 12000, build: 1400, jobs: 7, wage: 34, venue: { tag: 'fashion', price: 58, seats: 44, stay: 70, eat: 0, fun: 48, uses: ['clothes', 'leather'] }, storage: 140, upkeep: 45 }),
   def({ id: 'winebar', name: 'Rooftop Bar', category: 'food', blurb: 'Wine with a view, open late.', cost: 9000, build: 900, jobs: 5, wage: 38, shifts: ['late', 'early'], venue: { tag: 'nightlife', price: 44, seats: 34, stay: 80, eat: 35, fun: 62, uses: ['wine'] }, storage: 90, upkeep: 30 }),
@@ -218,6 +236,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
   coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
   swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread', records: 'some new records', karts: 'a few laps', animals: 'the animals',
+  juice: 'a cold juice', salad: 'a good salad', cats: 'a cuddle with a cat', pizza: 'a slice of pizza',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -250,6 +269,10 @@ export const COMBOS: Combo[] = [
   { id: 'pit', a: 'karts', b: 'diner', name: 'Pit Stop' },
   { id: 'nineteenth', a: 'golf', b: 'winebar', name: 'Nineteenth Hole' },
   { id: 'dayout', a: 'zoo', b: 'park', name: 'Family Day Out' },
+  { id: 'squeeze', a: 'treefarm', b: 'juice', name: 'Freshly Squeezed' },
+  { id: 'crunch', a: 'sports', b: 'salad', name: 'Healthy Habits' },
+  { id: 'birds', a: 'park', b: 'catcafe', name: 'Bird Watching' },
+  { id: 'slices', a: 'arcade', b: 'pizza', name: 'Pizza Party' },
 ];
 
 export interface Fair { name: string; text: string; price: number; eat: number; fun: number; /** How many times more visitors come to town. */ draw: number }
@@ -294,6 +317,11 @@ export const PLANS: PlanDef[] = [
   { id: 'pumpkin', branch: 'crops', after: 'farm', name: 'Prize Pumpkins', text: 'A slow, valuable crop for your farms.', crop: ['pumpkin'] },
   { id: 'melon', branch: 'crops', after: 'pumpkin', name: 'Melon Madness', text: 'Heavy harvests, and shops love them.', crop: ['melon'], level: 9 },
   { id: 'saffron', branch: 'crops', after: 'melon', name: 'Red Gold', text: 'Slow, and worth a fortune abroad.', crop: ['saffron'], level: 15 },
+  { id: 'orange', branch: 'crops', after: 'farm', name: 'Orange You Glad', text: 'Sunny fruit for your tree farms.', crop: ['orange'], level: 3 },
+  { id: 'avocado', branch: 'crops', after: 'orange', name: 'Holy Guacamole', text: 'Slow to ripen, but other towns pay well for it.', crop: ['avocado'], level: 7 },
+  { id: 'banana', branch: 'crops', after: 'orange', name: 'Going Bananas', text: 'Cheap, cheerful and there are loads of them.', crop: ['banana'], level: 5 },
+  { id: 'peach', branch: 'crops', after: 'avocado', name: 'Peachy Keen', text: 'Peaches and almonds. They are cousins, you know.', crop: ['peach', 'almond'], level: 9 },
+  { id: 'maple', branch: 'crops', after: 'orange', name: 'Sticky Business', text: 'A tree crop that loves the snow.', crop: ['maple'], level: 10 },
   { id: 'wheat', branch: 'crops', after: 'farm', name: 'Amber Waves', text: 'Low price, enormous harvests.', crop: ['wheat'], level: 3 },
   { id: 'bakery', branch: 'crops', after: 'wheat', name: 'Daily Bread', text: 'Turns your wheat into something people queue for.', unlock: ['bakery'], level: 3 },
   { id: 'roots', branch: 'crops', after: 'wheat', name: 'Root Cellar', text: 'Potatoes grow even in snow, and carrots are quick.', crop: ['potato', 'carrot'], level: 4 },
@@ -307,9 +335,13 @@ export const PLANS: PlanDef[] = [
 
   { id: 'stand', branch: 'shops', name: 'Fresh Today', text: 'Sells what your farms grow.', unlock: ['stand'], free: true },
   { id: 'sweets', branch: 'shops', after: 'stand', name: 'Sweet Tooth', text: 'Turns fruit into money.', unlock: ['sweets'] },
+  { id: 'juice', branch: 'shops', after: 'stand', name: 'Main Squeeze', text: 'A quick stop for fruit and carrots.', unlock: ['juice'], level: 3 },
   { id: 'coffee', branch: 'shops', after: 'sweets', name: 'Flat White', text: 'Comes with coffee to grow under glass.', unlock: ['greenhouse', 'cafe'], crop: ['coffee'], level: 12 },
+  { id: 'cats', branch: 'shops', after: 'coffee', name: 'Nine Lives', text: 'Coffee, with company.', unlock: ['catcafe'], level: 13 },
   { id: 'cocoa', branch: 'shops', after: 'coffee', name: 'Bean Counter', text: 'Comes with cocoa for your greenhouses.', unlock: ['chocolatier'], crop: ['cocoa'], level: 14 },
   { id: 'diner', branch: 'shops', name: 'Table for Two', text: 'Sit-down meals from any produce.', unlock: ['diner'], free: true },
+  { id: 'salad', branch: 'shops', after: 'diner', name: 'Crunch Time', text: 'A light lunch, straight from the farm.', unlock: ['salad'], level: 4 },
+  { id: 'pizza', branch: 'shops', after: 'diner', name: 'Slice of Life', text: 'Comes with olives for your tree farms.', unlock: ['pizza'], crop: ['olive'], level: 6 },
   { id: 'grocery', branch: 'shops', after: 'diner', name: 'Aisle Five', text: 'Feeds a big town cheaply.', unlock: ['grocery'] },
   { id: 'wine', branch: 'shops', after: 'grocery', name: 'Fine Vintage', text: 'From the vine to a glass with a view.', unlock: ['vineyard', 'winery', 'winebar'], crop: ['grape'], level: 15 },
 

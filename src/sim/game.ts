@@ -501,6 +501,18 @@ function migrate11(s: GameState) {
   for (const q of s.scenes) if ((q.kind as string) === 'ducks') q.kind = 'cow';
 }
 
+/** Version 13 added oranges and avocados. */
+function migrate12(s: GameState) {
+  s.version = 13;
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
+/** Version 14 added bananas, peaches, almonds, maple syrup and olives. */
+function migrate13(s: GameState) {
+  s.version = 14;
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -529,6 +541,8 @@ export class Game {
       if (s?.version === 9) migrate9(s);
       if (s?.version === 10) migrate10(s);
       if (s?.version === 11) migrate11(s);
+      if (s?.version === 12) migrate12(s);
+      if (s?.version === 13) migrate13(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

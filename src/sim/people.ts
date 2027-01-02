@@ -11,7 +11,7 @@ import {
   maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings } from './util';
 
 /** Nobody misses these until the town can build them. */
-const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals']);
+const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza']);
 const JOB_CATS: Category[] = ['agriculture', 'manufacturing', 'food', 'entertainment', 'infrastructure'];
 
 export function makePerson(s: GameState, kind: Person['kind'], name?: string): Person {

@@ -286,9 +286,47 @@ const RECIPES: Record<string, Recipe> = {
     const y = s.roof + (lv > 1 ? 1.98 : 0); m.cyl(0, y, -1.1, 0.75, 0.12, 1.7, C.kraft, { seg: 8 }).ball(0, y + 1.9, -1.1, 0.85, C.pink).ball(0, y + 2.75, -1.1, 0.62, C.cream).ball(0, y + 3.4, -1.1, 0.2, C.red);
     parasol(m, -1.9, 2.3, C.pink); if (lv > 2) parasol(m, 1.9, 2.3, C.yellow); m.cut('flowers', 1, Y, 2.6, 0.6);
   },
+  juice(m, lv) {
+    const s = shop(m, 'juice', C.yellow, C.white, { w: 4.4, h: 2.2, awning: C.orange });
+    if (lv > 1) tower(m, 0, -1, 3.6, 2.8, 1, 1.5, tint(C.yellow, 0.06), C.white, 3, s.roof);
+    // A tall glass with a straw, and a slice of orange on the rim.
+    const y = s.roof + (lv > 1 ? 1.88 : 0); m.cyl(0, y, -1, 0.8, 0.55, 1.5, '#f6982a', { glow: MARK.lantern }).cyl(0, y + 1.5, -1, 0.84, 0.81, 0.3, C.glass).cyl(0.25, y + 1.3, -1, 0.07, 0.07, 1.7, C.red, { rz: -0.3, seg: 6 });
+    m.cyl(-0.75, y + 1.15, -0.95, 0.58, 0.58, 0.16, '#e57f0e', { rx: HALF, seg: 18 }).cyl(-0.75, y + 1.15, -0.87, 0.46, 0.46, 0.08, '#ffc46b', { rx: HALF, seg: 18 });
+    crates(m, -2.7, 2.1, 1 + lv); for (const [x, z] of [[-2.8, 2], [-2.5, 2.2], [-2.05, 2.05], [-1.8, 2.25]]) m.ball(x, Y + 0.72, z, 0.19, '#f6982a');
+    parasol(m, 1.9, 2.4, C.orange); if (lv > 2) parasol(m, 0.3, 2.6, C.yellow);
+  },
+  salad(m, lv) {
+    const s = shop(m, 'salad', C.sage, C.white, { w: 4.8, h: 2.2, awning: C.green });
+    if (lv > 1) tower(m, 0, -1, 4, 2.8, 1, 1.5, tint(C.sage, 0.06), C.white, 3, s.roof);
+    // A wooden bowl, piled high.
+    const y = s.roof + (lv > 1 ? 1.88 : 0); m.cyl(0, y, -1, 1.2, 0.6, 0.75, C.wood, { seg: 18 }).cyl(0, y + 0.72, -1, 1.1, 1.1, 0.08, '#5f9c46', { seg: 18 });
+    ([[-0.6, 0.85, 0.3, 0.4, '#7cc05c'], [0.55, 0.85, 0.35, 0.38, '#8fce74'], [0, 0.85, -0.5, 0.5, '#6fb562'], [0, 1.1, 0.1, 0.45, '#9ad67e'], [-0.15, 0.9, 0.75, 0.24, C.red], [0.75, 0.95, -0.25, 0.25, C.orange], [-0.75, 0.95, -0.3, 0.24, C.yellow]] as const).forEach(([a, b, c, r, q]) => m.ball(a, y + b, -1 + c, r, q));
+    for (const q of [-1, 1]) m.box(q * 0.75, y + 0.75, -1.2, 0.12, 1.5, 0.12, C.kraft, { rz: -q * 0.45 });
+    hedge(m, [-2.5, 2.5], 2.3, 0.8); parasol(m, -1.4, 2.5, C.green); if (lv > 2) parasol(m, 1.4, 2.5, C.white);
+  },
+  pizza(m, lv) {
+    const s = shop(m, 'pizza', '#e3b98c', C.cream, { w: 4.8, h: 2.3, awning: C.red });
+    if (lv > 1) tower(m, 0, -1, 4, 2.8, 1, 1.5, '#ecc9a0', C.cream, 3, s.roof);
+    // A whole pizza on its edge, so the street can see what's on it.
+    const y = s.roof + (lv > 1 ? 1.88 : 0); pizza(m, 0, y + 1.3, -1, 1.4);
+    const q = lv > 1 ? 1.6 : 1.95; m.box(q, y, -1.9, 0.6, 1.5, 0.6, C.brick).cut('smoke', q, y + 1.5, -1.9, 0.9);
+    parasol(m, -1.6, 2.5, C.red); if (lv > 2) parasol(m, 1.6, 2.5, C.green); hedge(m, [2.7], 2.3, 0.7);
+  },
   grocery(m, lv) { const s = shop(m, 'grocery', C.white, C.green, { w: 5.8, d: 4.3, h: 2.1 + lv * 0.45, awning: C.green }); ac(m, 1.6, s.roof, -1.5); ac(m, -1.6, s.roof, -1.8); if (lv > 1) m.box(0, s.roof, -1.6, 2, 0.8, 1.6, C.cream); crates(m, -2.6, 2.3, 2 + lv); for (let i = 0; i < 2 + lv; i++) m.box(1 + i * 0.4, Y + 0.25, 2.4, 0.3, 0.4, 0.6, C.metal); },
   boutique(m, lv) { const s = shop(m, 'boutique', C.plum, C.white, { w: 4.2, h: 2.4, awning: C.pink }); for (let i = 1; i < lv; i++) tower(m, 0, -0.8, 3.8, 3.2, 1, 1.5, tint(C.plum, 0.06 * i), C.white, 3, s.roof + (i - 1) * 1.88); hedge(m, [-2.5, 2.5], 2.4, 0.9); },
   cafe(m, lv) { const s = shop(m, 'cafe', '#b98a66', C.cream, { w: 4.8, awning: '#80553a' }); if (lv > 1) tower(m, 0, -1, 4, 2.8, lv - 1, 1.5, '#c79c7a', C.cream, 3, s.roof); const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.cyl(0, y, -1, 0.95, 0.65, 1.2, C.white).cyl(0, y + 1.1, -1, 0.82, 0.82, 0.12, '#80553a').box(1.05, y + 0.45, -1, 0.5, 0.14, 0.14, C.white).cut('smoke', 0, y + 1.25, -1, 1.1, { sway: 0.14 }); for (const x of [-2, 0, 2]) parasol(m, x, 2.35, pick(x + 2, C.cream, C.orange, C.teal)); },
+  catcafe(m, lv) {
+    const s = shop(m, 'catcafe', C.pink, C.white, { w: 4.8, h: 2.4, awning: C.plum });
+    if (lv > 1) tower(m, 0, -1, 4.2, 2.8, lv - 1, 1.5, tint(C.pink, 0.04), C.white, 3, s.roof);
+    // The roof has ears, and somebody is always up there.
+    const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0), back = -1.3;
+    for (const q of [-1, 1]) m.shape([[-0.75, 0], [0.75, 0], [q * 0.35, 1.45]], q * 1.45, y - 0.1, back, 0.35, m.wall(C.pink)).shape([[-0.42, 0], [0.42, 0], [q * 0.2, 0.85]], q * 1.45, y + 0.02, back + 0.2, 0.08, C.white);
+    m.cut('cat', 0, y - 0.02, -0.4, 1.5);
+    // Cats in both windows, and a climbing post by the door.
+    m.cut('cat2', -1.5, Y + 0.7, s.front + 0.1, 0.72).cut('cat3', 1.5, Y + 0.7, s.front + 0.1, 0.72);
+    m.cyl(2.3, Y, 2.3, 0.5, 0.5, 0.12, C.plum).cyl(2.3, Y + 0.1, 2.3, 0.14, 0.14, 1.1, C.kraft, { seg: 8 }).cyl(2.3, Y + 1.2, 2.3, 0.55, 0.55, 0.12, C.plum).cut('cat2', 2.3, Y + 1.3, 2.3, 0.95);
+    parasol(m, -2, 2.35, C.plum); if (lv > 2) { parasol(m, -0.5, 2.5, C.pink); m.cut('cat', 0.9, Y, 2.7, 0.9); }
+  },
   chocolatier(m, lv) { const s = shop(m, 'chocolatier', '#8a5a40', C.yellow, { w: 4.6, h: 2.5, awning: C.pink }); if (lv > 1) tower(m, 0, -1, 3.8, 2.8, lv - 1, 1.5, '#9a6a4e', C.yellow, 3, s.roof); const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.box(0, y, -1, 2, 0.75, 1.4, C.red).box(0, y, -1, 0.3, 0.8, 1.45, C.yellow, { plain: true }).box(0, y, -1, 2.05, 0.8, 0.3, C.yellow, { plain: true }).cut('heart', 0, y + 0.7, -1, 1.3); m.cut('flowers', -2.2, Y, 2.3, 0.7).cut('flowers', 2.2, Y, 2.3, 0.7); },
   department(m, lv) { const top = tower(m, 0, -0.8, 5.7, 4.4, 3 + lv, 1.5, C.cream, C.navy, 5); m.door(0, Y, 1.4, C.navy, 1.8, 1.3); for (const x of [-1.9, 1.9]) m.win(x, Y + 0.75, 1.4, 1.5, 1, 0, { lit: true }); m.awning(0, Y + 1.35, 1.4, 5.7, C.navy).sign('department', 0, top - 0.25, 1.75, 1.15, { most: 5.4 }); for (const x of [-2.3, 0, 2.3]) m.box(x, top, -1.5, 0.08, 1.7, 0.08, C.dark).shape([[0, 0], [1, -0.3], [0, -0.6]], x, top + 1.7, -1.5, 0.05, pick(x + 3, C.red, C.yellow, C.teal)); },
   winebar(m, lv) { const top = tower(m, 0, -0.9, 4.8, 3.9, 2 + lv, 1.55, '#8a5560', C.cream, 4); m.door(0, Y, 1.05, C.yellow, 1, 1.35).sign('winebar', 0, top + 1.3, 0.9, 1, { most: 4.4 }); for (const x of [-1.5, 1.5]) { m.box(x, top - 0.3, 0.85, 0.1, 1.7, 0.1, C.dark); parasol(m, x, -1.5, pick(x + 2, C.red, C.cream), top); } m.bulbs(0, top + 0.5, 1.1, 4.8, 9).cut('bush', 0, top, -2.2, 0.9); hedge(m, [-2.4, 2.4], 2.3, 0.8); },
@@ -435,6 +473,12 @@ const RECIPES: Record<string, Recipe> = {
 };
 export const hasRecipe = (def: string) => partsOf(def).every((d) => d in RECIPES);
 /** Something enormous that stands on the roof of a two-in-one place, to show what its other half is. Each is about 1.6 wide. */
+/** Standing up and facing the street: crust, sauce, cheese, then olives and mushrooms. */
+function pizza(m: Model, x: number, y: number, z: number, r: number) {
+  const disc = (dx: number, dy: number, dz: number, k: number, deep: number, c: string) => m.cyl(x + dx * r, y + dy * r, z + dz, r * k, r * k, deep, c, { rx: HALF, seg: k > 0.5 ? 22 : 10 });
+  disc(0, 0, 0, 1, 0.24, '#d1914a'); disc(0, 0, 0.22, 0.86, 0.06, '#cf4630'); disc(0, 0, 0.26, 0.79, 0.06, '#ffdf7d');
+  ([[-0.4, 0.35, '#cf4630'], [0.35, 0.42, '#5f7030'], [0.5, -0.1, '#cf4630'], [0.05, -0.02, '#fff3dc'], [-0.5, -0.2, '#5f7030'], [0.1, -0.52, '#cf4630'], [-0.05, 0.6, '#fff3dc'], [-0.28, -0.5, '#fff3dc'], [0.45, -0.45, '#5f7030']] as const).forEach(([a, b, c]) => disc(a, b, 0.3, 0.13, 0.07, c));
+}
 const CROWNS: Record<string, (m: Model, x: number, y: number, z: number) => unknown> = {
   stand: (m, x, y, z) => { m.box(x, y, z, 1.5, 0.6, 1, C.kraft); [C.red, C.orange, C.yellow, C.leaf, C.red].forEach((c, i) => m.ball(x - 0.5 + (i % 3) * 0.5, y + 0.7 + (i > 2 ? 0.35 : 0), z + (i > 2 ? -0.1 : 0.15), 0.32, c)); },
   diner: (m, x, y, z) => m.cyl(x, y, z, 0.8, 0.7, 0.35, C.sand).cyl(x, y + 0.35, z, 0.9, 0.9, 0.16, C.leaf).cyl(x, y + 0.5, z, 0.82, 0.82, 0.3, '#8a5a40').cyl(x, y + 0.8, z, 0.9, 0.9, 0.1, C.yellow, { seg: 4 }).dome(x, y + 0.9, z, 0.85, '#e0a552', 0.8),
@@ -442,6 +486,10 @@ const CROWNS: Record<string, (m: Model, x: number, y: number, z: number) => unkn
   sweets: (m, x, y, z) => m.cyl(x, y, z, 0.6, 0.06, 1.3, '#d99a4e', { seg: 10 }).ball(x, y + 1.5, z, 0.68, C.pink).ball(x, y + 2.25, z, 0.52, C.cream).ball(x, y + 2.8, z, 0.18, C.red),
   grocery: (m, x, y, z) => { m.box(x, y + 0.5, z, 1.5, 0.75, 0.9, C.metal); for (const q of [-0.5, 0.5]) m.ball(x + q, y + 0.2, z + 0.4, 0.2, C.dark); [C.red, C.yellow, C.leaf].forEach((c, i) => m.ball(x - 0.45 + i * 0.45, y + 1.35, z, 0.32, c)); m.box(x + 0.95, y + 1.2, z, 0.5, 0.12, 0.8, C.red); },
   boutique: (m, x, y, z) => m.cyl(x, y, z, 0.12, 0.3, 0.9, C.dark).cyl(x, y + 0.7, z, 0.3, 0.9, 1, C.pink).cyl(x, y + 1.7, z, 0.42, 0.26, 0.6, C.pink).ball(x, y + 2.4, z, 0.14, C.yellow),
+  juice: (m, x, y, z) => m.cyl(x, y, z, 0.62, 0.42, 1.3, '#f6982a', { glow: MARK.lantern }).cyl(x, y + 1.3, z, 0.66, 0.63, 0.25, C.glass).cyl(x + 0.15, y + 1.1, z, 0.06, 0.06, 1.3, C.red, { rz: -0.3, seg: 6 }).cyl(x - 0.5, y + 1, z + 0.05, 0.42, 0.42, 0.14, '#ffc46b', { rx: HALF, seg: 16 }),
+  salad: (m, x, y, z) => { m.cyl(x, y, z, 0.9, 0.5, 0.6, C.wood, { seg: 16 }); ([[-0.4, 0.2, 0.34, '#7cc05c'], [0.4, 0.2, 0.34, '#8fce74'], [0, -0.35, 0.38, '#6fb562'], [0.05, 0.5, 0.22, C.red], [0, 0.05, 0.42, '#9ad67e']] as const).forEach(([a, c, r, q]) => m.ball(x + a, y + 0.72, z + c, r, q)); },
+  pizza: (m, x, y, z) => pizza(m, x, y + 0.9, z, 0.95),
+  catcafe: (m, x, y, z) => m.cyl(x, y, z, 0.8, 0.8, 0.18, C.plum).cut('cat', x, y + 0.15, z, 1.9),
   cafe: (m, x, y, z) => m.cyl(x, y, z, 0.9, 0.9, 0.1, C.white).cyl(x, y + 0.1, z, 0.7, 0.5, 0.95, C.white).cyl(x, y + 1, z, 0.6, 0.6, 0.08, '#80553a').box(x + 0.85, y + 0.4, z, 0.35, 0.12, 0.12, C.white).cut('smoke', x, y + 1.1, z, 0.9, { sway: 0.14 }),
   chocolatier: (m, x, y, z) => m.box(x, y, z, 1.7, 0.65, 1.2, C.red).box(x, y, z, 0.26, 0.7, 1.24, C.yellow, { plain: true }).cut('heart', x, y + 0.6, z, 1.2),
   department: (m, x, y, z) => [[-0.45, 1.3, C.navy], [0.45, 1, C.red]].forEach(([q, h, c]) => m.box(x + +q, y, z, 0.8, +h, 0.5, String(c)).box(x + +q - 0.18, y + +h, z, 0.07, 0.35, 0.07, C.white).box(x + +q + 0.18, y + +h, z, 0.07, 0.35, 0.07, C.white)),

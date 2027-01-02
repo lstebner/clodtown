@@ -49,9 +49,9 @@ function Price({ x }: { x: Structure }) {
   </>;
 }
 function Crop({ x }: { x: Structure }) {
-  const s = st(), farm = x.farm!;
+  const s = st(), farm = x.farm!, mine = defOf(x).crops!.filter((g) => s.crops.includes(g));
   return <>
-    <div class="crops" role="group" aria-label="Crop">{defOf(x).crops!.filter((g) => s.crops.includes(g)).map((g) => <button key={g} aria-pressed={farm.crop === g} onClick={() => { if (farm.crop !== g) send({ type: 'setCrop', id: x.id, crop: g }); }}><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</button>)}</div>
+    <div class={`crops ${mine.length > 6 ? 'many' : ''}`} role="group" aria-label="Crop">{mine.map((g) => <button key={g} aria-pressed={farm.crop === g} onClick={() => { if (farm.crop !== g) send({ type: 'setCrop', id: x.id, crop: g }); }}><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</button>)}</div>
     <p><b>{CROPS[farm.crop]!.note}.</b> {plural(farm.harvests, 'harvest')} so far.</p>
     <p class="hint">Switching clears the field and the barn!</p>
   </>;

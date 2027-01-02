@@ -6,13 +6,15 @@ export const HALVES: Record<string, { twist: string; main: string; a: string }> 
   stand: { twist: 'Farm-Fresh', main: 'Market', a: 'a market stall' }, diner: { twist: 'Dinner', main: 'Diner', a: 'a restaurant' }, bakery: { twist: 'Fresh-Baked', main: 'Bakery', a: 'a bakery' },
   sweets: { twist: 'Ice Cream', main: 'Ice Cream Parlor', a: 'an ice cream parlor' }, grocery: { twist: 'Supermarket', main: 'Grocery', a: 'a grocery store' }, boutique: { twist: 'Dress-Up', main: 'Boutique', a: 'a boutique' },
   cafe: { twist: 'Coffeehouse', main: 'Café', a: 'a coffee house' }, chocolatier: { twist: 'Chocolate', main: 'Chocolate Shop', a: 'a chocolate shop' }, department: { twist: 'Five-Floor', main: 'Emporium', a: 'a department store' }, winebar: { twist: 'Cocktail', main: 'Bar', a: 'a rooftop bar' },
+  juice: { twist: 'Smoothie', main: 'Juice Bar', a: 'a juice bar' }, salad: { twist: 'Salad', main: 'Salad Bar', a: 'a salad bar' }, catcafe: { twist: 'Cat', main: 'Cat Cafe', a: 'a cat cafe' },
+  pizza: { twist: 'Pizza', main: 'Pizzeria', a: 'a pizzeria' },
   park: { twist: 'Garden', main: 'Garden', a: 'a garden' }, skatepark: { twist: 'Roller', main: 'Rink', a: 'a skate park' }, putt: { twist: 'Mini-Golf', main: 'Putt-Putt', a: 'mini golf' },
   pool: { twist: 'Swim-Up', main: 'Pool', a: 'a swimming pool' }, arcade: { twist: 'Pinball', main: 'Arcade', a: 'an arcade' }, records: { twist: 'Vinyl', main: 'Record Shop', a: 'a record shop' }, karts: { twist: 'Drive-Through', main: 'Speedway', a: 'a go-kart track' },
   cinema: { twist: 'Movie-Night', main: 'Cinema', a: 'a movie theater' }, sports: { twist: 'Stadium', main: 'Arena', a: 'a sports hall' }, casino: { twist: 'Lucky', main: 'Casino', a: 'a casino' }, aquarium: { twist: 'Undersea', main: 'Aquarium', a: 'an aquarium' },
   golf: { twist: 'Country Club', main: 'Golf Club', a: 'a golf club' }, zoo: { twist: 'Safari', main: 'Zoo', a: 'a zoo' }, concert: { twist: 'Live-Music', main: 'Music Hall', a: 'a concert hall' }, themepark: { twist: 'Roller-Coaster', main: 'Fun Park', a: 'a theme park' },
 };
 /** Too much the same to be an idea. */
-const SAME = [['golf', 'putt'], ['boutique', 'department'], ['grocery', 'stand'], ['sweets', 'chocolatier'], ['grocery', 'department']];
+const SAME = [['golf', 'putt'], ['boutique', 'department'], ['grocery', 'stand'], ['sweets', 'chocolatier'], ['grocery', 'department'], ['stand', 'juice'], ['diner', 'salad'], ['cafe', 'catcafe']];
 export const mixId = (twist: string, main: string) => `${twist}+${main}`;
 export const canMix = (twist: string, main: string) => !!HALVES[twist] && !!HALVES[main] && twist !== main && !SAME.some((q) => q.includes(twist) && q.includes(main));
 

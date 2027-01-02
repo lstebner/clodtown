@@ -69,10 +69,10 @@ describe('the blueprint tree', () => {
     const g = town(9, 1), s = g.state;
     const hints = () => mysteries(s, 'crops').map((m) => [m.need?.id ?? null, m.level, ...m.plans]);
     // Saffron comes after melons, which are a secret themselves, so there is no sign of it yet.
-    expect(hints()).toEqual([['pumpkin', null, 'melon'], ['wheat', null, 'bakery', 'roots']]);
+    expect(hints()).toEqual([['pumpkin', null, 'melon'], ['orange', null, 'avocado', 'banana'], ['wheat', null, 'bakery', 'roots'], ['orange', 10, 'maple']]);
     expect(nearestPlan(s, 'saffron').id).toBe('melon');
     choose(g, 'pumpkin');
-    expect(hints()).toEqual([['wheat', null, 'bakery', 'roots'], ['melon', 15, 'saffron']]);
+    expect(hints()).toEqual([['orange', null, 'avocado', 'banana'], ['wheat', null, 'bakery', 'roots'], ['orange', 10, 'maple'], ['melon', 15, 'saffron']]);
     expect(nearestPlan(s, 'saffron').id).toBe('saffron');
     for (let level = 1; level < 25; level++) {
       s.level = level;

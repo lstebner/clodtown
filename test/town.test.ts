@@ -59,7 +59,8 @@ describe('orders and exports', () => {
     w.stock = { wool: 100 }; s.keep.wool = 100;
     s.orders = [{ id: 999, town: 'Oakvale', good: 'wool', qty: 30, got: 0, reward: 100, expires: s.time + 9 * DAY, accepted: true }];
     g.step(3 * DAY);
-    expect(s.orders).toHaveLength(0);
+    // Other towns may have written in since.
+    expect(s.orders.some((o) => o.id === 999)).toBe(false);
     expect(w.stock.wool).toBe(70);
     expect(s.stats.goods).toBeGreaterThanOrEqual(30);
   });
@@ -80,7 +81,8 @@ describe('orders and exports', () => {
     w.stock = { wool: 100 }; s.market.wool = 0.5; g.dispatch({ type: 'autoSell', good: 'wool', on: false });
     s.orders = [{ id: 999, town: 'Oakvale', good: 'wool', qty: 30, got: 0, reward: 100, expires: s.time + 9 * DAY, accepted: true }];
     g.step(3 * DAY);
-    expect(s.orders).toHaveLength(0);
+    // Other towns may have written in since.
+    expect(s.orders.some((o) => o.id === 999)).toBe(false);
     expect(w.stock.wool).toBe(70);
   });
   it('sells as much as the player says, for about what it said, and can be stopped', () => {

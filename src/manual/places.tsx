@@ -15,13 +15,13 @@ function facts(d: StructureDef): string[] {
   ].filter((q): q is string => !!q);
 }
 const sum = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-const Place = ({ d, roomy }: { d: StructureDef; roomy: boolean }) => <article class={`place ${roomy ? 'roomy' : ''}`}><Pic def={d.id} /><div><h4>{d.name}<em>{money(d.cost)}</em></h4><p>{d.blurb}</p><p class="facts">{facts(d).join(' · ')}</p><p class="facts"><span>Looks {sum(d.aura)}</span><span>Upkeep {money(d.upkeep)}</span><span>Takes {gameTime(d.build)}</span></p></div></article>;
+const Place = ({ d, size }: { d: StructureDef; size: string }) => <article class={`place ${size}`}><Pic def={d.id} /><div><h4>{d.name}<em>{money(d.cost)}</em></h4><p>{d.blurb}</p><p class="facts">{facts(d).join(' · ')}</p><p class="facts"><span>Looks {sum(d.aura)}</span><span>Upkeep {money(d.upkeep)}</span><span>Takes {gameTime(d.build)}</span></p></div></article>;
 
-const SPLIT = 5;
+const SPLIT = 5, MOST = 7;
 const inDeck = (deck: DeckId) => STRUCTURE_LIST.filter((d) => deckOf(d.id) === deck).sort((a, b) => a.cost - b.cost);
 function Deck({ deck, from = 0, to }: { deck: DeckId; from?: number; to?: number }) {
   const { known, isBroken } = useSeals(), all = inDeck(deck).slice(from, to), open = isBroken(`deck-${deck}`), mine = all.filter((d) => open || known.defs.has(d.id)), rest = all.length - mine.length;
-  return <>{!from && <p class="intro">{INTRO[deck]}</p>}{mine.map((d) => <Place key={d.id} d={d} roomy={all.length < 5} />)}{rest > 0 && <Seal id={`deck-${deck}`} small={mine.length > 2}>{cap(word(rest))} {mine.length ? 'more ' : ''}{rest === 1 ? 'building' : 'buildings'} to discover.</Seal>}</>;
+  return <>{!from && <p class="intro">{INTRO[deck]}</p>}{mine.map((d) => <Place key={d.id} d={d} size={all.length < 5 ? 'roomy' : all.length > 6 ? 'snug' : ''} />)}{rest > 0 && <Seal id={`deck-${deck}`} small={mine.length > 2}>{cap(word(rest))} {mine.length ? 'more ' : ''}{rest === 1 ? 'building' : 'buildings'} to discover.</Seal>}</>;
 }
 const INTRO: Partial<Record<DeckId, string>> = {
   homes: `Beds bring people, and people do everything else. Prices here are for level 1. At level ${MAX_LEVEL}, every building is ${LEVEL_SIZE[MAX_LEVEL - 1]}x the size.`,
@@ -35,7 +35,7 @@ const INTRO: Partial<Record<DeckId, string>> = {
 };
 /** A deck takes two pages if it is too big for one. */
 const pages = (deck: DeckId): PageDef[] => {
-  const n = inDeck(deck).length, half = n > 6 ? Math.min(SPLIT, Math.ceil(n / 2)) : n, page = { part: 'guide' as const, title: DECKS[deck].label, color: DECKS[deck].color };
+  const n = inDeck(deck).length, half = n > 6 ? Math.max(Math.min(SPLIT, Math.ceil(n / 2)), n - MOST) : n, page = { part: 'guide' as const, title: DECKS[deck].label, color: DECKS[deck].color };
   return [{ ...page, id: `deck-${deck}`, body: () => <Deck deck={deck} to={half} /> }, ...(half < n ? [{ ...page, id: `deck-${deck}-2`, more: true, body: () => <Deck deck={deck} from={half} /> }] : [])];
 };
 export const PLACES: PageDef[] = (['homes', 'farms', 'works', 'shops', 'fun', 'outdoors', 'services', 'tourism'] as const).flatMap(pages);

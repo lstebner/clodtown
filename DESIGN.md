@@ -626,6 +626,8 @@ are eased between ticks. A test runs a full six-district city and checks that th
   vessel in `vessels.ts`. A building that can be half of a two-in-one place needs a row in `HALVES` and something for the roof in
   `CROWNS` in `paper-models.ts`. Never write a finished recipe down.
 - **Adding a notable person:** a row in `CARDS` in `data.ts` and a look in `notables.tsx`. The stamp board is laid out for sixteen.
+- **The sheet of cut-outs can fill up** (`makeSheet` in `paper-kit.ts`). Every crop, sign and two-in-one word goes on it, and if they don't fit, the
+  papercraft map won't start. `test/sheet.test.ts` fails first. If it does, make `TALL` bigger.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes
   a migration.
 - **Adding a rule that can block something:** add its status message, and a way out for the player.
@@ -700,7 +702,8 @@ In this order, agreed with Luke:
 2. **A tree for buildings, cards for perks and people.** Done. See [Progress](#progress).
 3. **Tourism.** Done. See [People](#people).
 4. **New places.** Done: public pool, skate park, putt-putt, bakery, record store, go-karts, golf, zoo, statues, a monument,
-   solar and wind farms, water works. Outdoor attractions close in winter. More can be added a few at a time.
+   solar and wind farms, water works. Outdoor attractions close in winter. Since then: juice, salad and pizza shops, a cat
+   cafe, and oranges, avocados, bananas, peaches, almonds, maple syrup and olives for tree farms. More can be added a few at a time.
 
 **Buses and the subway:** done, see [Buses and the subway](#buses-and-the-subway). Prices, fares and how picky people are
 come from bot towns, and are waiting for Luke's playtesting.

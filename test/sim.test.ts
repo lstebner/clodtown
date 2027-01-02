@@ -491,11 +491,12 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   s.cash = 1e8; s.level = 40; s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.slice(); s.rev++;
   s.districts = DISTRICTS.map((d) => d.id); s.owned = s.owned.map(() => true); s.rev++;
   // A quarter of the blocks are big housing; the rest cycle through everything else.
-  const rest = STRUCTURE_LIST.filter((d) => !d.beds);
+  const rest = STRUCTURE_LIST.filter((d) => !d.beds); let next = 0;
   s.owned.forEach((_, i) => {
     const { c, r } = cellPos(i);
-    g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : rest[(i * 7) % rest.length].id, c, r });
+    g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : rest[next++ % rest.length].id, c, r });
   });
+  const used = new Set(index(s).structures.map((x) => x.def)); expect(rest.filter((d) => d.id !== 'camp' && !used.has(d.id)).map((d) => d.id)).toEqual([]);
   for (const x of index(s).structures) { x.lumberDue = 0; x.buildLeft = 0; }
   g.step(4 * DAY);
   s.cash = 1e8;

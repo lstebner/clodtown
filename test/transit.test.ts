@@ -4,13 +4,13 @@ import { rideFor } from '../src/sim/transit';
 import { roadOpen } from '../src/sim/util';
 
 /** A town with every block developed, and both blueprints. */
-const town = () => { const g = new Game(createState(5)), s = g.state; s.owned = s.owned.map(() => true); s.cash = 1e6; s.level = 30; s.blueprints = 9; s.rev++; expect(g.dispatch({ type: 'choosePlan', plan: 'buses' }).ok).toBe(true); expect(g.dispatch({ type: 'choosePlan', plan: 'subway' }).ok).toBe(true); return g; };
+const town = (seed = 5) => { const g = new Game(createState(seed)), s = g.state; s.owned = s.owned.map(() => true); s.cash = 1e6; s.level = 30; s.blueprints = 9; s.rev++; expect(g.dispatch({ type: 'choosePlan', plan: 'buses' }).ok).toBe(true); expect(g.dispatch({ type: 'choosePlan', plan: 'subway' }).ok).toBe(true); return g; };
 const stop = (g: Game, kind: TransitKind, line: number | null, x: number, y: number) => { const q = g.dispatch({ type: 'buildStop', kind, line, x, y }); if (!q.ok) throw new Error(q.error); return q.id!; };
 const lay = (g: Game, kind: TransitKind, pts: [number, number][]) => { stop(g, kind, null, ...pts[0]); const l = g.state.transit!.lines.at(-1)!; for (const p of pts.slice(1)) stop(g, kind, l.id, ...p); return l; };
 const put = (g: Game, def: string, c: number, r: number) => { if (!g.state.unlocked.includes(def)) g.state.unlocked.push(def); const q = g.dispatch({ type: 'build', def, c, r }); if (!q.ok) throw new Error(q.error); const x = g.state.structures[q.id!]; x.buildLeft = x.lumberDue = 0; g.state.rev++; return x; };
 /** Homes at one end of a long street, jobs and fun at the other. */
-const commute = (fare = 3, cars = 2) => {
-  const g = town(), s = g.state;
+const commute = (fare = 3, cars = 2, seed = 5) => {
+  const g = town(seed), s = g.state;
   for (const c of [1, 2, 3]) put(g, 'highrise', c, 4);
   for (const [i, d] of ['arcade', 'diner', 'cinema', 'grocery', 'stand', 'casino'].entries()) put(g, d, 14 + (i % 3), i < 3 ? 3 : 4);
   const l = lay(g, 'bus', [[0, 4], [3, 4], [8, 4], [14, 4], [17, 4]]);
@@ -100,6 +100,8 @@ describe('laying out a line', () => {
 
 it('knows which corners are busy', () => {
   const { g, s } = commute(); g.step(DAY * 2);
+  // Not everyone chooses to live in the same place, so make sure that somebody does.
+  const home = index(s).structures.find((x) => x.def === 'highrise' && x.c === 2)!; index(s).people.filter((p) => p.kind === 'resident').slice(0, 4).forEach((p) => { p.home = home.id; }); s.rev++;
   const at = footfall(s), homes = at.get('2,5') ?? 0, far = at.get('8,10') ?? 0;
   expect(homes).toBeGreaterThan(5); expect(far).toBe(0);
 });
@@ -117,7 +119,8 @@ describe('riding', () => {
     sound(s);
   });
   it('loses riders and annoys people as the fare goes up', () => {
-    const at = (fare: number) => { const { g, s, l } = commute(fare); let rides = 0, dear = 0; for (let d = 0; d < 4; d++) { g.step(DAY); rides += l.last.rides; dear += s.transit!.dearLast.bus; } return { rides, dear }; };
+    // Several towns, with everyone living by the stop, because luck matters more than the fare in any one of them.
+    const at = (fare: number) => { let rides = 0, dear = 0; for (const seed of [5, 6, 7, 8]) { const { g, s, l } = commute(fare, 2, seed), homes = index(s).structures.filter((x) => x.def === 'highrise'); for (let d = 0; d < 4; d++) { index(s).people.filter((p) => p.kind === 'resident').forEach((p, i) => { p.home = homes[i % 3].id; }); s.rev++; g.step(DAY); rides += l.last.rides; dear += s.transit!.dearLast.bus; } } return { rides, dear }; };
     const two = at(2), five = at(6), top = at(12);
     expect(two.dear).toBe(0);
     expect(five.rides).toBeLessThan(two.rides);

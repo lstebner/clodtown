@@ -94,7 +94,7 @@ export function botTurn(g: Game, upgrades = true) {
   const residents = ix.people.filter((p) => p.kind === 'resident').length;
   const beds = ix.structures.reduce((a, x) => a + (isCamp(x) ? 0 : bedsOf(x)), 0);
   const jobs = ix.structures.reduce((a, x) => a + (defOf(x).jobs ?? 0), 0);
-  const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'builders', 'fire', 'diner', 'dump', 'farm', 'sweets', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
+  const order = ['warehouse', 'stand', 'arcade', 'park', 'lake', 'treefarm', 'mill', 'builders', 'fire', 'diner', 'dump', 'farm', 'sweets', 'juice', 'salad', 'pizza', 'cinema', 'pasture', 'textile', 'boutique', 'leather', 'mushroom', 'compost', 'grocery', 'sports', 'casino', 'depot', 'greenhouse', 'cafe', 'catcafe', 'chocolatier', 'vineyard', 'winery', 'winebar', 'department', 'aquarium', 'concert', 'villa', 'themepark'];
   // Things that bring people in, once there is a town for them to visit.
   order.splice(12, 0, 'motel', 'agency', 'fairground', 'station'); order.splice(24, 0, 'hotel', 'airport');
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
@@ -103,7 +103,7 @@ export function botTurn(g: Game, upgrades = true) {
   order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
-  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' ? 2 : 1) * s.districts.length)
+  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
     ?? ['stand', 'arcade', 'farm', 'park', 'diner', 'warehouse'].sort((a, b) => n(a) - n(b))[0];
   // Deliveries are piling up: more trucks come first.
   const waiting = s.jobs.filter((j) => j.vehicle === null).length;

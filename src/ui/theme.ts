@@ -187,6 +187,26 @@ export const ART: Record<string, string> = {
   .-''''-.
  / BAKERY \
  |[@@]_[@@]|`,
+  juice: art`
+       _/
+  .___/__.
+  |JUICE |
+   \____/`,
+  salad: art`
+   ,@%&,@%
+ (%@&%@&%@)
+  \SALADS/
+   \____/`,
+  catcafe: art`
+  /\_____/\
+ (  o . o  )
+ |CAT  CAFE|
+ |[__]_[__]|`,
+  pizza: art`
+  .-o--o-.
+ (  o  o  )
+ |  PIZZA  |
+ |[__]_[__]|`,
   skatepark: art`
  |        |
  |\  o/  /|
@@ -291,7 +311,7 @@ export const ART: Record<string, string> = {
 /** Field rows at each stage of growth. */
 const FIELD: Partial<Record<Good, string[]>> = {
   strawberry: ['.', ',', 'v', '%'], corn: ['.', 'i', 'l', 'Y'], pumpkin: ['.', '~', 'o', 'O'], agave: ['.', 'v', 'w', 'W'],
-  apple: ['.', 't', 'T', '&'], timber: ['.', 'i', '^', 'A'], mushroom: ['.', ',', 'n', 'm'], melon: ['.', '~', 'o', '@'], wheat: ['.', ',', '|', '#'], potato: ['.', ',', 'w', '8'], carrot: ['.', '\'', 'v', 'V'], rice: ['~', 'i', '!', 'f'], saffron: ['.', ',', 'i', '*'], grape: ['.', 't', 'Y', '%'], coffee: ['.', 'i', 'f', '&'], cocoa: ['.', 'i', 'T', '0'], wool: ['.', 'o', 'e', '@'],
+  apple: ['.', 't', 'T', '&'], orange: ['.', 't', 'T', 'o'], avocado: ['.', 't', 'Y', 'd'], banana: ['.', 't', 'Y', 'J'], peach: ['.', 't', 'T', '8'], almond: ['.', 't', 'T', '*'], maple: ['.', 't', 'T', '$'], olive: ['.', 't', 'Y', ':'], timber: ['.', 'i', '^', 'A'], mushroom: ['.', ',', 'n', 'm'], melon: ['.', '~', 'o', '@'], wheat: ['.', ',', '|', '#'], potato: ['.', ',', 'w', '8'], carrot: ['.', '\'', 'v', 'V'], rice: ['~', 'i', '!', 'f'], saffron: ['.', ',', 'i', '*'], grape: ['.', 't', 'Y', '%'], coffee: ['.', 'i', 'f', '&'], cocoa: ['.', 'i', 'T', '0'], wool: ['.', 'o', 'e', '@'],
 };
 /** Upgraded structures grow a roof line at level 2 and a frontage at level 3. Each is 11 characters wide. */
 const TRIM: Record<Category, { roof: [string, string]; front: string }> = {
@@ -351,7 +371,7 @@ export function artOf(x: Structure): string {
 export const FLAMES = ['  ( ) (  )\n (  ) )( )\n )(^)(^^)(\n(^^^)(^^^^)', '  ) ( )  (\n ( )( ( ) \n (^)(^)(^)\n(^^^^)(^^^)'];
 
 export const GOOD_COLOR: Record<Good, string> = {
-  strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', timber: '#8a5a33',
+  strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', orange: '#ff9f1f', avocado: '#5c7d33', banana: '#f2d22e', peach: '#f79a72', almond: '#c08a55', maple: '#c4621d', olive: '#8a9440', timber: '#8a5a33',
   mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', clothes: '#4d7fd6',
 };
 export const SCENE: Record<SceneKind, string> = {
@@ -385,7 +405,7 @@ export const dashesAlong = (pts: Point[], on = 0.35, off = 0.3): [Point, Point][
   return Array.from({ length: Math.ceil(n / (on + off)) }, (_, k): [Point, Point] => [at(k * (on + off)), at(Math.min(n, k * (on + off) + on))]);
 });
 /** The shirt closest to each dye, for anyone who has bought something in it. */
-const DYED: Partial<Record<Good, number>> = { strawberry: 4, pumpkin: 2, carrot: 0, saffron: 2, agave: 1, apple: 6, mushroom: 7, melon: 0, grape: 3, coffee: 7, cocoa: 7, wine: 4 };
+const DYED: Partial<Record<Good, number>> = { strawberry: 4, pumpkin: 2, carrot: 0, saffron: 2, agave: 1, apple: 6, orange: 2, avocado: 6, banana: 2, peach: 0, almond: 7, maple: 2, olive: 6, mushroom: 7, melon: 0, grape: 3, coffee: 7, cocoa: 7, wine: 4 };
 export const shirtNo = (p: { id: number; wears?: Good }) => (p.wears && DYED[p.wears]) ?? p.id % SHIRTS.length;
 export const shirt = (p: { id: number; wears?: Good }) => SHIRTS[shirtNo(p)];
 
