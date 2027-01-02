@@ -1,7 +1,8 @@
 export type Good =
   | 'strawberry' | 'corn' | 'pumpkin' | 'agave' | 'apple' | 'timber' | 'mushroom' | 'wool'
   | 'wheat' | 'potato' | 'carrot' | 'rice' | 'fish' | 'melon' | 'saffron' | 'grape' | 'coffee' | 'cocoa' | 'orange' | 'avocado' | 'banana' | 'peach' | 'almond' | 'maple' | 'olive'
-  | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins';
+  | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins'
+  | 'pineapple' | 'coconut';
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
@@ -9,6 +10,8 @@ export type Tag =
   | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow';
+/** What the weather is like all year. Mild has four seasons, and the tropics have one. */
+export type Climate = 'mild' | 'tropical';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
 /** What was here before the town. */
@@ -69,6 +72,15 @@ export interface Structure {
   /** What a camp is being turned into. */
   becomes?: string;
   today: Ledger; last: Ledger; total: number;
+  /** At a cargo port: goods waiting to be shipped out. What has come in is in `stock`. */
+  crates?: Stock;
+  ship?: Voyage;
+}
+/** A cargo port's ship. port: at home. out: on its way there. there: at the other island. back: on its way home. */
+export interface Voyage {
+  leg: 'port' | 'out' | 'there' | 'back'; since: number; /** When it gets where it is going. */ due: number;
+  /** Which town it is going to, counting the first as 0. */
+  to: number; cargo: Stock;
 }
 
 export type Doing = 'idle' | 'work' | 'drive' | 'sleep' | 'visit' | 'home' | 'stroll' | 'leave' | /** Trying out an idea in somebody's kitchen. */ 'tinker';
@@ -102,7 +114,8 @@ export interface Person {
   wants: Tag[]; friends: number[]; thoughts: Thought[]; arrived: number;
 }
 
-export type JobKind = 'deliver' | 'pickup' | 'export';
+/** ship: to the port, for another island. */
+export type JobKind = 'deliver' | 'pickup' | 'export' | 'ship';
 /** Moving goods from one place to another. Place 0 is the town gate. */
 export interface Job { id: number; kind: JobKind; from: number; to: number; good: Good; qty: number; vehicle: number | null; loaded: boolean; /** The player asked for this sale, so it doesn't wait its turn. */ now?: boolean }
 
@@ -197,9 +210,15 @@ export interface GameState {
   weather: Weather; weatherUntil: number; rainedUntil: number;
   /** The last rainbow, or the next one if the rain stopped at night. It only shows while the sun is out: see `rainbowNow`. */
   rainbow?: { from: number; until: number; double?: boolean };
-  /** Districts the town has the rights to, by id. */
   /** Which of `ISLANDS` the town is on. Missing for the first one, because towns are older than islands. */
   island?: string;
+  /** Kept by the first town only, once there is a second. */
+  world?: World;
+  /** What a town needs to know about the others. Worked out again all the time, so it isn't saved. */
+  kin?: Kin;
+  /** How much of each good the town would like other islands to keep it supplied with. */
+  shipIn?: Stock;
+  /** Districts the town has the rights to, by id. */
   districts: string[];
   /** Blocks that have been developed, so they can be built on and have roads around them. */
   owned: boolean[];
@@ -246,6 +265,25 @@ export interface GameState {
   touched?: number;
 }
 
+/** The other islands' towns, in the order they were bought, and which town the player is looking at. 0 is the first. */
+export interface World { at: number; isles: GameState[] }
+export interface Kin {
+  /** The first town. Whatever happens once a night for the whole world happens there. */
+  first: boolean;
+  /** Every town's name, in order. */
+  names: string[];
+  /** What the others add up to. */
+  xp: number; pop: number; stats: { built: number; visitors: number; sales: number; exports: number; deliveries: number; harvests: number };
+  /** Notable people who live on another island. */
+  stars: string[];
+  /** Which of the towns this one is, in the order of `names`. */
+  me: number;
+  /** Other towns' ships that are on their way here, at the port, or just leaving. */
+  calls: { from: number; ship: Voyage }[];
+  /** What the others want from this town right now. */
+  asks: Stock;
+}
+
 /** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
 export type Opening = 'fresh' | 'settled';
 
@@ -254,7 +292,7 @@ export type SimEvent =
   | { type: 'pop'; at: Point; text: string }
   | { type: 'level'; level: number }
   | { type: 'achievement'; ids: string[] }
-  | { type: 'toast'; text: string; mood: Mood };
+  | { type: 'toast'; text: string; mood: Mood; /** The island it happened on, if the player is looking at another. */ from?: string };
 
 export type Command =
   | { type: 'build'; def: string; c: number; r: number }
@@ -305,6 +343,10 @@ export type Command =
   | { type: 'setFare'; kind: TransitKind; fare: number }
   | { type: 'renameInvention'; id: number; name: string }
   | { type: 'answerPitch'; yes: boolean }
+  | { type: 'buyIsland'; island: string; name: string }
+  /** Look at another town. 0 is the first. */
+  | { type: 'goTo'; town: number }
+  | { type: 'setShipIn'; good: Good; /** 0 for none. */ qty: number }
   | { type: 'acceptOrder'; id: number }
   | { type: 'declineOrder'; id: number };
 export type Result = { ok: true; id?: number } | { ok: false; error: string };

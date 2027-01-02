@@ -10,6 +10,7 @@ import { Plans } from './Plans';
 import { Stamps } from './Stamps';
 import { Achievements } from './Achievements';
 import { Book, Pitched } from './Inventions';
+import { World } from './World';
 import { Close } from './bits';
 import { Icon, type IconName } from './icons';
 import { Portrait, notableColour } from './notables';
@@ -47,7 +48,7 @@ function CardFace({ c, cash, go }: { c: CardDef; cash: number; go: () => void })
 
 /** The same wooden board as the bank and the others, for screens that stop the clock. */
 const Wood = ({ icon, title, close, children }: { icon: IconName; title: string; close: () => void; children: ComponentChildren }) => <><header><Icon of={icon} size={28} /><h2>{title}</h2><Close go={close} /></header><div class="board-body">{children}</div></>;
-const WOODEN = ['menu', 'history', 'stamps', 'book', 'feats'];
+const WOODEN = ['menu', 'history', 'stamps', 'book', 'feats', 'world'];
 const Flick = ({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: string }) => <button type="button" class="auto" role="switch" aria-checked={on} onClick={() => flip(!on)}>{children}<i /></button>;
 
 export function Dialog() {
@@ -79,6 +80,7 @@ export function Dialog() {
     {ui.dialog === 'pitch' && <Pitched close={close} />}
     {ui.dialog === 'history' && <Wood icon="chart" title={`${s.town} so far`} close={close}><History /></Wood>}
     {ui.dialog === 'feats' && <Wood icon="trophy" title="Achievements" close={close}><Achievements /></Wood>}
+    {ui.dialog === 'world' && <World close={close} />}
     {ui.dialog === 'menu' && <Wood icon="menu" title="Town menu" close={close}>
       <div class="ways"><button onClick={() => leave(() => set({ dialog: 'feats' }))}><Icon of="trophy" size={26} />Achievements</button><button onClick={() => leave(() => set({ dialog: 'history' }))}><Icon of="chart" size={26} />Stats and charts</button>
         <a href="./manual.html" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); leave(readManual); }}><Icon of="book" size={26} />Read the manual</a></div>

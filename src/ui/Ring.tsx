@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   CAMPAIGNS, COMBOS, CROPS, DAY, GOODS, LEVEL_PRICE, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, PAINTS,
-  addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, upgradeNews, upgradeQuote, upgradeTime,
+  addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, cropsFor, shipSize, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, upgradeNews, upgradeQuote, upgradeTime,
   type Good, type LineKind, type Structure,
 } from '../sim';
 import { PAINT, paintable, shirt } from './theme';
@@ -49,7 +49,7 @@ function Price({ x }: { x: Structure }) {
   </>;
 }
 function Crop({ x }: { x: Structure }) {
-  const s = st(), farm = x.farm!, mine = defOf(x).crops!.filter((g) => s.crops.includes(g));
+  const s = st(), farm = x.farm!, mine = cropsFor(s, defOf(x));
   return <>
     <div class={`crops ${mine.length > 6 ? 'many' : ''}`} role="group" aria-label="Crop">{mine.map((g) => <button key={g} aria-pressed={farm.crop === g} onClick={() => { if (farm.crop !== g) send({ type: 'setCrop', id: x.id, crop: g }); }}><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</button>)}</div>
     <p><b>{CROPS[farm.crop]!.note}.</b> {plural(farm.harvests, 'harvest')} so far.</p>
@@ -71,7 +71,7 @@ function Grow({ x }: { x: Structure }) {
   return <>
     <h3>What level {x.level + 1} adds</h3>
     <ul class="gains">
-      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.boats ? 'Another boat, and bigger catches' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${LINES[d.line.by].one}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
+      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.port ? `A ship that carries ${shipSize({ ...x, level: x.level + 1 })} goods instead of ${shipSize(x)}` : d.boats ? 'Another boat, and bigger catches' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${LINES[d.line.by].one}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
       {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%</li> : d.venue ? <li>Happier guests</li> : d.rooms ? <li>Rooms cost {Math.round(LEVEL_PRICE * 100)}% more a night</li> : null}
       {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
     </ul>
@@ -107,7 +107,7 @@ function Remove({ x }: { x: Structure }) {
 }
 function Look({ x }: { x: Structure }) {
   const s = st(), d = defOf(x), status = statusOf(s, x), homes = index(s).homes.get(x.id) ?? [], special = specialtyOf(d);
-  const looks = Math.round(appealAt(s, x.c, x.r)), combo = COMBOS.find((c) => c.id === comboOf(s, x)), stock = Object.entries(x.stock).filter(([, n]) => n >= 1) as [Good, number][];
+  const looks = Math.round(appealAt(s, x.c, x.r)), combo = COMBOS.find((c) => c.id === comboOf(s, x)), chips = (k: typeof x.stock) => Object.entries(k).filter(([, n]) => n >= 1) as [Good, number][], stock = chips(x.stock), crated = chips(x.crates ?? {});
   const [left, total] = isBuilt(x) ? [x.workLeft ?? 0, x.upgrading ? x.workTotal ?? 0 : 0] : [x.buildLeft, x.buildTotal], fair = d.fair ? nextFair(s.time) : null;
   return <>
     <p class={`status ${status.tone}`}>{x.upgrading ? upgradeNews(s, x) : status.long}</p>
@@ -124,6 +124,7 @@ function Look({ x }: { x: Structure }) {
     {d.venue && <Specials x={x} />}
     {homes.length > 0 && <div class="tokens">{homes.map((p) => <Token key={p.id} p={p} small />)}</div>}
     {stock.length > 0 && <div class="goods" aria-label="In stock">{stock.map(([g, n]) => <span key={g}><GoodPic of={g} size={22} />{Math.floor(n)} {GOODS[g].name}</span>)}</div>}
+    {crated.length > 0 && <div class="goods"><b>On the quay</b>{crated.map(([g, n]) => <span key={g}><GoodPic of={g} size={22} />{n} {GOODS[g].name}</span>)}</div>}
     {fair && <p><b>{fair.days ? `Next: ${fair.fair.name}.` : `${fair.fair.name}.`}</b> {fair.fair.text}</p>}
     {isBuilt(x) && d.line && <Section title={LINES[d.line.by].many}>
       {timesOf(x).map((t) => <Row key={t} label={clockText(t)}>{lineWait(s, x) ? 'Not running' : `about ${plural(ridersOf(s, x), 'visitor')}`}</Row>)}

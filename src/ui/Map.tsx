@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { oldTown, islandOf, districtLand, type GameState,
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, seaward, siteWait, index, landCost, wildAt, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, seasonAt, cellPos, isCamp, topLevel, COLS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, seaward, siteWait, index, landCost, wildAt, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
   rainbowNow,
 } from '../sim';
 import { Dish } from './dishes';
 import { Icon } from './icons';
 import { pride } from './vessels';
-import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, boatSpots, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
+import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, boatSpots, cargoShips, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -26,7 +26,7 @@ let view = { c0: 0, c1: COLS, r0: 0, r1: ROWS };
 const inView = (x: number, y: number) => x >= view.c0 && x <= view.c1 && y >= view.r0 && y <= view.r1;
 
 export function lakePicture(x: Structure) {
-  const s = ui.game.state, frozen = seasonOf(s.time) === 'winter';
+  const s = ui.game.state, frozen = seasonAt(s) === 'winter';
   const people = index(s).people.filter((p) => p.at === x.id && p.doing === 'visit').map((p) => lakeActivity(s, p));
   return lakeArt(Math.floor(s.time / 12), people, frozen);
 }
@@ -46,7 +46,7 @@ function Tile({ x }: { x: Structure }) {
   return (
     <button
       class={`tile l${Math.min(3, x.level)} ${st.tone} ${x.ruined ? 'ruined' : ''} ${lit ? 'lit' : ''} ${on ? 'on' : ''} ${watched ? 'watched' : ''} ${comboOf(s, x) ? 'combo' : ''}`}
-      style={{ ...spot(x.c, x.r), '--c': tileColor(x, seasonOf(s.time) === 'winter') }}
+      style={{ ...spot(x.c, x.r), '--c': tileColor(x, seasonAt(s) === 'winter') }}
       aria-label={`${x.name}${x.level > 1 ? `, level ${x.level}` : ''}: ${st.long}`} title={`${x.name}${isCamp(x) ? '' : `, level ${x.level}${x.level >= topLevel(x) ? ' (top level)' : ''}`}. ${st.long}`}
       onClick={() => pickPlace(x.id)}
     >
@@ -66,7 +66,7 @@ function Lot({ c, r }: { c: number; r: number }) {
   const on = sel?.kind === 'lot' && sel.c === c && sel.r === r;
   const at = spot(c, r);
   if (!own) {
-    const w = wildAt(s, c, r), buy = !!w || canBuyLand(s, c, r), kind = w ? `${w.kind} ${seasonOf(s.time) === 'winter' ? 'frozen' : ''}` : '', name = w?.name ?? 'Forest', pic = <pre aria-hidden="true">{w ? LAND_ART[w.kind][(c + r) % 2] : WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
+    const w = wildAt(s, c, r), buy = !!w || canBuyLand(s, c, r), kind = w ? `${w.kind} ${seasonAt(s) === 'winter' ? 'frozen' : ''}` : '', name = w?.name ?? 'Forest', pic = <pre aria-hidden="true">{w ? LAND_ART[w.kind][(c + r) % 2] : WILD[(c * 7 + r * 5 + 60) % WILD.length]}</pre>;
     if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
       <button class={`lot wild buy ${kind} ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} title={w?.name} aria-label={`${name} to ${w ? 'clear' : 'develop'}, column ${c + 1}, row ${r + 1}`}>
@@ -94,11 +94,11 @@ function Tract({ id }: { id: string }) {
 }
 /** The island the town stands on, the bridge to it, and a pier for each place that has one. */
 function Shore() {
-  const s = useUi().game.state, { gate, cols, rows } = islandOf(s), at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
+  const s = useUi().game.state, { gate, cols, rows, pier } = islandOf(s), at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
   return <>
-    <div class="bridge" style={at(gate.x - SEA, gate.y, SEA, ROAD)} />
+    <div class={pier ? 'pier' : 'bridge'} style={pier ? at(gate.x - 1.3, gate.y + ROAD / 4, 1.3, ROAD / 2) : at(gate.x - SEA, gate.y, SEA, ROAD)} />
     <div class="island" style={at(LAND.c0, LAND.r0, cols + ROAD, rows + ROAD)} />
-    {index(s).structures.map((x) => { const w = defOf(x).coast && isBuilt(x) ? seaward(s, x.c, x.r) : null, long = defOf(x).line ? 1.25 : 0.65;
+    {index(s).structures.map((x) => { const w = defOf(x).coast && isBuilt(x) ? seaward(s, x.c, x.r) : null, long = defOf(x).line || defOf(x).port ? 1.25 : 0.65;
       return w && <div key={x.id} class="pier" style={w.c ? at(x.c + (w.c > 0 ? 1 + ROAD : -long), x.r + 0.5, long, 0.14) : at(x.c + 0.5, x.r + (w.r > 0 ? 1 + ROAD : -long), 0.14, long)} />; })}
   </>;
 }
@@ -192,7 +192,7 @@ function drawVehicle(v: Vehicle) {
   q.el.classList.toggle('full', v.cargo > 0);
   place(q, v.pos, v.trip, 0.025, v.pace);
 }
-const CRAFT = { plane: '<=-o', train: '[o][o]', ship: '    _|||_\n  _|o o o|__\n  \\_______/', boat: '  |\\\n__|_\\\n\\___/' };
+const CRAFT = { plane: '<=-o', train: '[o][o]', ship: '    _|||_\n  _|o o o|__\n  \\_______/', cargo: '  _  ____ ____\n |o||____|____|\n \\____________/', boat: '  |\\\n__|_\\\n\\___/' };
 export function drawFrame() {
   if (ui.look === 'paper') return paper.draw();
   if (!layer) return;
@@ -209,6 +209,7 @@ export function drawFrame() {
   for (const x of index(s).structures) {
     const at = defOf(x).line && isBuilt(x) ? lineSpot(s, x, minuteOf(s.time) + ui.alpha) : null, y = x.r + 0.5;
     if (at) place(sprite(`l${x.id}`, `scene ${at.kind}`, CRAFT[at.kind]), { x: x.c + 0.5 + at.x / 10, y: at.kind === 'ship' ? y + at.z / 10 : y - (at.kind === 'plane' ? at.y / 20 : 0.1) }, null, 0);
+    if (defOf(x).port && isBuilt(x)) for (const q of cargoShips(s, x, s.time + ui.alpha)) place(sprite(`g${x.id}:${q.from}`, 'scene ship', CRAFT.cargo), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0);
     if (defOf(x).boats && isBuilt(x)) boatSpots(s, x).forEach((q, i) => place(sprite(`b${x.id}:${i}`, 'scene boat', CRAFT.boat), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0));
   }
   if (frameNo % 30 === 0) follow();
@@ -344,7 +345,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   }
   const night = nightness(s.time);
   return (
-    <div class={`viewport ${seasonOf(s.time)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
+    <div class={`viewport ${seasonAt(s)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
       <div class={`map ${s.weather} ${night > 0.45 ? 'night' : ''} ${u < 62 ? 'far' : ''} ${ui.layer ? 'layered' : ''}`}
         style={{ '--u': `${u}px`, width: `${(b.c1 - b.c0 + ROAD + SEA * 2) * u}px`, height: `${(b.r1 - b.r0 + ROAD + SEA * 2) * u}px` }}>
         <Shore />
@@ -390,5 +391,5 @@ export function Stage() {
     const x = sel.kind === 'structure' ? s.structures[sel.id] : sel.kind === 'lot' ? sel : undefined, at = x ? { x: x.c + 0.5, y: x.r + 0.5 } : sel.kind === 'person' ? s.people[sel.id]?.pos : undefined;
     if (at) { const t = setTimeout(() => lookAt(at), 60); return () => clearTimeout(t); }
   }, [key]);
-  return <div class={`stage ${ui.veil ? 'veiled' : ''}`} inert={!!ui.title}>{ui.look === 'paper' ? <PaperMap /> : <TownMap key={`${ui.title ? 'title' : ''}${ui.behind}`} zoom={zoom} setZoom={setZoom} />}</div>;
+  return <div class={`stage ${ui.veil ? 'veiled' : ''}`} inert={!!ui.title}>{ui.look === 'paper' ? <PaperMap /> : <TownMap key={`${ui.title ? 'title' : ''}${ui.behind}${ui.game.at}`} zoom={zoom} setZoom={setZoom} />}</div>;
 }

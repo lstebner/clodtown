@@ -13,13 +13,14 @@ import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf } from './util';
+import { cell, cellPos, clamp, cropsFor, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf } from './util';
 import { clearWild, layLand, wildAt } from './wild';
+import { islandsForSale, learnClimate, lend, meetKin, packWorld, sail, townsOf, unpackWorld, welcome } from './world';
 
-export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled', island = 'home'): GameState {
+export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled', island = 'home', time = 7 * 60): GameState {
   const { start: first, districts } = ISLANDS[island], s: GameState = {
-    version: SAVE_VERSION, seed, rng: seed | 0, nextId: 1, rev: 0, town, time: 7 * 60, cash: START_CASH,
-    weather: 'clear', weatherUntil: 7 * 60 + 600, rainedUntil: 0,
+    version: SAVE_VERSION, seed, rng: seed | 0, nextId: 1, rev: 0, town, time, cash: START_CASH,
+    weather: 'clear', weatherUntil: time + 600, rainedUntil: 0,
     ...(island !== 'home' && { island }), districts: districts.filter((d) => !d.needs.length).map((d) => d.id),
     owned: Array.from({ length: WORLD.cols * WORLD.rows }, (_, i) => {
       const { c, r } = cellPos(i);
@@ -32,7 +33,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
     streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, bank: newBank(),
     stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0, earned: 0, spent: 0, goods: 0 },
-    counted: { cash: 0, goods: 0 }, best: null, asked: [], achieved: {}, touched: 7 * 60,
+    counted: { cash: dayOf(time), goods: dayOf(time) }, best: null, asked: [], achieved: {}, touched: time,
   };
   s.streets = nameRoads(s); s.wild = layLand(s);
   // Both openings are shown around. A head start only means that some of it is done.
@@ -80,7 +81,12 @@ function split(s: GameState, full: number, site?: Structure): Quote {
   return { cost: cash + buyCost, cash, lumber, own, buy, buyCost, wait };
 }
 /** Why another of these can't be built, or null if it can. */
-export const buildWait = (s: GameState, def: string) => (STRUCTURES[def].only && index(s).structures.some((x) => x.def === def) ? `A town can only have one ${STRUCTURES[def].name.toLowerCase()}.` : null);
+export function buildWait(s: GameState, def: string): string | null {
+  const d = STRUCTURES[def], name = d.name.toLowerCase();
+  if (d.only && index(s).structures.some((x) => x.def === def)) return `A town can only have one ${name}.`;
+  if (d.climate && d.climate !== islandOf(s).climate) return `A ${name} only works in the tropics.`;
+  return d.crops && !cropsFor(s, d).length ? `It's too warm here for a ${name}.` : null;
+}
 /** Why a building can't go on a particular block, or null if it can. */
 export const siteWait = (s: GameState, def: string, c: number, r: number) => (STRUCTURES[def].coast && !onCoast(s, c, r) ? `A ${STRUCTURES[def].name.toLowerCase()} has to be by the sea.` : null);
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
@@ -234,6 +240,7 @@ export function apply(s: GameState, cmd: Command): Result {
     }
     case 'setCrop': {
       if (!x?.farm || !CROPS[cmd.crop] || !defOf(x).crops!.includes(cmd.crop) || !s.crops.includes(cmd.crop)) return no("That farm can't grow this.");
+      if (!cropsFor(s, defOf(x)).includes(cmd.crop)) return no(CROPS[cmd.crop]!.climate ? `${GOODS[cmd.crop].name[0].toUpperCase()}${GOODS[cmd.crop].name.slice(1)} only grow in the tropics.` : "It's too warm here for that.");
       if (x.farm.crop === cmd.crop) return OK;
       // Per the design doc, changing crops destroys what is in progress. The barn is cleared too.
       delete x.stock[x.farm.crop];
@@ -348,6 +355,8 @@ export function apply(s: GameState, cmd: Command): Result {
     }
     case 'openLine': case 'buildStop': case 'joinLine': case 'leaveLine': case 'demolishStop': case 'closeLine': case 'renameLine': case 'setCars': case 'setLoop': case 'setFare':
       return applyTransit(s, cmd, (cost) => short(s, cost));
+    case 'setShipIn': { const n = clamp(Math.round(cmd.qty), 0, 999), all = { ...s.shipIn, [cmd.good]: n }; if (!n) delete all[cmd.good]; s.shipIn = Object.keys(all).length ? all : undefined; return OK; }
+    case 'buyIsland': case 'goTo': return no('That is for the whole world.');
     case 'acceptOrder': { const o = s.orders.find((q) => q.id === cmd.id); if (!o) return no('That order has expired.'); o.accepted = true; return OK; }
     case 'declineOrder': s.orders = s.orders.filter((q) => q.id !== cmd.id); return OK;
   }
@@ -522,22 +531,73 @@ function migrate14(s: GameState) {
   for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
 }
 
+/** Version 16 added pineapples and coconuts, and worlds with more than one town. A town on its own is saved as it always was. */
+function migrate15(s: GameState) {
+  s.version = 16;
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
-  constructor(public state: GameState = createState()) {}
+  constructor(/** The town everything began with. It holds the others. */ public first: GameState = createState()) { unpackWorld(first); }
+  /** The town the player is looking at. */
+  get state(): GameState { return this.towns[this.at] ?? this.first; }
+  get at() { return this.first.world?.at ?? 0; }
+  get towns() { return townsOf(this.first); }
   on(fn: Emit) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit = (e: SimEvent) => { for (const fn of this.listeners) fn(e); };
-  step(n = 1) { for (let i = 0; i < n; i++) tick(this.state, this.emit); }
+  /** What happens in a town the player isn't looking at. Nothing there can be drawn, and only what matters is worth a word. */
+  private emitFor(s: GameState): Emit {
+    if (s === this.state) return this.emit;
+    return (e) => { if (e.type === 'level' || e.type === 'achievement') this.emit(e); else if (e.type === 'toast' && e.mood === 'bad') this.emit({ ...e, from: s.town }); };
+  }
+  step(n = 1) {
+    if (!this.first.world) { for (let i = 0; i < n; i++) tick(this.first, this.emit); return; }
+    const towns = this.towns, emits = towns.map((s) => this.emitFor(s)), last = towns[towns.length - 1];
+    for (let i = 0; i < n; i++) {
+      // Just before trucks are told what to fetch.
+      if ((this.first.time + 1) % 5 === 0) meetKin(towns);
+      // What they share is handed from one to the next, so a dollar spent in one is gone in all of them.
+      towns.forEach((s, k) => { if (k) lend(towns[k - 1], s); tick(s, emits[k]); });
+      for (const s of towns) lend(last, s);
+      if (this.first.time % 5 === 0) sail(towns, emits);
+    }
+  }
+  private buyIsland(id: string, name: string): Result {
+    const s = this.state, q = ISLANDS[id], first = this.first;
+    if (!q?.price || !islandsForSale(first).some((o) => o.id === id)) return no("That island isn't for sale.");
+    if (s.cash < q.price) return short(s, q.price);
+    earn(s, -q.price); lend(s, first);
+    const isle = createState((Math.imul(first.seed, 31) + 7919 * this.towns.length) | 0, name.trim().slice(0, 24) || q.name, 'fresh', id, s.time);
+    // They have done this before, so nobody needs showing around.
+    // Packs are shared, so no two islands may give out the same number.
+    isle.nextId += this.towns.length * 1e7;
+    isle.guide = undefined; isle.quick = undefined; isle.waitLumber = first.waitLumber; isle.log = [];
+    learnClimate(first, id); lend(first, isle); welcome(isle);
+    (first.world ??= { at: 0, isles: [] }).isles.push(isle);
+    first.world.at = first.world.isles.length;
+    return { ok: true, id: first.world.at };
+  }
   dispatch(cmd: Command): Result {
-    const r = apply(this.state, cmd);
+    const s = this.state;
+    if (cmd.type === 'goTo') {
+      if (!this.towns[cmd.town]) return no('There is no such town.');
+      if (this.first.world) this.first.world.at = cmd.town;
+      return OK;
+    }
+    const r = cmd.type === 'buyIsland' ? this.buyIsland(cmd.island, cmd.name) : apply(s, cmd);
     // Listening to the guide changes nothing in town.
-    if (r.ok && cmd.type !== 'heardGuide' && cmd.type !== 'meet') this.state.touched = this.state.time;
-    this.state.rev++;
+    for (const q of this.towns) {
+      lend(cmd.type === 'buyIsland' ? this.first : s, q);
+      if (r.ok && cmd.type !== 'heardGuide' && cmd.type !== 'meet') q.touched = q.time;
+      q.rev++;
+    }
+    meetKin(this.towns);
     noteGuide(this.state);
     return r;
   }
-  save() { return JSON.stringify(this.state); }
+  save() { return JSON.stringify(packWorld(this.first)); }
   static load(json: string): Game | null {
     try {
       const s = JSON.parse(json) as GameState, hadLevels = s?.version > 2;
@@ -555,6 +615,7 @@ export class Game {
       if (s?.version === 12) migrate12(s);
       if (s?.version === 13) migrate13(s);
       if (s?.version === 14) migrate14(s);
+      if (s?.version === 15) migrate15(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

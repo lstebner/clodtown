@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME } from './brand';
 import { startOffline } from './app';
 import { SPEEDS, cell, districtState, guideShows } from '../sim';
@@ -38,6 +38,8 @@ function App() {
   useEffect(() => { const f = () => again((n) => n + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   // The camera comes in from wherever the title screen left it.
   useEffect(() => { if (!u.title) paper.open(); }, [u.title]);
+  // Another island has nothing to do with where the camera was on the last one.
+  const at = useRef(u.game.at); useEffect(() => { if (at.current !== u.game.at && !u.title) paper.land(); at.current = u.game.at; }, [u.game.at, u.title]);
   const title = u.title ?? u.leaving;
   if (u.title) return <div class="game"><Stage key="map" /><TitleScreen key="title" /></div>;
   return <div class={`game ${title ? 'arriving' : ''} ${u.hand ? 'dealing' : ''} ${busy ? 'busy' : ''} ${u.board ? 'reading' : ''} ${u.placing ? 'laying' : ''} ${ringed ? 'ringed' : ''}`}>

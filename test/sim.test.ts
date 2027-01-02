@@ -491,7 +491,7 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   s.cash = 1e8; s.level = 40; s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.slice(); s.rev++;
   s.districts = DISTRICTS.map((d) => d.id); s.owned = s.owned.map(() => true); s.rev++;
   // A quarter of the blocks are big housing; the rest cycle through everything else.
-  const rest = STRUCTURE_LIST.filter((d) => !d.beds), shore: string[] = []; let next = 0;
+  const rest = STRUCTURE_LIST.filter((d) => !d.beds && !d.climate), shore: string[] = []; let next = 0;
   // Whatever needs the sea waits for the next block that has some.
   const turn = (c: number, r: number): string => { if (onCoast(s, c, r) && shore.length) return shore.shift()!; const d = rest[next++ % rest.length]; if (!d.coast || onCoast(s, c, r)) return d.id; shore.push(d.id); return turn(c, r); };
   s.owned.forEach((_, i) => {

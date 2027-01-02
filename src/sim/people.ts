@@ -8,7 +8,7 @@ import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visit
 import type { Category, Emit, GameState, Good, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
-  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf } from './util';
+  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonAt, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf } from './util';
 
 /** Nobody misses these until the town can build them. */
 const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza']);
@@ -349,7 +349,7 @@ function serve(s: GameState, p: Person, x: Structure, emit: Emit): boolean {
 }
 /** What someone does at a lake depends on the season, the weather and the person. */
 export function lakeActivity(s: GameState, p: Person): 'swim' | 'fish' | 'skate' {
-  const season = seasonOf(s.time);
+  const season = seasonAt(s);
   if (season === 'winter') return 'skate';
   const warm = season === 'summer' ? s.weather !== 'rain' : s.weather === 'clear' && season === 'spring';
   return warm && (p.id + dayOf(s.time)) % 3 ? 'swim' : 'fish';
@@ -506,7 +506,7 @@ export function expectedVisitors(s: GameState): number {
   const venues = index(s).venues.reduce((n, x) => n + (!isUsable(x) || offSeason(s, x) || (defOf(x).fair && !fairOn(s.time)) ? 0 : isTop(x) && !defOf(x).outdoor && defOf(x).category === 'entertainment' ? 3 : 1), 0);
   let n = 5 + (s.rating / 100) * (8 + venues * 7);
   n += (s.rating / 100) * 7 * index(s).structures.reduce((k, x) => k + (x.def === 'statue' && isTop(x) && isUsable(x) ? 1 : 0), 0);
-  n *= pull(s) * classicPull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonOf(s.time)];
+  n *= pull(s) * classicPull(s) * mod(s, 'arrivals') * { spring: 1.05, summer: 1.2, autumn: 1, winter: 0.85 }[seasonAt(s)];
   n *= { clear: 1.1, cloudy: 1, fog: 0.9, rain: 0.7, storm: 0.35, snow: 0.8 }[s.weather];
   if ((s.reviewUntil ?? 0) > s.time) n *= 1.4;
   return s.festivalUntil > s.time ? n * 2.2 : n;

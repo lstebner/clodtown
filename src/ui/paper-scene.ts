@@ -1,15 +1,15 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
 import { onCoast, islandOf, districtLand,
-  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, powerShare, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, inMap, index, isBuilt, isDeveloped, seaward, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
+  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, powerShare, defOf, cargoOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, inMap, index, isBuilt, isDeveloped, seaward, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonAt, statusOf, sunOf, townBounds, wildAt, type Landform,
   clamp, lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 type Scene } from '../sim';
 import { isPaused, ui } from './store';
-import { ARC, arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, boatTrip, boatsAt, lineSpot, offshore, nightAmount, roadLabels, type RoadLabel } from './theme';
+import { ARC, arrowsAlong, dashesAlong, LINE_COLOURS, flamesOf, GOOD_COLOR, PAINT, SHIRTS, shirtNo, goalShout, isLit, boatTrip, boatsAt, cargoShips, lineSpot, offshore, nightAmount, roadLabels, type RoadLabel } from './theme';
 import { NOTABLE_IDS } from './notables';
 import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms, type Folded, type Materials } from './paper-kit';
 import { foldLake, foldMountain } from './paper-land';
-import { SEA, foldBoat, foldBridge, foldCoast, foldPier, foldShip, foldWaves } from './paper-sea';
+import { SEA, foldBoat, foldBridge, foldCoast, foldFerry, foldFreighter, foldLanding, foldPier, foldShip, foldWaves } from './paper-sea';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { pride } from './vessels';
 import { KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
@@ -37,7 +37,7 @@ interface Entry { x: Structure; key: string; /** The folded model it uses. */ mo
 interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string; /** How far a cut-out is turned to the camera. It is 1, except while it turns over. */ flip?: number }
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
-const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
+const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonAt(s)) : 0);
 export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | { kind: 'corner'; x: number; y: number } | { kind: 'blimp' } | null;
 
 /** A porthole: where its picture goes, and what it is pointed at. `high` and `wide` are in the same units as the town. */
@@ -141,7 +141,7 @@ export class PaperScene {
   private drawFog(s: GameState, n: number, dt: number, r: number) {
     const want = s.weather === 'fog' ? 1 : 0;
     // A town that opens in fog starts out in it.
-    this.foggy = this.fogFor === ui.game ? this.foggy + (want - this.foggy) * Math.min(1, dt * 0.5) : want; this.fogFor = ui.game;
+    this.foggy = this.fogFor === s ? this.foggy + (want - this.foggy) * Math.min(1, dt * 0.5) : want; this.fogFor = s;
     const k = this.foggy, d = this.camera.position.distanceTo(PaperScene.v1.set(this.view.x, 0, this.view.z)), on = k > 0.01;
     this.fog.near = on ? d * (0.72 + (1 - k) * 0.9) : 1e5; this.fog.far = on ? this.fog.near + d * 0.72 : 2e5; this.fog.color.set('#dde6ea').lerp(PaperScene.c1.set('#39456b'), n);
     if (on && !this.wisps.length) this.wisps = this.makeWisps();
@@ -198,7 +198,7 @@ export class PaperScene {
   // ---- the ground, folded again only when land or buildings change
   /** Trees, rocks and fallen logs on a block nobody has developed. The same block always looks the same, and keeps clear of any road beside it. */
   private woods(m: Model, s: GameState, c: number, r: number, thick: number) {
-    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll;
+    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, hot = islandOf(s).climate === 'tropical';
     const road = { w: hasAvenue(s, c, r), e: hasAvenue(s, c + 1, r), n: hasStreet(s, c, r), s: hasStreet(s, c, r + 1) };
     for (let i = 0; i < thick + 2; i++) {
       const u = roll() * PITCH, v = roll() * PITCH, k = roll(), size = roll(), near = 2.3, x = c * PITCH + u, z = r * PITCH + v;
@@ -215,12 +215,13 @@ export class PaperScene {
         if (k < 0.65) m.cyl(x, -0.12, z, 0.25 + size * 0.3, 0.5 + size * 0.45, 0.4 + size * 0.5, size < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }).cyl(x + 0.75, -0.12, z + 0.3, 0.14, 0.32, 0.3, '#c3bdb2', { seg: 5 });
         else m.cyl(x, 0.1, z, 0.22, 0.24, 1.7, C.wood, turn < 0.5 ? { rx: Math.PI / 2, seg: 7 } : { rz: Math.PI / 2, seg: 7 });
       } else if (k < 0.12 || high < 1.6) m.cut('bush', x, -0.1, z, 0.9);
+      else if (hot) m.palm(x, z, high * 1.08, -0.1);
       else m.tree(x, z, high, k < 0.5 ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
     }
     m.roll = keep;
   }
   private groundOf(s: GameState, id: string) {
-    const d = islandOf(s).districts.find((q) => q.id === id)!, m = new Model(this.m.sheet), grid = index(s).grid, open = s.districts.includes(id), season = seasonOf(s.time);
+    const d = islandOf(s).districts.find((q) => q.id === id)!, m = new Model(this.m.sheet), grid = index(s).grid, open = s.districts.includes(id), season = seasonAt(s);
     const { c0, c1, r0, r1, cols, rows, x: mx, y: my } = districtLand(s, d);
     m.box(mx * PITCH, -0.55, my * PITCH, cols * PITCH, 0.45, rows * PITCH, open ? WILD[season] : DEEP[season], { plain: true });
     for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
@@ -264,7 +265,7 @@ export class PaperScene {
   }
   private drop(g: T.Object3D, dispose: boolean) { g.removeFromParent(); if (dispose) g.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
   private syncGround(s: GameState) {
-    const season = seasonOf(s.time), was = this.owned;
+    const season = seasonAt(s), was = this.owned;
     const isle = islandOf(s);
     for (const [id, q] of this.districts) if (!isle.districts.some((d) => d.id === id)) { this.drop(q.group, true); this.districts.delete(id); }
     for (const d of isle.districts) {
@@ -306,8 +307,8 @@ export class PaperScene {
   /** Everything around the town, folded again only with the seasons, or when the town reaches another part of the coast: the board, the beach, the sea, the bridge and the hills beyond. */
   private makeLand(s: GameState) {
     for (const q of [...this.land.children]) this.drop(q, true);
-    const season = seasonOf(s.time), q = islandOf(s), x0 = q.c0 * PITCH, x1 = (q.c0 + q.cols) * PITCH, z0 = q.r0 * PITCH, e = SEA.wide * PITCH, m = new Model(this.m.sheet);
-    foldCoast(m, s, (open) => (open ? WILD : DEEP)[season]); foldBridge(m, s);
+    const season = seasonAt(s), q = islandOf(s), x0 = q.c0 * PITCH, x1 = (q.c0 + q.cols) * PITCH, z0 = q.r0 * PITCH, e = SEA.wide * PITCH, m = new Model(this.m.sheet);
+    foldCoast(m, s, (open) => (open ? WILD : DEEP)[season]); if (q.pier) foldLanding(m, s); else foldBridge(m, s);
     const f = m.done(); this.mesh(f.card, this.m.lit, this.land); this.mesh(f.cut, this.m.cut, this.land);
     this.waves = [0, 1].map((i) => { const q = new Model(this.m.sheet); foldWaves(q, s, i); return this.mesh(q.done().card, this.m.card, this.land, false)!; });
     this.makeBackdrop(x0 - e, x1 + e, z0 - e);
@@ -350,23 +351,23 @@ export class PaperScene {
   /** A few times a second: brings every building in line with the game. */
   sync() {
     const s = ui.game.state;
-    if (this.game !== ui.game) { this.game = ui.game; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = this.owned = ''; }
+    if (this.game !== s) { this.game = s; for (const e of this.entries.values()) this.drop(e.group, false); this.entries.clear(); this.clearMovers(); this.townKey = this.owned = ''; }
     this.syncGround(s); this.syncStops(s); this.syncLines(s);
-    const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size;
+    const waiting = new Set(crews(s).waiting.map((x) => x.id)), fresh = !this.entries.size, hot = islandOf(s).climate === 'tropical';
     for (const x of index(s).structures) {
       const stage = isBuilt(x) ? '' : x.lumberDue ? 'waiting' : waiting.has(x.id) ? 'ready' : 'working', st = statusOf(s, x), scaffold = isBuilt(x) && ((x.upgrading && x.begun) || x.repairLeft > 0);
       const lit = isLit(s, x, st.tone), rows = x.farm && !stage ? rowsOf(x.def, x.farm) : null, combo = !stage && !!comboOf(s, x), made = stage || scaffold || x.ruined ? undefined : pride(s, x), idea = s.ideas?.project?.at === x.id;
       const key = [x.def, x.level, stage, scaffold, lit, x.farm?.crop, rows, flamesOf(x), x.ruined, x.trash > 50, combo, made && `${made.id}${made.classic ? '*' : ''}`, idea, variantOf(s, x), coatKey(x.paint)].join('|'), old = this.entries.get(x.id);
       if (old?.key === key) continue;
-      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh && !ui.title ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
+      const v = variantOf(s, x), model = `b${x.def}:${x.level}:${v}${coatKey(x.paint)}${x.ruined ? '~burnt' : ''}${hot ? '~hot' : ''}`, e: Entry = { x, key, model, group: new T.Group(), body: null, top: 1, box: new T.Box3(), up: old ? (old.site !== (stage === 'working') || old.x.level !== x.level || old.key.split('|')[2] !== stage ? 0.05 : old.up) : fresh && !ui.title ? 1 : 0.05, speed: 0, site: stage === 'working', flames: [], fx: [] };
       if (old && !stage && old.key.split('|')[1] !== String(x.level)) e.up = 0.35;
-      const f = this.fold(model, (m) => foldStructure(m, x.def, x.level, v), v + 11, { ...dyeOf(x.paint), burnt: x.ruined });
+      const f = this.fold(model, (m) => { m.hot = hot; foldStructure(m, x.def, x.level, v); }, v + 11, { ...dyeOf(x.paint), burnt: x.ruined });
       if (!stage || stage === 'working') { e.body = this.mesh(f.card, stage ? this.m.blank : lit ? this.m.lit : this.m.card, e.group); if (!stage) this.mesh(f.cut, lit ? this.m.cutLit : this.m.cut, e.group); e.top = f.top; }
       if (stage || scaffold) { const h = stage === 'working' || scaffold ? Math.round(f.top) : 0; this.mesh(this.fold(`s${stage || 'working'}${h}`, (m) => foldSite(m, (stage || 'working') as 'waiting', h)).card, this.m.card, e.group); if (!e.body) e.top = 1; }
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
       if (x.fire > 0 || x.ruined) this.ignite(e, flamesOf(x));
       if (defOf(x).coast && !stage) {
-        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, x.def === 'cruise' ? 'cruise' : 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(s, x, 1, 0).turn;
+        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, x.def as 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(s, x, 1, 0).turn;
       }
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
@@ -614,6 +615,21 @@ export class PaperScene {
       if (k === 'ship') { q.mesh.position.y = SEA.y + Math.sin(uniforms.uTime.value * 0.6) * 0.04; q.mesh.scale.y = Math.max(0.01, at.up ?? 1); }
     }
   }
+  /** Cargo ships, each in its own town's colour, and the ferry that waits where people come ashore. */
+  private drawCargo(s: GameState) {
+    const t = uniforms.uTime.value, now = s.time + ui.alpha, isle = islandOf(s), me = s.kin?.me ?? 0;
+    for (const { x } of this.entries.values()) {
+      if (!defOf(x).port || !isBuilt(x) || !s.structures[x.id]) continue;
+      for (const at of cargoShips(s, x, now)) {
+        const v = at.from < 0 ? x.ship : s.kin!.calls.find((q) => q.from === at.from)?.ship, boxes = Math.min(16, Math.ceil((v ? cargoOf(v) : 0) / 8)), who = at.from < 0 ? me : at.from, key = `g${x.id}:${at.from}:${boxes}`, q = this.mover(key);
+        q.mesh ??= this.mesh(this.fold(`freighter${who % 3}:${boxes}`, (m) => foldFreighter(m, [C.navy, C.teal, C.plum][who % 3], boxes)).card, this.m.lit, this.scene)!;
+        q.mesh.position.set((x.c + 0.5) * PITCH + at.x, SEA.y + Math.sin(t * 0.6 + at.from) * 0.04, (x.r + 0.5) * PITCH + at.z); q.mesh.rotation.set(0, at.turn, 0); q.mesh.scale.set(1, Math.max(0.01, at.up ?? 1), 1);
+      }
+    }
+    if (!isle.pier) return;
+    const q = this.mover('ferry'); q.mesh ??= this.mesh(this.fold('ferry', (m) => foldFerry(m)).card, this.m.lit, this.scene)!;
+    q.mesh.position.set(isle.c0 * PITCH - 16.5, SEA.y + 0.1 + Math.sin(t * 1.1) * 0.05, isle.gate.y * PITCH); q.mesh.rotation.set(0, 0, Math.sin(t * 1.3) * 0.025);
+  }
   /** Boats follow the work that has been done. If it stops, they still go home the long way, so that they never cut across a pier. */
   private drawBoats(s: GameState, dt: number) {
     const t = uniforms.uTime.value, k = 1 - Math.exp(-dt * (1.1 + ui.speed * 1.6));
@@ -674,7 +690,7 @@ export class PaperScene {
 
   // ---- light and weather
   private light(s: GameState, dt: number) {
-    const n = nightAmount(s.time), dusk = Math.max(0, 1 - Math.abs(2 * n - 1)) ** 0.7, u = uniforms, season = seasonOf(s.time), dim = SUNLIGHT[s.weather] + (1 - SUNLIGHT[s.weather]) * n * 0.6;
+    const n = nightAmount(s.time), dusk = Math.max(0, 1 - Math.abs(2 * n - 1)) ** 0.7, u = uniforms, season = seasonAt(s), dim = SUNLIGHT[s.weather] + (1 - SUNLIGHT[s.weather]) * n * 0.6;
     const mix = (k: 'back' | 'sun' | 'sky' | 'ground', out: T.Color) => out.set(LIGHTS.day[k]).lerp(PaperScene.c1.set(LIGHTS.night[k]), n).lerp(PaperScene.c1.set(LIGHTS.dusk[k]), dusk * 0.8), num = (k: 'power' | 'fill') => { const a = LIGHTS.day[k] * (1 - n) + LIGHTS.night[k] * n; return a + (LIGHTS.dusk[k] - a) * dusk * 0.8; };
     mix('sun', this.sun.color); mix('sky', this.sky.color); mix('ground', this.sky.groundColor);
     this.sun.intensity = num('power') * dim; this.sky.intensity = num('fill') * (0.88 + dim * 0.12) * (season === 'winter' && n < 0.5 ? 0.92 : 1);
@@ -797,7 +813,7 @@ export class PaperScene {
     for (const q of this.districts.values()) if (q.hills) q.hills.scale.y = this.low;
     for (const q of this.felled) { q.up -= dt * 2.6; q.mesh.scale.y = Math.max(0.01, q.up); if (q.up <= 0) this.drop(q.mesh, true); }
     this.felled = this.felled.filter((q) => q.up > 0);
-    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawBoats(s, dt); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.flyBlimp(s, now, dt); this.highlight(s); this.light(s, dt);
+    this.drawPeople(s, ease, now); this.drawVehicles(s, ease); this.drawCars(s, ease); this.drawFires(s, now); this.drawLines(s); this.drawBoats(s, dt); this.drawCargo(s); this.drawRotors(s, now); this.drawScenes(s, ease, now); this.flyBlimp(s, now, dt); this.highlight(s); this.light(s, dt);
     for (const [k, q] of this.movers) if (q.seen !== this.frameNo) { q.mesh?.removeFromParent(); this.movers.delete(k); }
     if (this.frameNo % QUALITY[this.quality].every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.film(); this.render();

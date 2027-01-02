@@ -1,6 +1,7 @@
 /** What comes later in the game. Each page stays sealed until one of the reader's towns knows about it, or the reader can't wait. */
-import { CAMPAIGNS, CAMPAIGN_TOWN, CLEAN_WATER, COMBOS, COMBO_BONUS, DAYS_PER_MONTH, FAIRS, IDEAS, LEVEL_SIZE, LIFT_DAYS, MAX_LEVEL, PITCH, PLAN, RIDE, STRUCTURES, STRUCTURE_LIST, TRANSIT, clockText, specialtyOf } from '../sim';
+import { CROPS, GOODS, ISLANDS, SHIP, growsIn, type Good, CAMPAIGNS, CAMPAIGN_TOWN, CLEAN_WATER, COMBOS, COMBO_BONUS, DAYS_PER_MONTH, FAIRS, IDEAS, LEVEL_SIZE, LIFT_DAYS, MAX_LEVEL, PITCH, PLAN, RIDE, STRUCTURES, STRUCTURE_LIST, TRANSIT, clockText, specialtyOf } from '../sim';
 import type { ComponentChildren } from 'preact';
+import { GoodPic } from '../ui/goods';
 import { H, Pic, Seal, Steps, Table, Tip, cap, gameTime, list, money, more, num, word, type PageDef } from './kit';
 import { allBroken, breakAll, sealAll, useSeals, type Known } from './seals';
 
@@ -154,6 +155,53 @@ const Pairs = () => <>
   <p>Each shop has room for {word(IDEAS.perShop)} inventions, which sell for {more(IDEAS.price)} more than usual. A new one gets {word(IDEAS.trial)} days to catch on. If nobody orders it, off it goes.</p>
 </>;
 
+const ISLE = ISLANDS.tropical;
+const Isles = () => <>
+  <p class="lead">So that's what was past the bridge.</p>
+  <p>Once your town is doing well, a <b>little boat</b> turns up under the zoom buttons. It opens the sea chart. Every island is on there, with its town drawn in miniature. Pick one and you're there.</p>
+  <H>Buying one</H>
+  <p>{ISLE.name} costs <b>{money(ISLE.price!)}</b>. That's a lot of sandwiches, so save up, or sweet-talk the bank. For the money you get a pier, {word((ISLE.start.c1 - ISLE.start.c0 + 1) * (ISLE.start.r1 - ISLE.start.r0 + 1))} blocks ready to build on, four more founders and a town to name.</p>
+  <H>Small, and all yours</H>
+  <p>There are {ISLE.cols * ISLE.rows} blocks in all and no districts to buy. Clear the palms one block at a time, like anywhere else. With so little room, what you leave out matters as much as what you put in.</p>
+  <H>Meanwhile, back home</H>
+  <p>Every town carries on while you're away. People work, shops sell and fires start, whichever island you're looking at. If something goes wrong on another one, a message tells you where.</p>
+  <Tip><p>Nothing crosses the water by itself. Your new town needs its own {S.fire.name}, its own {S.warehouse.name} and its own place to get dinner.</p></Tip>
+</>;
+const Share = () => <>
+  <p>Your islands are one family, with one purse. They just don't live together.</p>
+  <H>What belongs to everyone</H>
+  <ul class="dots"><li><b>Money</b>, and anything you owe the bank.</li><li><b>Your level</b>, and the XP each town earns towards it.</li><li><b>Blueprints and perk cards.</b> Learn it once, build it anywhere.</li><li><b>Goals, achievements and combos</b> you've found.</li><li><b>Prices.</b> Flood the market from one island and it's flooded for all of them.</li></ul>
+  <H>What each town has to itself</H>
+  <ul class="dots"><li><b>People.</b> Nobody commutes by rowing boat.</li><li><b>Trucks, and what's in the warehouse.</b></li><li><b>The rating</b>, and the visitors it brings in.</li><li><b>Orders</b> from other towns.</li><li><b>Weather.</b> It can pour on one and shine on the other.</li><li><b>Ideas.</b> What gets invented on an island stays on its menus.</li></ul>
+  <H>One save for the lot</H>
+  <p>All your islands are kept together in one slot. Export it and they all come along.</p>
+</>;
+const Tropics = () => { const all = (Object.keys(CROPS) as Good[]).filter((g) => growsIn(g, 'tropical')), only = all.filter((g) => CROPS[g]!.climate === 'tropical'); return <>
+  <p>It's summer on {ISLE.name}. It was summer yesterday, too. There's no winter, so nothing outdoors ever has to shut, and fields grow all year.</p>
+  <H>What grows there</H>
+  <p><b>{cap(list(only.map((g) => GOODS[g].name)))}</b> grow there and nowhere else. {cap(list(all.filter((g) => !only.includes(g)).map((g) => GOODS[g].name)))} are happy in the heat as well. Everything else wants a bit of frost now and then.</p>
+  <Table cls="small crops" head={['Fruit', 'Sells for', 'Goes into']} rows={only.map((g) => [<span class="good-name"><GoodPic of={g} size={24} />{cap(GOODS[g].name)}</span>, money(GOODS[g].price), 'Juice, desserts and fruit stands, on any island'])} />
+  <H>Huts on stilts</H>
+  <div class="aside"><Pic def="resort" /><p>A {S.resort.name} has {S.resort.rooms} rooms at {money(S.resort.roomPrice!)} a night, right over the water. Word gets round, so it also brings {list(S.resort.landmark!.map((k) => more(k)))} more visitors at levels one, two and three. It needs a block by the sea, and you can only have one.</p></div>
+  <Tip><p>Rain in the tropics is short and loud. Your crops love it. The ferry doesn't mind either.</p></Tip>
+</>; };
+const Cargo = () => <>
+  <p>Goods stay on the island they were made on, unless you put them on a ship.</p>
+  <div class="aside"><Pic def="port" /><p>Build a {S.port.name} on <b>both</b> islands. Each costs {money(S.port.cost)}, needs a block by the sea, and comes with its own ship. At level one it holds {S.port.port} goods.</p></div>
+  <H>Asking for something</H>
+  <Steps>{[
+    <><b>Go to the town that needs it</b>, and open Trade.</>,
+    <><b>Open the list</b> of what your other islands have.</>,
+    <><b>Say how many to keep in stock.</b> Whenever it drops below that, the other side starts packing.</>,
+  ]}</Steps>
+  <p>They only send what they can spare. Anything you told them to keep for themselves stays put.</p>
+  <H>The crossing</H>
+  <p>A ship sails once it's half full, or after {word(SHIP.wait / 60)} hours with whatever there is. It takes <b>{word(SHIP.crossing / 60)} hours</b> each way, and brings back anything waiting for it over there.</p>
+  <p>Ships stay in port when it storms. At level {MAX_LEVEL} they stop caring.</p>
+  <H>Worth the trip</H>
+  <ul class="dots"><li>Juice, desserts and ideas for new ones, with fruit that won't grow at home.</li><li>Lumber for a new island that has no mill yet.</li><li>Orders for things your town can't make.</li></ul>
+</>;
+
 export const SEALED: PageDef[] = [
   { id: 'sealed', part: 'sealed', title: 'The sealed section', body: Stop },
   { id: 'stay', part: 'sealed', title: 'Hotels and adverts', body: Stay, when: has('motel', 'hotel', 'agency') },
@@ -165,4 +213,8 @@ export const SEALED: PageDef[] = [
   { id: 'top', part: 'sealed', title: 'At the top', body: Top },
   { id: 'combos', part: 'sealed', title: 'Combos', body: Combos },
   { id: 'pairs', part: 'sealed', title: 'Two places in one', body: Pairs, when: (k) => k.mixes },
+  { id: 'isles', part: 'sealed', title: 'Another island', body: Isles, when: has('port') },
+  { id: 'share', part: 'sealed', title: 'One big family', body: Share, when: has('port') },
+  { id: 'tropics', part: 'sealed', title: 'Life in the tropics', body: Tropics, when: has('port') },
+  { id: 'cargo', part: 'sealed', title: 'Cargo ships', body: Cargo, when: has('port') },
 ];

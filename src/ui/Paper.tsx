@@ -60,6 +60,11 @@ export const paper = {
     if (!scene) return;
     scene.goal = { ...opening(scene), pace: 3.2 }; scene.wake(4000);
   },
+  /** Starts somewhere new, out of sight: a little further out than it ends up. */
+  land() {
+    if (!scene) return;
+    const to = opening(scene); Object.assign(scene.view, to, { unit: to.unit * 0.7 }); scene.goal = { ...to, pace: 2.4 }; scene.wake(4000);
+  },
   /** A picture of a building for the panels, once the paper is ready. */
   picture: (def: string, level?: number, crop?: string, coat?: Coat) => (ui.look === 'paper' && scene ? scene.picture(def, level, crop, coat) : null),
 };

@@ -1,11 +1,11 @@
 import { isCamp } from './camp';
-import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, SMALL_LOAD, MARKET_DEPTH, MARKET_FLOOR, FAIR_PRICE, FILLING_UP, MAX_LEVEL } from './config';
+import { BURN_TIME, HOSE_TIME, CAMP_PRICE, UPGRADE_TIME, DRIVE_SPEED, LEVEL_SIZE, LOAD_TIME, LUMBER_PRICE, SHIFTS, TRUCK_CAP, SHIP, SMALL_LOAD, MARKET_DEPTH, MARKET_FLOOR, FAIR_PRICE, FILLING_UP, MAX_LEVEL } from './config';
 import { ALL_GOODS, GOODS, STRUCTURES, specialtyOf } from './data';
 import { ingredientsOf, specialsAt } from './ideas';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
 import {
-  advance, along, clamp, deed, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, deed, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isPort, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -53,7 +53,7 @@ export const available = (s: GameState, x: Structure, g: Good) => Math.floor((x.
 /** Where a structure's goods would go if it were demolished: to the nearest depots with room, most valuable first. What doesn't fit is lost. */
 export function salvage(s: GameState, x: Structure) {
   const held = new Map<Good, number>(), add = (g: Good, n: number) => held.set(g, (held.get(g) ?? 0) + n);
-  for (const g of ALL_GOODS) if (x.stock[g]) add(g, x.stock[g]!);
+  for (const g of ALL_GOODS) { const n = (x.stock[g] ?? 0) + (x.crates?.[g] ?? 0) + (x.ship?.cargo[g] ?? 0); if (n) add(g, n); }
   for (const v of Object.values(s.vehicles)) if (v.home === x.id && v.good) add(v.good, v.cargo);
   const depots = index(s).structures.filter((w) => w !== x && isDepot(w) && isUsable(w)).map((w) => ({ w, far: roadDist(s, doorOf(w), doorOf(x)), room: Math.floor(storageOf(w) - stockTotal(w) - coming(s, w.id)) })).sort((a, b) => a.far - b.far);
   const moves: { to: Structure; good: Good; qty: number }[] = [];
@@ -77,7 +77,7 @@ export function requestJobs(s: GameState) {
   // Loads that were queued before the price fell, or before the player stopped selling. Any that an order needs are asked for again below.
   s.jobs = s.jobs.filter((j) => j.now || !isQueued(j) || !isWaiting(s, s.structures[j.from], j.good));
   const cap = truckCap(s);
-  const holders = new Map(ALL_GOODS.map((g) => [g, all.filter((x) => isDepot(x) || outputOf(x) === g)]));
+  const holders = new Map(ALL_GOODS.map((g) => [g, all.filter((x) => isDepot(x) || isPort(x) || outputOf(x) === g)]));
   // Tallied once and kept up to date, because a big town has a lot of jobs.
   const going = new Map<string, number>(), due = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
@@ -130,13 +130,33 @@ export function requestJobs(s: GameState) {
       .sort((a, b) => roadDist(s, doorOf(a), doorOf(x)) - roadDist(s, doorOf(b), doorOf(x)))[0];
     if (to) add('pickup', x.id, to.id, g, Math.min(cap, n, storageOf(to) - stockTotal(to) - (due.get(`${to.id}`) ?? 0)));
   }
+  // Ports keep nothing for themselves. Whatever a ship brought goes to the warehouses, unless a shop was quicker.
+  const quay = all.find((x) => isPort(x) && isUsable(x));
+  if (quay) for (const g of ALL_GOODS) {
+    for (let n = free(quay, g); n >= 1;) {
+      const to = houses.find((w) => stockTotal(w) + (due.get(`${w.id}`) ?? 0) + Math.min(n, 12) < storageOf(w));
+      if (!to) break;
+      const load = Math.min(cap, n, Math.floor(storageOf(to) - stockTotal(to) - (due.get(`${to.id}`) ?? 0)));
+      add('pickup', quay.id, to.id, g, load); n -= load;
+    }
+  }
+  // What the other islands asked for goes to the port, before anything is sold. There is only so much room on the quay.
+  if (quay && s.kin) for (const g of ALL_GOODS) {
+    let left = s.kin.asks[g] ?? 0, room = Math.floor(defOf(quay).port! * LEVEL_SIZE[quay.level - 1] * SHIP.crates) - ALL_GOODS.reduce((n, q) => n + (quay.crates?.[q] ?? 0), 0) - s.jobs.reduce((n, j) => n + (j.kind === 'ship' ? j.qty : 0), 0);
+    for (const w of houses) {
+      const n = Math.min(cap, left, room, free(w, g));
+      if (n < Math.min(6, left)) continue;
+      if (n < 1) break;
+      add('ship', w.id, quay.id, g, n); left -= n; room -= n;
+    }
+  }
   // Whatever is above the keep level goes abroad, once the price is fair or the shelves are filling up.
   for (const g of ALL_GOODS) {
     const held = houses.reduce((n, w) => n + free(w, g), 0);
     // An order may use what the player keeps back, but only as much as it still needs.
     const due = s.orders.reduce((n, o) => n + (o.accepted && o.good === g ? o.qty - o.got : 0), 0);
     const onWay = due && s.jobs.reduce((n, j) => n + (j.kind === 'export' && j.good === g ? j.qty : 0), 0);
-    let ordered = Math.min(held, Math.max(0, due - onWay)), spare = Math.max(held - s.keep[g], ordered);
+    let ordered = Math.min(held, Math.max(0, due - onWay)), spare = Math.max(held - Math.max(s.keep[g], s.shipIn?.[g] ?? 0), ordered);
     for (const w of houses) {
       const wait = isWaiting(s, w, g), n = Math.min(cap, wait ? ordered : spare, free(w, g));
       if (n < (ordered ? 1 : 12)) continue;
@@ -218,7 +238,8 @@ export function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
     }
   } else {
     const x = s.structures[j.to];
-    if (g === 'lumber' && x.lumberDue > 0) receiveLumber(s, x, n);
+    if (j.kind === 'ship') { (x.crates ??= {})[g] = (x.crates[g] ?? 0) + n; x.today.goods -= n * GOODS[g].price; }
+    else if (g === 'lumber' && x.lumberDue > 0) receiveLumber(s, x, n);
     else { x.stock[g] = (x.stock[g] ?? 0) + n; x.today.goods -= n * GOODS[g].price; }
   }
   v.cargo = 0; v.good = null;
@@ -310,7 +331,7 @@ export const lumberPrice = (s: GameState) => Math.round(LUMBER_PRICE * s.market.
 function lumberSources(s: GameState, not?: Structure): Structure[] {
   const ix = index(s);
   const canHaul = ix.structures.some((w) => isDepot(w) && isUsable(w) && ix.staff.get(w.id)?.length);
-  return canHaul ? ix.structures.filter((x) => x !== not && isUsable(x) && (isDepot(x) || outputOf(x) === 'lumber')) : [];
+  return canHaul ? ix.structures.filter((x) => x !== not && isUsable(x) && (isDepot(x) || isPort(x) || outputOf(x) === 'lumber')) : [];
 }
 /** Lumber the town owns and has trucks to move. */
 export const townLumber = (s: GameState, not?: Structure) => lumberSources(s, not).reduce((n, x) => n + Math.max(0, available(s, x, 'lumber')), 0);

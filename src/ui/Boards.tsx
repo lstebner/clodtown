@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, HIGH_PRICE, MOD_NAMES, STRUCTURES,
-  aName, classicPull, inventions, activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
+  aName, classicPull, inventions, activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, portOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
   type Good,
 } from '../sim';
 import { goalLeft } from './theme';
@@ -11,7 +11,7 @@ import { GoodPic } from './goods';
 import { DECKS, answer, deckOf } from './decks';
 import { isPhone, send, set, ui, useUi, type Board } from './store';
 import { Icon, Pawn, type IconName } from './icons';
-import { Bar, Close, Coin, News, Nudge, Pay, Row, Token, cap, money, openThing, plural, st } from './bits';
+import { Bar, Close, Coin, Count, News, Nudge, Pay, Row, Token, cap, money, openThing, plural, st } from './bits';
 import { plansButton, toChoose } from './Plans';
 import { stampsButton } from './Stamps';
 import { LatestFeats, featsTitle } from './Achievements';
@@ -104,6 +104,20 @@ function Crate({ g, held }: { g: Good; held: number }) {
     {going > 0 ? <button class="stop" aria-label={`${going} ${name} leaving. Stop the sale`} onClick={() => send({ type: 'stopSale', good: g })}>{going} leaving <u>Stop</u></button>
       : <small>{!auto ? 'Saving them up' : held <= s.keep[g] ? 'None to spare yet' : low ? 'Low price, waiting' : 'Selling the extras'}</small>}</div>;
 }
+/** What the other islands have, and how many of each the ships should keep this town stocked with. */
+function Imports() {
+  const s = st(), others = ui.game.towns.filter((q) => q !== s);
+  if (!others.length) return null;
+  const there = (g: Good) => Math.floor(others.reduce((n, q) => n + index(q).structures.reduce((k, x) => k + (isDepot(x) ? x.stock[g] ?? 0 : 0), 0), 0)), makes = new Set(others.flatMap((q) => index(q).structures.map(outputOf)));
+  const rows = ALL_GOODS.filter((g) => s.shipIn?.[g] || there(g) > 0 || makes.has(g)), ask = (g: Good, n: number) => send({ type: 'setShipIn', good: g, qty: Math.max(0, n) });
+  const bare = [s, ...others].filter((q) => !portOf(q)).map((q) => q.town);
+  const asked = Object.keys(s.shipIn ?? {}).length;
+  return <section class="imports"><details><summary>Ship in from {others.length > 1 ? 'the other islands' : others[0].town}{asked > 0 && <small>{plural(asked, 'good')} on the list</small>}</summary>
+    {bare.length > 0 && <p class="status warn">{bare.length > 1 ? `Build a cargo port on both islands and goods can sail between them!` : `${bare[0]} needs a cargo port before anything can sail.`}</p>}
+    {rows.length > 0 && <><p class="hint">How many should we keep in stock here?</p>
+      <div class="keeps">{rows.map((g) => { const n = s.shipIn?.[g] ?? 0, name = GOODS[g].name; return <div key={g} class={n ? 'on' : ''}><GoodPic of={g} size={26} /><b>{cap(name)}<small>{there(g)} over there</small></b><div class="keep"><Nudge label={`Ship in less ${name}`} disabled={n <= 0} tap={() => ask(g, n - 1)} hold={(by) => { ask(g, (s.shipIn?.[g] ?? 0) - by); return (s.shipIn?.[g] ?? 0) > 0; }}>-</Nudge><Count value={n} label={`Ship in ${name}`} save={(k) => ask(g, k)} /><Nudge label={`Ship in more ${name}`} tap={() => ask(g, n + 1)} hold={(by) => ask(g, (s.shipIn?.[g] ?? 0) + by).ok}>+</Nudge></div></div>; })}</div></>}
+  </details></section>;
+}
 function Trade() {
   const s = st(), ix = index(s), houses = ix.structures.filter(isDepot), makes = new Set(ix.structures.map(outputOf));
   const held = (g: Good) => Math.floor(houses.reduce((n, x) => n + (x.stock[g] ?? 0), 0)), waiting = (g: Good) => Math.floor(ix.structures.reduce((n, x) => n + (outputOf(x) === g ? x.stock[g] ?? 0 : 0), 0));
@@ -118,6 +132,7 @@ function Trade() {
       </div>)}</div>
       {!s.orders.length && <p class="hint">No letters today.</p>}
     </section>
+    <Imports />
     <section><h3>Lumber, {money(each)} each today</h3>
       <div class="stacks">{[12, 24, 48].map((n, i) => <button key={n} aria-disabled={room < n || s.cash < n * each} onClick={() => send({ type: 'buyLumber', qty: n })}><span class="logs" aria-hidden="true">{Array.from({ length: i + 2 }, (_, k) => <i key={k} />)}</span><b>{n}</b><Coin poor={s.cash < n * each}>{money(n * each)}</Coin></button>)}</div>
       <p class="hint">You've got {held('lumber')}.{s.market.lumber < 0.92 ? ' Cheap today, so stock up!' : s.market.lumber > 1.08 ? ' Ouch, pricey today.' : ''}{houses.length > 0 && room < 12 ? ' Your warehouses are full, though.' : ''}</p>
@@ -125,7 +140,7 @@ function Trade() {
     {houses.length ? rows.length > 0 && <section><h3>In the warehouse</h3>
       <div class="crates">{rows.map((g) => <Crate key={g} g={g} held={held(g)} />)}</div>
       {room < 24 && rows.some((g) => s.hold?.includes(g) && held(g) > 0) && <p class="status warn">It's getting tight in there. Sell something you're saving, or build another warehouse.</p>}
-      <details><summary>How much to keep for the town</summary><div class="keeps">{rows.map((g) => { const n = s.keep[g], name = GOODS[g].name; return <div key={g}><GoodPic of={g} size={26} /><b>{cap(name)}</b><div class="keep"><Nudge label={`Keep less ${name}`} disabled={n <= 0} tap={() => keep(g, n - 1)} hold={(by) => { keep(g, s.keep[g] - by); return s.keep[g] > 0; }}>-</Nudge><input type="number" min={0} value={n} aria-label={`Keep ${name}`} onChange={(e) => keep(g, Number(e.currentTarget.value) || 0)} /><Nudge label={`Keep more ${name}`} tap={() => keep(g, n + 1)} hold={(by) => { keep(g, s.keep[g] + by); return s.keep[g] < 9999; }}>+</Nudge></div></div>; })}</div></details>
+      <details><summary>How much to keep for the town</summary><div class="keeps">{rows.map((g) => { const n = s.keep[g], name = GOODS[g].name; return <div key={g}><GoodPic of={g} size={26} /><b>{cap(name)}</b><div class="keep"><Nudge label={`Keep less ${name}`} disabled={n <= 0} tap={() => keep(g, n - 1)} hold={(by) => { keep(g, s.keep[g] - by); return s.keep[g] > 0; }}>-</Nudge><Count value={n} label={`Keep ${name}`} save={(k) => keep(g, k)} /><Nudge label={`Keep more ${name}`} tap={() => keep(g, n + 1)} hold={(by) => { keep(g, s.keep[g] + by); return s.keep[g] < 9999; }}>+</Nudge></div></div>; })}</div></details>
     </section> : <p class="status warn">Build a warehouse and you can start trading with other towns.</p>}
   </>;
 }

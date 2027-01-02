@@ -147,7 +147,7 @@ describe('out at sea', () => {
     }
   });
   it('only asks for the sea where it makes sense', () => {
-    expect(STRUCTURE_LIST.filter((d) => d.coast).map((d) => d.id).sort()).toEqual(['cruise', 'dock']);
+    expect(STRUCTURE_LIST.filter((d) => d.coast).map((d) => d.id).sort()).toEqual(['cruise', 'dock', 'port', 'resort']);
     for (const d of STRUCTURE_LIST) { if (d.line?.by === 'ship' || d.boats) expect(d.coast, d.id).toBe(true); }
   });
 });

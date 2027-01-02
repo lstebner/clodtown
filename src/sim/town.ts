@@ -3,7 +3,7 @@ import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { drawOffer, paySponsors } from './cards';
 import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER, RAINBOW_LUCK } from './config';
-import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
+import { ALL_GOODS, CARD, COMBOS, CROPS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
 import { hash, menuNight, pitchIdeas } from './ideas';
 import { outputOf } from './logistics';
 import { trackPeak, xpFor, xpOf } from './level';
@@ -24,8 +24,9 @@ function nextWeather(s: GameState) {
     summer: [['clear', 7], ['cloudy', 2], ['rain', 1], ['storm', 1]],
     autumn: [['clear', 3], ['cloudy', 2.4], ['fog', 1.6], ['rain', 3], ['storm', 1]],
     winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
+    tropical: [['clear', 7], ['cloudy', 1.5], ['rain', 2.5], ['storm', 0.8]],
   };
-  const table = odds[seasonOf(s.time)];
+  const table = odds[islandOf(s).climate === 'tropical' ? 'tropical' : seasonOf(s.time)];
   let roll = rand(s) * table.reduce((n, [, w]) => n + w, 0);
   const was = s.weather;
   s.weather = table.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'clear';
@@ -67,10 +68,11 @@ export function ratingParts(s: GameState) {
 }
 
 // ---- milestones and levels
+const residents = (s: GameState) => index(s).people.filter((p) => p.kind === 'resident').length;
+/** Islands share these, so a goal is for all of them together. Only the rating is the town's own. */
 export function metric(s: GameState, m: Metric): number {
-  if (m === 'pop') return index(s).people.filter((p) => p.kind === 'resident').length;
   if (m === 'rating') return s.rating;
-  return s.stats[m];
+  return m === 'pop' ? residents(s) + (s.kin?.pop ?? 0) : s.stats[m] + (s.kin?.stats[m] ?? 0);
 }
 /** Later goals: each step is bigger than the last, so a large town doesn't rush through them. */
 const far = (from: number, step: number, k: number) => { const n = from + step * k * (1 + k * 0.25), unit = from < 1000 ? 5 : 1000; return Math.round(n / unit) * unit; };
@@ -186,7 +188,8 @@ export function offerOrder(s: GameState) {
 
 // ---- clockwork
 function daily(s: GameState, emit: Emit) {
-  const ix = index(s);
+  // The bank, sponsors and prices are the same for every island, so they only happen in the first town.
+  const ix = index(s), first = s.kin?.first ?? true;
   for (const x of ix.structures) {
     if (!isBuilt(x)) continue;
     if (x.ruined) continue; // nothing to run, and no rent for living in it
@@ -198,8 +201,8 @@ function daily(s: GameState, emit: Emit) {
   }
   payForCampaigns(s);
   closeTransitDay(s);
-  paySponsors(s);
-  s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: metric(s, 'pop'), cash: Math.round(s.cash) });
+  if (first) paySponsors(s);
+  s.history.push({ day: dayOf(s.time) - 1, in: Math.round(s.flow.in), out: Math.round(s.flow.out), pop: residents(s), cash: Math.round(s.cash) });
   if (s.history.length > HISTORY_DAYS) s.history.shift();
   const net = Math.round(s.flow.in - s.flow.out);
   if (!s.best || net > s.best.net) s.best = { day: dayOf(s.time) - 1, net };
@@ -207,17 +210,18 @@ function daily(s: GameState, emit: Emit) {
   menuNight(s, emit);
   for (const x of ix.structures) { x.last = x.today; x.today = { in: 0, out: 0, goods: 0, visits: 0 }; }
   for (const k of Object.keys(s.buzz)) if ((s.buzz[k].n *= 0.45) < 1) delete s.buzz[k];
-  for (const g of ALL_GOODS) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
+  // Until the town knows a crop from another climate, nobody asks what it costs.
+  if (first) for (const g of ALL_GOODS) if (!CROPS[g]?.climate || s.crops.includes(g)) s.market[g] = clamp(s.market[g] + (rand(s) - 0.5) * 0.24 + (1 - s.market[g]) * 0.25, MARKET_FLOOR, 1.5);
 
-  bankNight(s, emit);
+  if (first) bankNight(s, emit);
   helpGuide(s, emit);
 
   // Going broke is a setback, never the end. The bank comes first; the grant is the last resort.
-  s.brokeDays = s.cash < 0 ? s.brokeDays + 1 : 0;
-  if (s.brokeDays && s.cash + canBorrow(s) >= 500) {
+  if (first) s.brokeDays = s.cash < 0 ? s.brokeDays + 1 : 0;
+  if (first && s.brokeDays && s.cash + canBorrow(s) >= 500) {
     log(s, 'The town is out of money. The bank is willing to lend.', 'bad');
     emit({ type: 'toast', text: 'Out of money. The bank may lend you some', mood: 'bad' });
-  } else if (s.brokeDays >= 2) {
+  } else if (first && s.brokeDays >= 2) {
     const grant = Math.round(700 - s.cash);
     s.cash += grant; s.brokeDays = 0;
     log(s, `The county stepped in with a $${grant} relief grant.`, 'good');

@@ -7,8 +7,8 @@ import { PITCH } from '../src/ui/paper-size';
 import { roadLabels } from '../src/ui/theme';
 
 /** One small enough to have no districts to buy, and one that only has part of two. Neither is in the game. */
-const SMALL: Island = { c0: 2, r0: 0, cols: 7, rows: 5, districts: [{ id: 'home', name: 'Skerry', dc: 0, dr: 0, needs: [] }], start: { c0: 2, c1: 5, r0: 1, r1: 3 }, gate: { x: 2, y: 2 } };
-const SPLIT: Island = { c0: 6, r0: -3, cols: 9, rows: 8, districts: [{ id: 'home', name: 'Low End', dc: 0, dr: 0, needs: [] }, { id: 'up', name: 'High End', dc: 0, dr: -1, needs: ['home'] }, { id: 'far', name: 'Far End', dc: 1, dr: 0, needs: ['home'] }, { id: 'top', name: 'Top End', dc: 1, dr: -1, needs: ['up', 'far'] }], start: { c0: 6, c1: 9, r0: 1, r1: 3 }, gate: { x: 6, y: 2 } };
+const SMALL: Island = { c0: 2, r0: 0, cols: 7, rows: 5, districts: [{ id: 'home', name: 'Skerry', dc: 0, dr: 0, needs: [] }], start: { c0: 2, c1: 5, r0: 1, r1: 3 }, climate: 'mild' as const, gate: { x: 2, y: 2 } };
+const SPLIT: Island = { c0: 6, r0: -3, cols: 9, rows: 8, districts: [{ id: 'home', name: 'Low End', dc: 0, dr: 0, needs: [] }, { id: 'up', name: 'High End', dc: 0, dr: -1, needs: ['home'] }, { id: 'far', name: 'Far End', dc: 1, dr: 0, needs: ['home'] }, { id: 'top', name: 'Top End', dc: 1, dr: -1, needs: ['up', 'far'] }], start: { c0: 6, c1: 9, r0: 1, r1: 3 }, climate: 'mild' as const, gate: { x: 6, y: 2 } };
 beforeAll(() => { ISLANDS.small = SMALL; ISLANDS.split = SPLIT; });
 afterAll(() => { delete ISLANDS.small; delete ISLANDS.split; });
 

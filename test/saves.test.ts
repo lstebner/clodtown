@@ -120,7 +120,7 @@ describe('the box that towns are kept in', () => {
 describe('town files', () => {
   it('takes back what it gave out', () => {
     const json = town('Pie & Mash'), got = checkFile(json);
-    expect(got).toMatchObject({ json, about: { town: 'Pie & Mash' } }); expect(fileName(aboutTown(Game.load(json)!.state))).toBe('pie-mash-level-1.modtown.json');
+    expect(got).toMatchObject({ json, about: { town: 'Pie & Mash' } }); expect(fileName(aboutTown(Game.load(json)!))).toBe('pie-mash-level-1.modtown.json');
   });
   it('turns away anything else', () => {
     const s = JSON.parse(town('A'));

@@ -14,6 +14,7 @@ export const planTitle = (p: PlanDef) => (p.transit ? { bus: 'Buses', subway: 'S
 /** Why a blueprint can't be chosen yet, leaving aside whether the town has one to choose. Null if it can. */
 export function planWait(s: GameState, id: string): string | null {
   const p = PLAN[id];
+  if (p.isle) return 'Comes with an island in the tropics.';
   if (p.free) return `Comes with level ${p.level}.`;
   const before = p.after ? PLAN[p.after] : undefined, early = s.level < (p.level ?? 0);
   if (before && !isKnown(s, before)) return `Needs ${planTitle(before)} first${early ? `, and level ${p.level}` : ''}.`;
@@ -30,7 +31,7 @@ export interface Mystery { need: PlanDef | null; level: number | null; plans: st
 export function mysteries(s: GameState, branch: Branch): Mystery[] {
   const found: Mystery[] = [];
   for (const p of PLANS) {
-    if (p.branch !== branch || planState(s, p.id) !== 'later' || nearestPlan(s, p.id) !== p) continue;
+    if (p.isle || p.branch !== branch || planState(s, p.id) !== 'later' || nearestPlan(s, p.id) !== p) continue;
     const need = p.after && !isKnown(s, PLAN[p.after]) ? PLAN[p.after] : null, level = (p.level ?? 0) > s.level ? p.level! : null;
     const same = found.find((m) => m.need === need && m.level === level);
     if (same) same.plans.push(p.id); else found.push({ need, level, plans: [p.id] });

@@ -11,6 +11,7 @@ import { Icon, type IconName } from './icons';
 import { money, openThing, st } from './bits';
 import { toChoose } from './Plans';
 import { respond } from './Hand';
+import { openChart, seesIslands } from './World';
 
 export const residents = (s: GameState) => index(s).people.filter((p) => p.kind === 'resident').length;
 /** Going where a tip leads is as good as reading it. */
@@ -104,7 +105,7 @@ export function Speeds() {
 
 /** Zooming, and a signpost to the other districts. */
 export function Compass() {
-  const s = useUi().game.state, mid = mapCentre(), here = districtAt(s, Math.floor(mid.x), Math.floor(mid.y))?.id, far = guideShows(s, 'land') && (s.districts.length > 1 || s.cash >= districtCost(s));
+  const s = useUi().game.state, mid = mapCentre(), here = districtAt(s, Math.floor(mid.x), Math.floor(mid.y))?.id, far = guideShows(s, 'land') && islandOf(s).districts.length > 1 && (s.districts.length > 1 || s.cash >= districtCost(s));
   const go = (d: District) => { if (districtState(s, d.id) !== 'open') set({ selection: { kind: 'district', id: d.id } }); set({ places: false }); lookAt(districtLand(s, d), true); };
   return <div class="compass">
     {ui.places && <div class="signpost" role="group" aria-label="Districts">{islandOf(s).districts.map((d) => { const state = districtState(s, d.id);
@@ -114,6 +115,7 @@ export function Compass() {
       <button aria-label="Whole town" title="Whole town" onClick={fitTown}><Icon of="fit" size={18} /></button>
       <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomTown(1 / 1.3)}><Icon of="minus" size={18} /></button>
       {far && <button aria-label="Districts" title="Districts" aria-expanded={ui.places} onClick={() => set({ places: !ui.places })}><Icon of="map" size={20} /></button>}
+      {seesIslands(s) && <button aria-label="Islands" title="Islands" onClick={openChart}><Icon of="boat" size={21} /></button>}
     </div>
   </div>;
 }

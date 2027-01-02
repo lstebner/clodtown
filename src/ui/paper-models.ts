@@ -460,6 +460,26 @@ const RECIPES: Record<string, Recipe> = {
     for (const [i, [x, h]] of ([[1.2, 0.5], [1.75, 0.7], [2.3, 0.42]] as const).entries()) m.box(x, Y, 2.1, 0.46, h, 0.3, pick(i, C.red, C.teal, C.yellow)).box(x, Y + h, 2.1, 0.2, 0.1, 0.06, C.dark, { plain: true });
     if (lv > 1) bunting(m, top + 0.55, 0.3, 4.2);
   },
+  // A yard of coloured boxes, with an office that keeps an eye on them.
+  port(m, lv) {
+    const box = (x: number, y: number, z: number, c: string) => { m.box(x, y, z, 1.5, 0.72, 0.72, c); for (let i = 0; i < 4; i++) m.box(x - 0.54 + i * 0.36, y + 0.08, z + 0.365, 0.07, 0.56, 0.03, '#ffffff55'.slice(0, 7), { plain: true }); };
+    m.box(0, Y, 0, 6.1, 0.05, 6.1, '#b9bcc4', { plain: true });
+    m.walls(-1.7, Y, 1.2, 2.3, 1.5 + lv * 0.35, 1.7, C.cream).parapet(-1.7, Y + 1.5 + lv * 0.35, 1.2, 2.3, 1.7, C.red).door(-2.2, Y, 2.05, C.red, 0.7, 1.15).win(-1.15, Y + 0.95, 2.05, 0.9, 0.7, 0, { lit: true }).sign('port', -1.7, Y + 1.55 + lv * 0.35, 2.18, 0.9, { most: 2.6 });
+    const cols = [C.red, C.teal, C.yellow, C.blue, C.orange, C.green];
+    for (let i = 0; i < 4 + lv * 2; i++) { const row = i % 3, up = Math.floor(i / 6); box(-1.9 + row * 1.75, Y + 0.05 + up * 0.72, -2.2 + (Math.floor(i / 3) % 2) * 0.95, pick(i * 2 + up, ...cols)); }
+    box(1.5, Y + 0.05, 0.9, C.blue); if (lv > 1) box(1.5, Y + 0.77, 0.9, C.orange);
+    crates(m, 0.9, 2.2, 1 + lv); m.cyl(2.75, Y, 2.75, 0.06, 0.1, 2.6, C.dark, { seg: 6 }).ball(2.75, Y + 2.7, 2.75, 0.2, '#fff2c4', 1.2);
+  },
+  // Thatch, palms and a small pool. The rooms are out over the water: see foldPier.
+  resort(m, lv) {
+    const hut = (x: number, z: number, w: number, d: number, h: number) => { m.walls(x, Y, z, w, h, d, C.cream).gable(x, Y + h, z, w + 0.7, 1.15, d + 0.7, C.cream, C.wood); };
+    hut(-0.9, -1.4, 3.3, 2.2, 1.7); m.door(-0.9, Y, -0.3, C.teal, 1.1, 1.3); for (const x of [-2.05, 0.25]) m.win(x, Y + 0.95, -0.3, 0.75, 0.7, 0, { lit: true }); m.sign('resort', -0.9, Y + 1.6, -0.02, 0.95, { most: 3 });
+    if (lv > 1) { hut(1.95, -1.9, 1.7, 1.6, 1.3); m.win(1.95, Y + 0.8, -1.1, 0.7, 0.6, 0, { lit: true }); }
+    m.cyl(-0.9, Y, 1.55, 1.25, 1.25, 0.1, C.white, { seg: 16 }).cyl(-0.9, Y + 0.06, 1.55, 1.05, 1.05, 0.08, '#6fd0e6', { seg: 16, glow: 0.3 });
+    for (const [x, z, c] of [[0.95, 1.1, C.yellow], [-2.6, 1.3, C.red]] as const) parasol(m, x, z, c);
+    for (const [i, x] of [1.25, 1.95].entries()) m.box(x, Y + 0.2, 2.3, 0.45, 0.08, 1.05, C.white).box(x, Y + 0.3, 1.9, 0.45, 0.3, 0.08, pick(i, C.teal, C.orange));
+    m.palm(2.5, 0.4, 3.6).palm(-2.7, -2.6, 3.2).palm(-2.6, 2.6, 2.6).cut('flowers', 0.6, Y, 2.7, 0.6); if (lv > 2) { m.palm(1, -2.75, 3.4).bulbs(-0.9, Y + 1.75, 0.15, 3.2, 8); bunting(m, Y + 2, 2.6, 5); }
+  },
   // Planes land from the right along z = 1.9, in front of the terminal where they can be seen.
   airport(m, lv) {
     m.box(0, Y, 1.9, 6.3, 0.05, 1.5, '#5f6375', { plain: true }); for (let i = 0; i < 6; i++) m.box(-2.6 + i * 1.04, Y + 0.05, 1.9, 0.55, 0.02, 0.1, C.white, { plain: true }); for (const z of [1.2, 2.6]) m.bulbs(0, Y + 0.1, z, 6, 8);

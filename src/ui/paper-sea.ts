@@ -84,8 +84,27 @@ export function foldBridge(m: Model, s: GameState) {
   m.box(x0 - 3.2, 4.2, z, 0.4, 0.3, 5.4, C.wood);
 }
 
+/** Where an island without a bridge is reached from: a wooden pier, a ferry tied up at the end of it, and the same arch with the town's name on. */
+export function foldLanding(m: Model, s: GameState) {
+  const { x0 } = box(s), z = islandOf(s).gate.y * PITCH, near = x0 - 1, far = x0 - 15, plank = (x: number, w: number, d: number, i: number) => m.box(x, -0.13, z, w, 0.13, d, i % 2 ? C.wood : C.kraft);
+  for (let x = near, i = 0; x > far; x -= 0.5, i++) plank(x, 0.46, x < far + 2.6 ? 5 : 2.3, i);
+  for (let x = near - 1; x > far; x -= 2) for (const q of [-1, 1]) m.cyl(x, -0.95, z + q * 1.2, 0.13, 0.13, 1.35, C.wood, { seg: 7 });
+  for (const q of [-1, 1]) m.cyl(far + 0.3, -0.95, z + q * 2.4, 0.15, 0.15, 1.5, C.wood, { seg: 7 }).cyl(far + 2.3, 0, z + q * 2.2, 0.05, 0.08, 1.8, C.navy, { seg: 6 }).ball(far + 2.3, 1.85, z + q * 2.2, 0.18, '#fff2c4', 1.3);
+  m.box(far + 1.3, 0, z + 1.7, 0.7, 0.55, 0.6, C.kraft).box(far + 1.2, 0, z - 1.8, 0.6, 0.4, 0.5, C.teal).box(far + 1.9, 0, z - 1.7, 0.5, 0.6, 0.5, C.red);
+  for (const q of [-1, 1]) m.box(x0 - 3.2, -0.55, z + q * 2.1, 0.5, 5.2, 0.5, C.white);
+  m.box(x0 - 3.2, 4.2, z, 0.4, 0.3, 5.4, C.wood);
+}
+/** The ferry at the end of that pier, about six long, with its bow towards +z. */
+export function foldFerry(m: Model) {
+  hull(m, 1.05, 6.2, -0.12, 0.6, C.teal); hull(m, 1.1, 6.3, 0.46, 0.12, C.white);
+  m.box(0, 0.56, -0.5, 1.7, 0.85, 3.2, C.cream).box(0, 1.41, -0.5, 1.95, 0.1, 3.5, C.white).box(0, 1.5, 0.3, 1.2, 0.6, 1, C.cream).box(0, 2.1, 0.3, 1.4, 0.1, 1.2, C.teal);
+  for (const q of [1, -1]) for (let i = 0; i < 4; i++) m.win(q * 0.85, 1, -1.65 + i * 0.78, 0.5, 0.4, (q * Math.PI) / 2, { lit: true, bars: false });
+  m.win(0, 1.8, 0.8, 0.9, 0.34, 0, { lit: true, bars: false }).cyl(0, 1.5, -1.5, 0.22, 0.28, 0.85, C.red, { seg: 10 }).box(0, 2.2, 0.3, 0.06, 0.8, 0.06, C.wood, { plain: true });
+  return m;
+}
+
 /** What a place by the sea has out on the water. The sea is towards +z, and the middle of its block is 0,0. */
-export function foldPier(m: Model, kind: 'dock' | 'cruise', level: number) {
+export function foldPier(m: Model, kind: 'dock' | 'cruise' | 'port' | 'resort', level: number) {
   const post = (x: number, z: number, up = 0.35) => m.cyl(x, -0.95, z, 0.13, 0.13, 0.95 + up, C.wood, { seg: 7 });
   const planks = (x: number, from: number, to: number, w: number, c: string, d: string) => { const n = Math.round((to - from) / 0.5); for (let i = 0; i < n; i++) m.box(x, -0.13, from + ((i + 0.5) * (to - from)) / n, w, 0.13, (to - from) / n - 0.04, i % 2 ? c : d, { plain: true }); };
   if (kind === 'dock') {
@@ -94,6 +113,31 @@ export function foldPier(m: Model, kind: 'dock' | 'cruise', level: number) {
     for (let z = QUAY + 0.5; z < end; z += 1.7) { post(-0.66, z); post(0.66, z); } for (const x of [-1.6, 1.6]) post(x, end - 0.3);
     m.box(1.2, 0, end - 0.7, 0.62, 0.5, 0.6, C.kraft).box(-1.15, 0, end - 0.75, 0.7, 0.35, 0.6, C.teal).box(1.2, 0.5, end - 0.7, 0.5, 0.1, 0.45, '#cfe3ea');
     m.cyl(0, 0, end - 0.4, 0.06, 0.09, 1.9, C.dark, { seg: 6 }).ball(0, 2, end - 0.4, 0.2, '#fff2c4', 1.3);
+    return m;
+  }
+  if (kind === 'resort') {
+    // Huts on stilts, on either side of a boardwalk. There are more of them at each level.
+    const end = QUAY + 3.4 + level * 3.1, straw = ['#e3bd78', '#d3a75f'];
+    planks(0, QUAY, end, 1, C.wood, C.kraft); for (let z = QUAY + 0.6; z < end; z += 1.8) { post(-0.55, z, 0.2); post(0.55, z, 0.2); }
+    for (let i = 0; i < level + 1; i++) for (const q of [-1, 1]) {
+      const x = q * 2.1, z = QUAY + 2.3 + i * 3; m.box(q * 1, -0.13, z, 1, 0.13, 0.7, C.kraft); for (const a of [-0.8, 0.8]) for (const b of [-0.8, 0.8]) post(x + a, z + b, -0.1);
+      m.box(x, -0.12, z, 2.1, 0.14, 2.1, C.wood).box(x, 0, z, 1.5, 0.95, 1.5, C.cream).win(x, 0.5, z + 0.76, 0.6, 0.5, 0, { lit: true }).win(x - q * 0.76, 0.45, z, 0.5, 0.7, (-q * Math.PI) / 2, { lit: true });
+      m.cyl(x, 0.9, z, 0.55, 1.42, 0.55, straw[i % 2], { seg: 8 }).cyl(x, 1.42, z, 0.05, 0.62, 0.6, straw[1], { seg: 8 });
+    }
+    return m;
+  }
+  if (kind === 'port') {
+    const end = 22, x = 2.4; m.box(x, -0.5, (QUAY + end) / 2, 1.9, 0.5, end - QUAY, '#b9bcc4', { plain: true }).box(x, -0.02, (QUAY + end) / 2, 1.95, 0.04, end - QUAY, C.walk, { plain: true });
+    for (let z = QUAY + 0.8; z < end; z += 2.6) for (const q of [-1, 1]) m.cyl(x + q * 0.85, -0.95, z, 0.2, 0.2, 0.7, C.slate, { seg: 7 }).cyl(x + q * 0.82, 0, z, 0.1, 0.13, 0.22, C.yellow, { seg: 7 });
+    // Cranes stand over the quay, and reach out above the ship.
+    for (let i = 0; i < Math.min(2, level); i++) {
+      const z = 14.6 + i * 4.3, c = i ? C.orange : C.red, h = 4.3;
+      for (const q of [-1, 1]) for (const b of [-0.6, 0.6]) m.box(x + q * 0.8, 0, z + b, 0.18, h, 0.18, c);
+      m.box(x, h, z, 1.9, 0.25, 1.5, c).box(x - 1.3, h + 0.25, z, 5.6, 0.26, 0.4, c).box(x + 0.9, h + 0.5, z, 0.8, 0.55, 0.8, C.white).box(x, h + 0.5, z, 0.16, 1.5, 0.16, c);
+      m.box(x - 2.6, h - 1.2, z, 0.05, 1.5, 0.05, C.dark, { plain: true }).box(x - 2.6, h - 1.75, z, 0.6, 0.55, 1.1, i ? C.teal : C.yellow);
+    }
+    for (let i = 0; i < 3 + level; i++) m.box(x + 0.25, 0.02 + (i > 3 ? 0.6 : 0), QUAY + 1.6 + (i % 4) * 1.55, 0.7, 0.6, 1.3, [C.blue, C.orange, C.green, C.red][i % 4]);
+    m.ball(x, 0.5, end - 0.3, 0.2, '#ff9d7a', 1.3);
     return m;
   }
   const end = 22; planks(2.4, QUAY, end, 1.5, C.walk, C.white);
@@ -138,5 +182,17 @@ export function foldShip(m: Model) {
   m.cyl(0, 3.3, -2.9, 0.5, 0.62, 1.35, C.red, { seg: 12 }).cyl(0, 4.3, -2.9, 0.53, 0.54, 0.2, C.white, { seg: 12 }).cyl(0, 4.65, -2.9, 0.46, 0.5, 0.16, C.dark, { seg: 12 });
   m.box(0, 3.8, 1.2, 0.08, 1.2, 0.08, C.white, { plain: true });
   for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9, c = [C.red, C.yellow, C.teal, C.plum][i % 4]; m.shape([[-0.16, 0], [0.16, 0], [0, -0.34]], 0, 4.95 - t * 3.1 - Math.sin(t * Math.PI) * 0.3, 1.3 + t * 4.3, 0.03, c, { ry: side }); }
+  return m;
+}
+/** A cargo ship, about twelve long, with its bow towards +z. The boxes on deck are there only if it is carrying something. */
+export function foldFreighter(m: Model, c: string, boxes: number) {
+  const half = 1.35, long = 12, side = Math.PI / 2, cols = [C.red, C.yellow, C.blue, C.green, C.orange, C.teal];
+  hull(m, half, long, -0.15, 0.6, '#8e3b36'); hull(m, half + 0.02, long + 0.04, 0.45, 0.75, c); hull(m, half + 0.05, long + 0.1, 1.2, 0.1, C.white);
+  // The bridge is at the stern, with the funnel behind it.
+  m.box(0, 1.2, -4.1, 2.2, 1.5, 1.5, C.white).box(0, 2.7, -4, 2.7, 0.75, 1.2, C.white).box(0, 3.45, -4, 2.9, 0.1, 1.4, c).win(0, 3.08, -3.39, 2.2, 0.36, 0, { lit: true, bars: false });
+  for (const q of [1, -1]) for (let i = 0; i < 2; i++) m.win(q * 1.1, 1.75 + i * 0.6, -4.1, 0.9, 0.3, q * side, { lit: true, bars: false });
+  m.cyl(0, 2.7, -5.1, 0.32, 0.4, 1.3, c, { seg: 10 }).cyl(0, 3.7, -5.1, 0.34, 0.34, 0.18, C.white, { seg: 10 });
+  for (let i = 0; i < boxes; i++) { const row = Math.floor(i / 2) % 4, up = Math.floor(i / 8); m.box(i % 2 ? 0.58 : -0.58, 1.3 + up * 0.72, -2.2 + row * 1.62, 1.1, 0.7, 1.5, cols[(i * 5 + up) % 6]); }
+  m.box(0, 1.3, 4.5, 0.12, 1.7, 0.12, C.white, { plain: true }).ball(0, 3.05, 4.5, 0.12, '#fff2c4', 1.3);
   return m;
 }

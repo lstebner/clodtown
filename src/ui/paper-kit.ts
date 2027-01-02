@@ -42,6 +42,7 @@ function drawTree(leaf: string, bare: boolean): Layer[] {
   if (bare) return [['#a87b50', all(rects(64, 60, 13, 124), poly(66, 120, 30, 70, 38, 66, 74, 106), poly(70, 100, 108, 54, 114, 60, 76, 112), poly(66, 80, 52, 34, 60, 32, 76, 78))], [leaf, blobs([[34, 64, 13], [112, 54, 14], [56, 28, 13], [84, 62, 9]])]];
   return [['#a87b50', rects(63, 110, 15, 74)], [leaf, blobs(crown)], [tint(leaf, 0.07), blobs([[60, 40, 18], [36, 76, 13], [88, 74, 15]])]];
 }
+const palm = (way: number): Layer[] => { const x = (n: number) => 70 + way * n; return [['#b08f5e', poly(x(-10), 186, x(8), 186, x(13), 62, x(3), 62)], ['#4f9f5a', all(oval(x(-20), 62, 34, 9, -0.5 * way), oval(x(38), 60, 34, 9, 0.5 * way), oval(x(-20), 40, 34, 9, 0.3 * way), oval(x(38), 40, 34, 9, -0.3 * way))], ['#6cbd6a', all(oval(x(-6), 76, 9, 26, 0.45 * way), oval(x(26), 76, 9, 26, -0.45 * way), oval(x(8), 30, 9, 26))], ['#7a4e2d', blobs([[x(2), 64, 7], [x(15), 66, 7]])]]; };
 const pine = (c: string): Layer[] => [['#8d6440', rects(63, 150, 14, 36)], [c, all(poly(70, 8, 108, 76, 32, 76), poly(70, 44, 118, 120, 22, 120), poly(70, 84, 128, 162, 12, 162))], [tint(c, 0.07), poly(70, 8, 70, 76, 32, 76)]];
 const HAIR = ['#4a2f27', '#e0b05a', '#2a2430', '#b5532f'], SKIN = ['#f2c39b', '#f6d1ae', '#8a5a3c', '#c98d62'];
 function drawPerson(shirt: string, look: number, visitor: boolean, back = false): Layer[] {
@@ -67,6 +68,8 @@ const CROPS: Record<string, Layer[]> = {
   // Almonds are all blossom, and maples have a bucket for the sap.
   almond: orchard('#f4c6d2', '#fffdf5'), maple: [['#8d6440', rects(43, 84, 10, 48)], ['#df6531', blobs([[48, 46, 30], [26, 66, 20], [70, 66, 20]])], ['#f2a441', blobs([[38, 36, 10], [64, 52, 9], [26, 68, 8], [50, 66, 7]])], ['#aeb6c6', poly(51, 100, 69, 100, 66, 118, 54, 118)]],
   banana: [['#a98a58', poly(42, 132, 55, 132, 52, 48, 46, 48)], ['#5fae50', all(oval(27, 54, 25, 8, -0.55), oval(71, 54, 25, 8, 0.55), oval(28, 33, 25, 8, 0.4), oval(70, 33, 25, 8, -0.4), oval(49, 24, 8, 20))], ['#f7d046', all(oval(39, 70, 5, 11, 0.3), oval(49, 74, 5, 12), oval(59, 70, 5, 11, -0.3))]],
+  pineapple: [['#5fa356', all(poly(48, 84, 22, 40, 40, 62), poly(48, 84, 48, 26, 58, 64), poly(48, 84, 76, 40, 58, 66), poly(46, 128, 8, 92, 30, 128), poly(50, 128, 90, 92, 68, 128))], ['#f0aa28', oval(48, 102, 18, 25)], ['#c97c12', all(oval(41, 92, 2.5, 3.5), oval(55, 92, 2.5, 3.5), oval(48, 102, 2.5, 3.5), oval(40, 111, 2.5, 3.5), oval(56, 111, 2.5, 3.5))]],
+  coconut: [['#a98a58', poly(40, 132, 53, 132, 54, 48, 48, 48)], ['#57a65a', all(oval(27, 50, 26, 8, -0.5), oval(73, 50, 26, 8, 0.5), oval(28, 30, 26, 8, 0.45), oval(70, 30, 26, 8, -0.45), oval(50, 20, 8, 20))], ['#7a4e2d', blobs([[43, 56, 7], [57, 57, 7], [50, 64, 7]])]],
   timber: [['#8d6440', rects(43, 104, 10, 28)], ['#4f9768', all(poly(48, 6, 76, 54, 20, 54), poly(48, 32, 84, 86, 12, 86), poly(48, 60, 90, 114, 6, 114))]],
   mushroom: [['#f7eddc', rects(40, 84, 16, 48, 14, 104, 10, 28, 72, 98, 11, 34)], ['#c98a63', all(poly(10, 88, 26, 56, 48, 48, 70, 56, 86, 88), poly(2, 106, 18, 86, 36, 106), poly(60, 100, 78, 78, 95, 100))]],
   wool: [['#4a4c60', rects(26, 102, 7, 28, 62, 102, 7, 28)], ['#fffdf5', blobs([[34, 82, 21], [58, 80, 23], [46, 94, 20]])], ['#4a4c60', oval(80, 74, 12, 15)]],
@@ -76,7 +79,7 @@ const CROPS: Record<string, Layer[]> = {
   saffron: [['#6fae6a', rects(26, 84, 5, 48, 46, 72, 5, 60, 66, 86, 5, 46)], ['#a77cc4', all(poly(12, 66, 28, 90, 46, 64, 28, 74), poly(30, 50, 48, 80, 68, 50, 48, 62), poly(52, 68, 68, 92, 86, 68, 68, 76))], ['#ee6a3c', blobs([[28, 74, 4], [48, 60, 5], [68, 78, 4]])]],
   grape: [['#a87b50', rects(12, 60, 5, 72, 80, 60, 5, 72)], ['#7fb558', blobs([[24, 60, 20], [50, 52, 23], [74, 62, 20]])], ['#7d4f9e', blobs([[30, 82, 8], [38, 90, 8], [32, 98, 8], [62, 80, 8], [70, 88, 8], [64, 97, 8]])]],
 };
-export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], juice: ['JUICE', '#d9731a'], salad: ['SALADS', '#4b8a34'], catcafe: ['CAT CAFE', '#6d5aa8'], pizza: ['PIZZA', '#b8402f'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], dock: ['FISH', '#2c7fa8'], cannery: ['CANNERY', '#c9544a'], cruise: ['CRUISES', '#40527f'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], airport: ['AIRPORT', '#40627f'] } as const;
+export const SIGNS = { stand: ['FRESH', '#4f9768'], bakery: ['BAKERY', '#a8662e'], skatepark: ['SKATE', '#7d5a9c'], putt: ['MINI GOLF', '#3f8a63'], pool: ['POOL', '#2c7fa8'], records: ['RECORDS', '#8e2f4c'], water: ['WATER', '#2c7fa8'], karts: ['GO-KARTS', '#c9544a'], golf: ['GOLF CLUB', '#3f8a63'], zoo: ['ZOO', '#a8662e'], diner: ['DINER', '#c9544a'], sweets: ['SWEETS', '#d9708a'], juice: ['JUICE', '#d9731a'], salad: ['SALADS', '#4b8a34'], catcafe: ['CAT CAFE', '#6d5aa8'], pizza: ['PIZZA', '#b8402f'], grocery: ['GROCERY', '#3f8a63'], boutique: ['BOUTIQUE', '#7d5a9c'], cafe: ['COFFEE', '#80553a'], chocolatier: ['CHOCOLATE', '#5d3a2a'], department: ['EMPORIUM', '#40527f'], winebar: ['ROOFTOP', '#8e2f4c'], arcade: ['ARCADE', '#5b5fc7'], cinema: ['MOVIES', '#c9544a'], sports: ['SPORTS', '#2f7f9c'], casino: ['CASINO', '#b8323f'], aquarium: ['AQUARIUM', '#2c7fa8'], concert: ['CONCERTS', '#40527f'], themepark: ['FUN PARK', '#d9583c'], depot: ['DEPOT', '#40627f'], warehouse: ['WAREHOUSE', '#40627f'], builders: ['BUILDERS', '#c97a1e'], fire: ['FIRE', '#b8321f'], dump: ['DUMP', '#5d6b3f'], mill: ['LUMBER', '#8d6440'], leather: ['LEATHER', '#7d4a2c'], compost: ['COMPOST', '#5d6b3f'], textile: ['CLOTHES', '#4a6fa8'], winery: ['WINERY', '#8e2f4c'], dock: ['FISH', '#2c7fa8'], cannery: ['CANNERY', '#c9544a'], cruise: ['CRUISES', '#40527f'], motel: ['MOTEL', '#c9544a'], hotel: ['GRAND HOTEL', '#8e2f4c'], agency: ['ADVERTS', '#2f7f9c'], fairground: ['FAIR', '#d9583c'], station: ['STATION', '#7d4a2c'], port: ['CARGO', '#c9544a'], resort: ['RESORT', '#2f8f8a'], airport: ['AIRPORT', '#40627f'] } as const;
 export type SignName = keyof typeof SIGNS;
 
 /** What a place lends to the look of a two-in-one place along with its name. */
@@ -104,6 +107,8 @@ export function makeSheet(shirts: string[], twists: Record<string, string>): She
   /** Four in a row, one for each season from spring. The shader steps along them. */
   const seasons = (name: string, f: (i: number) => Layer[]) => { queue.push({ w: 4 * 146 - 6, h: 190, put: (at) => { for (let i = 0; i < 4; i++) { const q = { x: at.x + i * 146, y: at.y }; draw(q, 140, 190, f(i), 4); cells[i ? `${name}${i}` : name] = cell(q, 140, 190); } } }); };
   seasons('tree', (i) => drawTree(LEAVES[i], i === 3)); seasons('tree2', (i) => drawTree(LEAVES2[i], i === 3)); seasons('pine', (i) => pine(NEEDLES[i]));
+  // Palms look the same all year, so they need no seasons.
+  add('palm', 140, 190, palm(1)); add('palm2', 140, 190, palm(-1));
   for (const [k, layers] of Object.entries(CROPS)) add(k, 96, 138, layers);
   add('sprout', 96, 138, [['#8cc46a', all(rects(45, 104, 6, 28), oval(32, 102, 17, 8, 0.5), oval(64, 98, 17, 8, -0.5))]]);
   add('bush', 120, 84, [['#6fb562', blobs([[30, 52, 24], [60, 38, 30], [90, 52, 24], [60, 60, 22]])], ['#8cc97a', blobs([[52, 32, 13], [28, 46, 9]])]]);
@@ -283,6 +288,8 @@ export class Model {
   private base?: Colour;
   /** Another sign to hang over this model's own, until it has been hung. */
   over: string | null = null;
+  /** In the tropics, where every tree is a palm. */
+  hot = false;
   /** `dye` replaces the colours a recipe asks for on its walls and its roof. */
   constructor(private sheet: Sheet, public roll = dice(1), private dye: { wall?: Colour; trim?: Colour; /** Blackened by fire. */ burnt?: boolean } = {}) {}
   /** The colour for a wall. Walls that came in different colours stay a little different once painted. */
@@ -421,8 +428,15 @@ export class Model {
   }
   /** Two cut-outs slotted together. */
   tree(x: number, z: number, h: number, kind: 'tree' | 'tree2' | 'pine' = 'tree', y = 0.1) {
+    if (this.hot) return this.palm(x, z, h * 1.1, y);
     const turn = 0.35 + this.roll() * 0.3;
     for (const k of [0, 1]) this.cut(kind, x, y, z, h, { ry: turn + (k * Math.PI) / 2, season: true, sway: 0.05, dim: k === 1 });
+    return this;
+  }
+  /** A palm, which leans a little one way or the other. */
+  palm(x: number, z: number, h: number, y = 0.1) {
+    const turn = 0.35 + this.roll() * 0.3, kind = Math.sin(x * 12.9 + z * 78.2) < 0 ? 'palm' : 'palm2';
+    for (const k of [0, 1]) this.cut(kind, x, y, z, h, { ry: turn + (k * Math.PI) / 2, sway: 0.07, dim: k === 1 });
     return this;
   }
   /** Finishes the model. */

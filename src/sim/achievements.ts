@@ -7,7 +7,7 @@ import { isKnown, planState } from './plans';
 import { crews } from './production';
 import { campaignsOn, fairHere, lineWait, visitorNews } from './travel';
 import type { Emit, GameState, Good, Person, Structure, TransitKind } from './types';
-import { appealAt, auraOf, cell, clamp, deed, defOf, index, isBuilt, isTop, isUsable, log, neighbours, rainbowNow, seasonOf, seatsOf } from './util';
+import { appealAt, auraOf, cell, clamp, deed, defOf, index, isBuilt, isTop, isUsable, log, neighbours, rainbowNow, seasonAt, seasonOf, seatsOf } from './util';
 import { viewAt } from './wild';
 
 export const FEAT_GROUPS = { town: 'Growing up', build: 'Card and scissors', near: 'Good neighbours', work: 'Farms and trade', people: 'The locals', visit: 'Wish you were here', ride: 'Getting around', odd: 'Little moments' } as const;
@@ -102,7 +102,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'visitors-50k', group: 'visit', name: 'On Every Postcard', text: 'Welcome 50,000 visitors.', goal: 50000, now: (s) => s.stats.visitors },
   { id: 'critic', group: 'visit', name: 'Five Stars', text: 'Get a rave review from a critic.', now: (s) => +!!s.reviewUntil },
   { id: 'price', group: 'visit', name: 'Worth Every Penny', text: 'Pack out a place with 10 seats or more while its prices are high.', now: (s) => +index(s).venues.some((x) => x.price > 1.1 && !defOf(x).venue!.free && isUsable(x) && seatsOf(s, x) >= 10 && (index(s).guests.get(x.id) ?? 0) >= seatsOf(s, x)) },
-  { id: 'winter', group: 'visit', name: 'Summer in January', text: 'Keep an outdoor attraction open in winter.', now: (s) => +(seasonOf(s.time) === 'winter' && index(s).structures.some((x) => defOf(x).outdoor && isTop(x) && isUsable(x))) },
+  { id: 'winter', group: 'visit', name: 'Summer in January', text: 'Keep an outdoor attraction open in winter.', now: (s) => +(seasonAt(s) === 'winter' && index(s).structures.some((x) => defOf(x).outdoor && isTop(x) && isUsable(x))) },
   { id: 'rooms', group: 'visit', name: 'No Vacancy', text: 'Fill every hotel room in town.', plans: ['motel'], now: (s) => { const { rooms, booked } = visitorNews(s); return +(rooms > 0 && booked >= rooms); } },
   { id: 'ads', group: 'visit', name: "Can't Miss Us", text: 'Run three different adverts at once.', plans: ['agency'], goal: 3, now: (s) => campaignsOn(s).length },
   { id: 'fairs', group: 'visit', name: "Fair's Fair", text: 'Host a fair in every season.', plans: ['fair'], goal: 4, now: (s) => done(s, 'fair') },

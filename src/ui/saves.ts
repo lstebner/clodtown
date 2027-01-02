@@ -1,5 +1,5 @@
 /** Where towns are kept: three places in the browser, and files that players can take with them. */
-import { Game, SAVE_VERSION, calendar, index, type GameState } from '../sim';
+import { Game, SAVE_VERSION, calendar, index } from '../sim';
 import { openBox, type Box } from './box';
 
 export const SLOTS = [1, 2, 3] as const;
@@ -97,17 +97,17 @@ function note(n: Notes) { if (box && waiting.size) noted = n; else old.put(NOTES
 
 /** What a sign on the title screen says about a town. */
 export interface Kept { slot: Slot; /** Missing if the save can't be opened. */ about?: About; played?: number }
-export interface About { town: string; pop: number; rating: number; level: number; cash: number; when: string; seed: number }
-export function aboutTown(s: GameState): About {
+export interface About { /** The first town, which the save is known by. */ town: string; /** In every town together. */ pop: number; isles: number; rating: number; level: number; cash: number; when: string; seed: number }
+export function aboutTown({ first: s, towns }: Game): About {
   const c = calendar(s.time);
-  return { town: s.town, pop: index(s).people.filter((p) => p.kind === 'resident').length, rating: Math.round(s.rating), level: s.level, cash: s.cash, when: `${c.month}, year ${c.year}`, seed: s.seed };
+  return { town: s.town, pop: towns.reduce((n, q) => n + index(q).people.filter((p) => p.kind === 'resident').length, 0), isles: towns.length, rating: Math.round(s.rating), level: s.level, cash: s.cash, when: `${c.month}, year ${c.year}`, seed: s.seed };
 }
 export const readTown = (n: Slot) => get(keyOf(n));
 /** A fresh copy of a town. Changing it changes nothing that is kept. */
 export const loadTown = (n: Slot) => { const json = readTown(n); return json === null ? null : Game.load(json); };
 export function keptTowns(): (Kept | null)[] {
   const { played } = notes();
-  return SLOTS.map((slot) => { if (readTown(slot) === null) return null; const g = loadTown(slot); return { slot, about: g ? aboutTown(g.state) : undefined, played: played[slot] }; });
+  return SLOTS.map((slot) => { if (readTown(slot) === null) return null; const g = loadTown(slot); return { slot, about: g ? aboutTown(g) : undefined, played: played[slot] }; });
 }
 /** The town to carry on with: the last one played, or failing that any that can be opened. */
 export function lastTown(all = keptTowns()): Slot | null {
@@ -140,7 +140,7 @@ export function checkFile(text: string): { json: string; about: About } | { erro
   if (typeof version === 'number' && version > SAVE_VERSION) return { error: 'That town is from a newer version of the game. Update yours, then try again.' };
   try {
     // An hour of its life, on a copy, finds files that are damaged or were never towns.
-    const g = Game.load(text), about = g && aboutTown(g.state);
+    const g = Game.load(text), about = g && aboutTown(g);
     if (!g || !about || typeof about.town !== 'string' || ![about.cash, about.rating, about.level, about.seed, g.state.time].every(Number.isFinite)) return no;
     g.step(60);
     return Number.isFinite(g.state.cash) ? { json: text, about } : no;
@@ -152,7 +152,7 @@ export function saveFile(n: Slot) {
   const json = readTown(n), g = loadTown(n);
   if (json === null) return;
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  a.href = url; a.download = g ? fileName(aboutTown(g.state)) : `town-${n}.modtown.json`;
+  a.href = url; a.download = g ? fileName(aboutTown(g)) : `town-${n}.modtown.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }

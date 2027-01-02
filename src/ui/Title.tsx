@@ -114,7 +114,7 @@ function Lot({ n, k, first, open, start, bulldoze }: { n: Slot; k: Kept | null; 
   const a = k?.about, played = playedText(k?.played);
   if (!k) return <div class="lot-row"><Strip row={n} first={first} kind="empty" go={start}><b>Empty lot</b><small>Start a town here</small></Strip></div>;
   return <div class="lot-row" data-slot={n}>
-    {a ? <Strip row={n} first={first} kind="town" go={open}><b>{a.town}</b><span><span>Pop. {a.pop.toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {a.rating}</span><span>Level {a.level}</span><span>{money(a.cash)}</span></span><small><span>{a.when}</span>{played && <span>{played}</span>}</small></Strip>
+    {a ? <Strip row={n} first={first} kind="town" go={open}><b>{a.town}</b><span><span>Pop. {a.pop.toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {a.rating}</span><span>Level {a.level}</span><span>{money(a.cash)}</span>{a.isles > 1 && <span>{a.isles} islands</span>}</span><small><span>{a.when}</span>{played && <span>{played}</span>}</small></Strip>
       : <Strip row={n} first={first} kind="town broken" go={open}><b>Town {n}</b><small>This one won't open. Export it to keep a copy.</small></Strip>}
     <div class="tools"><button type="button" data-row={n} data-col={1} aria-label={`Export ${a?.town ?? `town ${n}`}`} title="Export" onClick={() => saveFile(n)}><Icon of="export" size={20} /></button>
       <button type="button" data-row={n} data-col={2} aria-label={`Delete ${a?.town ?? `town ${n}`}`} title="Delete" onClick={bulldoze}><Icon of="remove" size={20} /></button></div>

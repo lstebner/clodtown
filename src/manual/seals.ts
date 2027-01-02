@@ -8,8 +8,8 @@ import { SLOTS, loadTown, refreshSaves } from '../ui/saves';
 
 export interface Known { defs: Set<string>; crops: Set<Good>; transit: Set<TransitKind>; combos: Set<string>; people: Set<string>; /** A resident has pitched a two-in-one place. */ mixes: boolean }
 
-/** Every town has these within its first few levels, without choosing them, so there is no secret to keep. */
-const SOON = PLANS.filter((p) => p.free).flatMap((p) => p.unlock ?? []);
+/** Every town has these within its first few levels, without choosing them, so there is no secret to keep. What comes with an island takes a good deal longer. */
+const SOON = PLANS.filter((p) => p.free && !p.isle).flatMap((p) => p.unlock ?? []);
 export function learn(): Known {
   const k: Known = { defs: new Set([...START_UNLOCKED, ...SOON]), crops: new Set(START_CROPS), transit: new Set(), combos: new Set(), people: new Set(), mixes: false };
   for (const n of SLOTS) {

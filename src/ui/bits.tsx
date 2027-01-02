@@ -33,6 +33,11 @@ export const Row = ({ label, children }: { label: ComponentChildren; children: C
 export const Coin = ({ children, poor }: { children: ComponentChildren; poor?: boolean }) => <span class={`coin ${poor ? 'poor' : ''}`}>{children}</span>;
 /** A button that spends money, with the price on a coin. It can still be pressed without enough, to hear what is missing. */
 export const Pay = ({ cost, children, go, off }: { cost: number; children: ComponentChildren; go: () => void; off?: boolean }) => <button class="pay" aria-disabled={off || st().cash < cost} onClick={go}><span>{children}</span><Coin poor={st().cash < cost}>{money(cost)}</Coin></button>;
+/** A number to type over. Boards redraw while the town carries on, so what is being typed is kept here until it is done. */
+export function Count({ value, label, save }: { value: number; label: string; save: (n: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return <input type="number" min={0} value={typed ?? value} aria-label={label} onInput={(e) => setTyped(e.currentTarget.value)} onChange={(e) => { save(Math.max(0, Math.round(Number(e.currentTarget.value)) || 0)); setTyped(null); }} onBlur={() => setTyped(null)} />;
+}
 export const Close = ({ go, label = 'Close' }: { go: () => void; label?: string }) => <button class="x" aria-label={label} title={label} onClick={go}><Icon of="close" size={16} /></button>;
 export const Link = ({ kind, id }: { kind: 'structure' | 'person'; id: number | null }) => {
   const name = id && (kind === 'structure' ? st().structures[id]?.name : st().people[id]?.name);

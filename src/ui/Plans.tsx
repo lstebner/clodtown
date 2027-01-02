@@ -11,7 +11,7 @@ import { openLayer } from './Transit';
 
 const count = (n: number) => `${n} blueprint${n === 1 ? '' : 's'}`;
 /** Everything there is to choose has been chosen. */
-const allKnown = () => PLANS.every((p) => isKnown(ui.game.state, p));
+const allKnown = () => PLANS.every((p) => p.isle || isKnown(ui.game.state, p));
 /** Blueprints worth telling the player about: ones they could choose now. */
 export const toChoose = () => plansToChoose(ui.game.state);
 /** The next level brings a blueprint, because there are more left than the town has saved. */
@@ -74,7 +74,7 @@ export function Plans({ close }: { close: () => void }) {
         : s.blueprints ? `You have ${count(Math.min(s.blueprints, plansLeft(s)))} saved, but nothing is open at this level yet.` : `Next one at level ${lv.level + 1}. ${(lv.need - lv.now).toLocaleString('en-US')} XP to go!`}</p></div>
       <Close go={close} /></header>
     <div class="folders" ref={list}>{kinds.map((b) => {
-      const all = PLANS.filter((p) => p.branch === b), mine = all.filter((p) => isKnown(s, p)), ready = openIn(b), on = open.includes(b);
+      const all = PLANS.filter((p) => p.branch === b && (!p.isle || isKnown(s, p))), mine = all.filter((p) => isKnown(s, p)), ready = openIn(b), on = open.includes(b);
       const near = mysteries(s, b).slice(0, SECRETS), far = all.length - mine.length - ready.length - near.reduce((k, m) => k + m.plans.length, 0), asked = (m: Mystery) => !!want && m.plans.includes(want.id);
       return <section key={b}>
         <h3><button data-kind={b} aria-expanded={on} onClick={() => flip(b)}><Icon of="right" size={16} /><b>{BRANCHES[b]}</b>

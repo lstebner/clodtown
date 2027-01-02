@@ -1,0 +1,62 @@
+/** The sea chart: every island there is, drawn small, with the ships between them. Picking one goes there. */
+import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
+import { ISLANDS, cargoOf, cell, cellPos, defOf, districtAt, index, isBuilt, islandOf, islandsForSale, portOf, wildAt, type Category, type GameState, type Island } from '../sim';
+import { buyIsland, isPhone, sailTo, set, ui, useUi } from './store';
+import { residents } from './Hud';
+import { Icon } from './icons';
+import { Close, Pay, money } from './bits';
+
+/** The middle of each island on the chart, in hundredths of it: on a wide screen, and on a phone. */
+const SPOT: Record<string, { wide: [number, number]; tall: [number, number] }> = { home: { wide: [33, 47], tall: [50, 27] }, tropical: { wide: [78, 55], tall: [52, 79] } };
+/** How far along the line between two islands there is open water. */
+const SEA = { wide: [0.6, 0.77], tall: [0.5, 0.69] };
+const ROOF: Record<Category, string> = { housing: '#e58a4e', agriculture: '#c9b458', manufacturing: '#a98046', food: '#e2606f', entertainment: '#9b7bd0', infrastructure: '#5f8fb8' };
+const CELL = 10, EDGE = 9;
+
+/** An island seen from above, with a block of card for each building. Anything nobody has bought is all trees. */
+function Chart({ isle, s }: { isle: Island; s?: GameState }) {
+  const { c0, r0, cols, rows } = isle, w = cols * CELL + EDGE * 2, h = rows * CELL + EDGE * 2, hot = isle.climate === 'tropical', out: JSX.Element[] = [], grid = s && index(s).grid, x0 = EDGE - c0 * CELL, y0 = EDGE - r0 * CELL;
+  s?.owned.forEach((own, i) => { const { c, r } = cellPos(i); if (own) out.push(<rect key={`o${i}`} x={x0 + c * CELL} y={y0 + r * CELL} width={CELL} height={CELL} fill="#f2e6c8" />); });
+  for (let r = r0; r < r0 + rows; r++) for (let c = c0; c < c0 + cols; c++) {
+    const x = x0 + c * CELL + CELL / 2, y = y0 + r * CELL + CELL / 2, at = grid?.get(cell(c, r)), k = (c * 7 + r * 13 + 400) % 5;
+    if (at) { const tall = 5.6 + at.level * 0.5; out.push(<g key={`b${c},${r}`}><rect x={x - tall / 2 + 0.9} y={y - tall / 2 + 1.1} width={tall} height={tall} rx="0.8" fill="#22304f" opacity="0.25" /><rect x={x - tall / 2} y={y - tall / 2} width={tall} height={tall} rx="0.8" fill={at.ruined ? '#4a4550' : isBuilt(at) ? ROOF[defOf(at).category] : '#fffdf5'} stroke="#fffdf5" stroke-width="0.7" /><rect x={x} y={y - tall / 2 + 0.3} width={tall / 2 - 0.3} height={tall - 0.6} fill="#22304f" opacity="0.16" />{at.fire > 0 && <circle cx={x} cy={y} r="3.400" fill="#ff6a2b" stroke="#ffd24a" stroke-width="1" />}</g>); continue; }
+    const wild = s && wildAt(s, c, r);
+    if (wild) { out.push(wild.kind === 'lake' ? <rect key={`w${c},${r}`} x={x - 5} y={y - 5} width="10" height="10" rx="3" fill="#6fc3dd" /> : <path key={`w${c},${r}`} d={`M${x - 5} ${y + 4}L${x} ${y - 5}L${x + 5} ${y + 4}z`} fill="#9a938c" />); continue; }
+    if (s?.owned[cell(c, r)]) continue;
+    const far = s ? !s.districts.includes(districtAt(s, c, r)?.id ?? '') : false;
+    // A couple of trees to each block: palms in the tropics, and round ones or pines anywhere else.
+    for (const [dx, dy] of [[-2 + k * 0.5, -1.6], [2.2 - k * 0.3, 2]]) out.push(hot ? <path key={`t${c},${r},${dx}`} d={`M${x + dx} ${y + dy}m-3 0q3-3 3 0q0-4 3 0q-3-1-3 0q0 1-.4 2.600h-.700q.5-2 .400-2.600q-.5-1-2.300 0z`} fill="#2f8a57" stroke="#2f8a57" stroke-width="0.5" /> : <circle key={`t${c},${r},${dx}`} cx={x + dx} cy={y + dy} r={2.3 + (k % 3) * 0.25} fill={far ? '#5f9152' : '#79ac5c'} />);
+  }
+  return <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} style={{ '--w': String(w) }}>
+    <rect width={w} height={h} rx="13" fill="#fff" opacity="0.3" /><rect x="2.500" y="2.500" width={w - 5} height={h - 5} rx="11" fill="#fff" opacity="0.45" />
+    <rect x="5" y="6.200" width={w - 10} height={h - 10} rx="8.500" fill="#1d5f86" opacity="0.3" /><rect x="5" y="5" width={w - 10} height={h - 10} rx="8.500" fill="#f4dfa9" /><rect x="7.800" y="7.800" width={w - 15.6} height={h - 15.6} rx="6" fill={hot ? '#a9d27c' : '#a5cb7a'} />
+    {out}</svg>;
+}
+
+/** Everything there is to see from the crow's nest. */
+export function World({ close }: { close: () => void }) {
+  useUi();
+  const g = ui.game, s = g.state, tall = isPhone(), sale = islandsForSale(g.first), [eye, setEye] = useState<string | null>(null), on = sale.find((q) => q.id === eye), [name, setName] = useState('');
+  const spot = (id: string) => SPOT[id]?.[tall ? 'tall' : 'wide'] ?? [50, 50], place = ([x, y]: [number, number]) => ({ left: `${x}%`, top: `${y}%` }), of = (q: GameState) => q.island ?? 'home';
+  const ships = g.towns.flatMap((q, i) => { const v = portOf(q)?.ship; if (!v || v.leg === 'port' || !g.towns[v.to]) return [];
+    const a = spot(of(q)), b = spot(of(g.towns[v.to])), [from, to] = SEA[tall ? 'tall' : 'wide'].map((k) => (of(q) === 'home' ? k : 1 - k)), t = Math.min(1, Math.max(0, (q.time - v.since) / Math.max(1, v.due - v.since))), near = Math.min(Math.abs(from), Math.abs(to)), far = Math.max(from, to), k = near + (far - near) * (v.leg === 'there' ? 1 : v.leg === 'out' ? t : 1 - t);
+    return [{ i, at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as [number, number], left: (b[0] < a[0]) === (v.leg === 'out'), full: cargoOf(v) > 0 }]; });
+  return <><header><Icon of="boat" size={28} /><h2>Islands</h2><Close go={close} /></header>
+    <div class={`chart-sea ${tall ? 'tall' : ''}`}>
+      <svg class="routes" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">{g.towns.slice(1).map((q) => { const [a, b] = [spot('home'), spot(of(q))]; return <path key={of(q)} d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} vector-effect="non-scaling-stroke" />; })}</svg>
+      {g.towns.map((q, i) => { const fire = index(q).structures.some((x) => x.fire > 0), here = i === g.at;
+        return <button key={of(q)} class={`isle ${here ? 'here' : ''}`} style={place(spot(of(q)))} aria-current={here ? 'true' : undefined} onClick={() => sailTo(i)}><Chart isle={islandOf(q)} s={q} />
+          <span class="plate"><b>{q.town}</b><small><span>Pop. {residents(q).toLocaleString('en-US')}</span><span><Icon of="star" size={12} /> {Math.round(q.rating)}</span>{fire && <em>On fire!</em>}</small></span></button>; })}
+      {sale.map((q) => <button key={q.id} class={`isle sale ${eye === q.id ? 'on' : ''}`} style={place(spot(q.id))} aria-expanded={eye === q.id} onClick={() => { setEye(q.id); setName(q.name ?? ''); }}><Chart isle={ISLANDS[q.id]} /><span class="plate"><b>{q.name}</b><small>For sale, {money(q.price!)}</small></span></button>)}
+      {ships.map((q) => <svg key={q.i} class="little-ship" aria-hidden="true" viewBox="0 0 44 24" style={{ ...place(q.at), '--way': q.left ? '-1' : '1' }}><path d="M2 14h40l-6 8H7z" fill="#22304f" />{q.full && <><path d="M16 8h7v6h-7z" fill="#e2606f" /><path d="M24 8h7v6h-7z" fill="#ffc629" /></>}<path d="M6 4h8v10H6z" fill="#fffdf5" /></svg>)}
+    </div>
+    {on && <form class="offer" onSubmit={(e) => { e.preventDefault(); }}><p><b>{on.name}.</b> {on.about}</p>
+      <label>Name your new town<input value={name} maxLength={24} autocomplete="off" onInput={(e) => setName(e.currentTarget.value)} /></label>
+      <div class="acts"><Pay cost={on.price!} go={() => buyIsland(on.id, name)}>Buy it!</Pay><button type="button" onClick={() => setEye(null)}>Not now</button></div>
+      {s.cash < on.price! && <p class="hint">You're {money(Math.ceil(on.price! - s.cash))} short.</p>}</form>}
+  </>;
+}
+/** When the chart is worth a button: once there is another island, or the town is big enough or rich enough to start wondering. */
+export const seesIslands = (s: GameState) => ui.game.towns.length > 1 || s.level >= 20 || s.cash >= 75000;
+export const openChart = () => set({ dialog: 'world' });

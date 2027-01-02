@@ -50,7 +50,7 @@ export const ui = {
   plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | 'book' | 'pitch' | 'feats' | null,
+  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | 'book' | 'pitch' | 'feats' | 'world' | null,
   /** The invention the recipe book is open at. */
   page: null as number | null,
   /** The achievement to show first on their board. */
@@ -181,7 +181,7 @@ let slot: Slot | null = null, warned = false;
 
 type Listener = Parameters<Game['on']>[0];
 const listeners: Listener[] = [(e) => { 
-  if (e.type === 'toast') toast(e.text, e.mood);
+  if (e.type === 'toast') toast(e.from ? `${e.from}: ${e.text}` : e.text, e.mood);
   if (e.type === 'achievement') toast('', 'good', e.ids);
   if (e.type === 'level') { ui.banner = e.level; setTimeout(() => { if (ui.banner === e.level) set({ banner: 0 }); }, 4000); }
 }];
@@ -207,6 +207,14 @@ export function showBehind(n: Slot | 'show') {
   ui.behind = n;
   if (n === 'show') void showcase(); else swap(() => { const g = loadTown(n); if (g) ui.game = g; });
 }
+/** Goes to another island. The clock keeps the speed it had. */
+export function sailTo(town: number) {
+  if (town === ui.game.at) return set({ dialog: null });
+  set({ dialog: null }); swap(() => arrive({ type: 'goTo', town }));
+}
+/** Buys an island and goes straight there, as there is a town to start. */
+export function buyIsland(island: string, name: string) { set({ dialog: null }); swap(() => arrive({ type: 'buyIsland', island, name })); }
+function arrive(cmd: Command) { if (send(cmd).ok) Object.assign(ui, tidy(), { speed: ui.speed }); }
 /** The busy little town that comes with the game, for players who have none of their own yet. */
 async function showcase() {
   set({ veil: true });

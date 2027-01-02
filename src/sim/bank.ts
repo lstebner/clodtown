@@ -8,7 +8,7 @@ export const owed = (s: GameState) => s.bank.owed;
 export const isBehind = (s: GameState) => s.bank.owed > 0 && s.time >= s.bank.due;
 /** The most the town may owe. It depends mostly on the credit score, slowly at first and then faster, so big loans have to be earned. A bigger town gets a little more. */
 export function creditLimit(s: GameState): number {
-  const pop = index(s).people.filter((p) => p.kind === 'resident').length;
+  const pop = index(s).people.filter((p) => p.kind === 'resident').length + (s.kin?.pop ?? 0);
   return Math.round((BANK.least + BANK.most * (s.bank.credit / 100) ** 2 + pop * BANK.each) / 100) * 100;
 }
 /** The share of the debt added every midnight. */

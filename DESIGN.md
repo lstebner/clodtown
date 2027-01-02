@@ -28,7 +28,7 @@ Update this file when a rule or a decision changes, not when a number does.
 
 Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Time and weather](#time-and-weather) ·
 [Land and roads](#land-and-roads) · [Building](#building) · [People](#people) · [Inventions](#inventions) · [Goods and trucks](#goods-and-trucks) ·
-[Money](#money) · [Progress](#progress) · [Things that happen](#things-that-happen) · [A new town](#a-new-town) ·
+[Other islands](#other-islands) · [Money](#money) · [Progress](#progress) · [Things that happen](#things-that-happen) · [A new town](#a-new-town) ·
 [Interface](#interface) · [Architecture](#architecture) · [Working on it](#working-on-it) ·
 [Decisions](#decisions) · [Known limits](#known-limits) · [Roadmap](#roadmap)
 
@@ -54,7 +54,8 @@ name is on a highway sign. The original look, CSS boxes with a little ASCII art,
 - **Structure:** anything on a block. A **venue** is one that people visit. A **depot** is one that stores goods
   and runs trucks: the Warehouse and the Distribution Center.
 - **Resident:** lives here, and may have a job. **Visitor:** comes for the day, or for a night or two if there is a hotel.
-- **The gate:** the road out of town, on the west side. Visitors, exports and bought lumber use it, though visitors and
+- **Island:** the land one town stands on. **World:** all the player's islands together. **The first town** is the one the world began with.
+- **The gate:** the road out of town, on the west side. On an island without a bridge it is a pier. Visitors, exports and bought lumber use it, though visitors and
   exports may also go by train, and visitors by plane or ship.
 - **Looks** (`appeal` in code): how pleasant a block is, from what surrounds it. A structure's effect on its
   neighbours is its **aura**.
@@ -77,6 +78,7 @@ and land.
   what people are doing. The player can pause or speed up (`SPEEDS`), and the UI runs the small hours faster unless that is switched off.
 - Months have their real names but last only a few days, so a player sees the seasons change. Games start in spring.
 - Day length follows the seasons. Crops, parks and street lights follow the sun. It averages out over a year.
+- **In the tropics it is always summer** (`seasonAt`), with its own odds for the weather. Outdoor places never shut, and there is no snow or fog. The calendar still moves on, and so does the length of the day.
 - Weather is drawn from odds that depend on the season. It affects crops, visitor numbers, walking speed, parks
   and fires.
 - **Fog** only comes in spring and autumn, in place of some of the cloudy days. It is mostly for looks: a few visitors stay away, and there is little
@@ -309,6 +311,30 @@ some are far bigger, with a better bonus and longer to fill them.
 clearly more than exporting earns, so a mill is worth having. By default more lumber is kept back than other goods.
 
 **Compost** speeds up a farm's next crop. Whether it should do more is an open question.
+
+## Other islands
+A rich town can buy another island. It gets a town of its own, with four founders in tents, a pier instead of a bridge, and no guide, as the player has done all this
+before. Everything happens there by the same rules. What makes an island different is in `ISLANDS` in `data.ts`.
+
+- **The sea chart** shows every island from above, with its buildings, its ships and any that are for sale. Picking one goes there. Its button, a little boat under the
+  zoom buttons, turns up once the town is at a high level or has a lot of money, and always once there is a second island.
+- **The rules run for every island all the time,** but only the one on the screen is drawn. From the others, only bad news gets a message, with the name of the town in front.
+- **Shared by the world:** money and loans, level, blueprints, perk cards, goals, achievements, combos found, and market prices. Each town's XP counts towards the one level.
+- **Belonging to one town:** people, trucks, stock, rating, visitors, orders, weather, inventions, land.
+- **Once a night for everyone:** sponsors, interest, the county's help and market prices happen in the first town only, or each island would do them again.
+- **Climate.** A few crops grow anywhere, the native ones only in their own climate, and everything else only where there is a winter (`growsIn`). A building can need a
+  climate too. What an island brings comes with it, for free: for the tropics that is pineapples, coconuts, the cargo port and the beach resort. Until then the game
+  never lets on that there is any more, not in the blueprints, the cards or the manual.
+
+**Cargo ships** are the only thing that goes between islands. The town that wants something asks for it, rather than the one that has it deciding to send it:
+- On the Trade board, the player says how many of a good to keep in stock. While there are fewer, other islands send what they can spare, which never includes what they were
+  told to keep or are having shipped in themselves.
+- Both islands need a cargo port. Trucks take the goods to the quay, and the ship takes them from there. Each port has one ship, which carries goods out for the other towns and
+  brings back what its own town asked for. It leaves once it is half full, or after a few hours.
+- Ships wait out storms, unless the port is at the top level. One that finds no room at the other end waits for a day, then goes home with what it has.
+- Nothing is ever lost at sea. If a port is demolished, what was on its ship or quay goes to the warehouses, as far as there is room.
+
+The price, the size of the island, which crops can't take the heat, and sharing goals, achievements and market prices haven't been tried by Luke yet.
 
 ## Money
 - **The town owns everything.** Sales come in and wages go out of one treasury. Each structure keeps a ledger. It
@@ -556,6 +582,7 @@ one tick must count them live.
 | `ideas.ts` | Inventions: having an idea, tasting, menus, fans, classics, and pitching two places in one |
 | `flavours.ts`, `mixes.ts` | What goes into inventions, and the two-in-one places worked out from pairs of buildings |
 | `wild.ts` | Lakes and mountains: where they go, how they make blocks look better, and clearing them |
+| `world.ts` | Several towns in one world: what they share, buying an island, cargo ships, and packing it all into one save |
 | `camp.ts`, `bank.ts`, `level.ts`, `guide.ts`, `seed.ts` | One subject each |
 | `status.ts` | What everything is doing, or why it is stuck, in words |
 | `util.ts` | Randomness, calendar, geometry, trips, lookups, structure helpers, perks |
@@ -579,6 +606,7 @@ one tick must count them live.
 | `Portholes.tsx` | Choosing what to show in the live views |
 | `Boards.tsx` | The noticeboard, people, trade and the bank |
 | `Dialogs.tsx` | Screens that stop the clock: packs of cards, the menu |
+| `World.tsx` | The sea chart, and buying an island |
 | `bits.tsx`, `icons.tsx` | Small pieces that several screens share, and the drawings on buttons |
 | `pins.ts` | Keeps rings, cards and bubbles next to their place in town, every frame |
 | `Map.tsx` | The whole classic map, and zooming and finding places on either map |
@@ -586,7 +614,7 @@ one tick must count them live.
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
 | `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
 | `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
-| `paper-sea.ts` | The coast: beach, water, waves, the bridge, piers, fishing boats and the cruise ship |
+| `paper-sea.ts` | The coast: beach, water, waves, the bridge or landing pier, other piers, and everything that floats |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Plans.tsx` | The blueprints, in a folder for each kind |
@@ -648,6 +676,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
 - A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
+- Version 16 added pineapples, coconuts and worlds with more than one town. A town on its own is saved as it always was.
 - Version 15 added tinned fish. The coast itself needed no migration, because it lies outside the map.
 - Towns from before there were lakes and mountains only get them in districts they haven't bought, so they lose no land.
 - When a save from another version is loaded, the original is kept as a backup.
@@ -661,6 +690,16 @@ people arrive. A save names its island, or leaves it out for the first one, so o
 - Districts are cut off at the edge of their island, so a small one can have a single district and nothing to sell.
 - A gate has to be on the west coast for now, because that is where the bridge is drawn.
 - `test/islands.test.ts` plays whole towns on two small islands that aren't in the game.
+
+**Several towns in one world.** Each town is a whole `GameState`, and nearly all of the code only ever sees one. `Game.first` is the first town, which holds the others in
+`world.isles`. `Game.state` is the one the player is looking at, and is what the UI draws.
+- **What is shared is lent.** Before a town's turn, everything in `SHARED` (`world.ts`) is copied to it from the town before. The copies are of references, so it is cheap. Only the first
+  town's copy is saved. To share something else, add it to that list.
+- **What a town knows about the others** is in `kin`, which is worked out every five minutes and never saved: their names, XP, people and what they want shipped.
+- Ships move in `sail`, after all the towns have had their turn. It is the only place where one town's stock becomes another's.
+- New goods and crops must not change what happens in a world that hasn't met them. The daily market skips them, so that the same seed still makes the same town.
+- The scene and the classic map start afresh when `Game.state` becomes another town. Anything in the UI that remembers things about a town has to do the same.
+- With a full tropical island, a tick took about one and a half times as long as with the first town alone.
 
 ## Working on it
 - **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a blueprint in `PLANS` that unlocks it. Most of
@@ -756,12 +795,12 @@ In this order, agreed with Luke:
    solar and wind farms, water works. Outdoor attractions close in winter. Since then: juice, salad and pizza shops, a cat
    cafe, and oranges, avocados, bananas, peaches, almonds, maple syrup and olives for tree farms. More can be added a few at a time.
 
-5. **Islands.** Next. See below.
+5. **Islands.** Under way. See below.
 
 ### Islands
-Agreed with Luke as a direction. The coast and the groundwork are built, and the rest isn't.
+Agreed with Luke as a direction. The first three steps are built, and the third is waiting for Luke's playtesting. The rest isn't.
 
-The player will be able to buy islands, each with a town of its own. They are very expensive, which
+The player can buy islands, each with a town of its own. How that works is under [Other islands](#other-islands). They are very expensive, which
 also gives rich towns something to spend on. Small ones have no districts. A world view shows them all, and picking one opens it to watch
 and change, as the game works today. Only that one is drawn, but the rules run for all of them.
 
@@ -769,8 +808,8 @@ and change, as the game works today. Only that one is drawn, but the rules run f
 1. **The coast.** Done: water around the map, a bridge, fishing docks, a cannery and a cruise terminal. See [Land and roads](#land-and-roads). Prices
    and catches come from bot towns, and are waiting for Luke's playtesting.
 2. **Groundwork.** Done: each town knows which island it is on, with its own size, districts and gate, and saves are in IndexedDB. See
-   [Architecture](#architecture). Nothing a player can see changed. Still to do with the next step: a world that holds several towns and what they share, and a dock to arrive at.
-3. **The tropical island,** with the world view and cargo ships. Luke playtests it before there are more.
+   [Architecture](#architecture).
+3. **The tropical island,** with the world view and cargo ships. Built. Luke playtests it before there are more.
 4. **More islands,** mining, and a choice of map for a new game.
 
 **Each island has a character:** a climate, something native, something only it can have, and something it has to ship in.

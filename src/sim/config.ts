@@ -1,6 +1,6 @@
 import type { Category, LandformKind, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */
@@ -31,6 +31,11 @@ export const DEVELOP = { first: 200, step: 35 };
 export const LANDFORMS: Record<LandformKind, { clear: number; looks: number }> = { lake: { clear: 12000, looks: 4 }, mountain: { clear: 20000, looks: 3 } };
 /** The fewest and most blocks one covers, in Old Town and in the other districts. */
 export const LANDFORM_SIZE = { home: [2, 3], away: [2, 5] } as const;
+/**
+ * Ships between islands. crossing: minutes at sea each way. half: it sails at once when this share of it is full. wait: how long it waits for more otherwise.
+ * crates: shiploads a port will stack up. patience: how long it lies off a port that can't take it before it turns back.
+ */
+export const SHIP = { crossing: 360, half: 0.5, wait: 240, crates: 1.5, patience: DAY };
 export const START_CASH = 5500;
 /** In a new town the first few buildings go up in at most this many minutes. */
 export const QUICK_BUILDS = 4;

@@ -1,4 +1,5 @@
 import { isCamp } from './camp';
+import { SHIP } from './config';
 import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES, type LineKind } from './data';
 import { FORM } from './flavours';
 import { lumberGap } from './logistics';
@@ -6,10 +7,11 @@ import { lakeActivity, venueOpen } from './people';
 import { buildSpeed, crews, dockFull, growthFactor, stormBound } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
+import { cargoOf, cratesAt, shipWait } from './world';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
 import { cornerName, lineOf, transitWord } from './transit';
 import { landmarkDraw, powerPay, waterSupply } from './utilities';
-import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings } from './util';
+import { bedsOf, islandOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -79,6 +81,16 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (stormBound(s, x)) return st('idle', 'boats in', 'Too rough out there. The boats are staying in until the storm passes.');
     return duty ? st('good', `fishing ${pc}`, `Boats are out after ${what}, ${pc}`) : st('idle', 'boats in', 'Boats are tied up until the morning shift');
   }
+  if (d.port) {
+    const v = x.ship, wait = shipWait(s, x), far = v ? s.kin?.names[v.to] ?? 'the other island' : '', h = v ? Math.max(1, Math.ceil((v.due - s.time) / 60)) : 0, n = v ? cargoOf(v) : 0;
+    if (v?.leg === 'out') return st('good', `back in ${h + SHIP.crossing / 60}h`, `The ship is taking ${n} goods to ${far}, and gets there in ${h} ${h === 1 ? 'hour' : 'hours'}.`);
+    if (v?.leg === 'there') return n ? st('warn', "can't unload", `The ship is waiting off ${far}, because there is no room at the port there.`) : st('good', 'unloading', `The ship is at ${far}.`);
+    if (v?.leg === 'back') return st('good', `back in ${h}h`, `The ship is on its way home${n ? ` with ${n} goods` : ''}. It gets here in ${h} ${h === 1 ? 'hour' : 'hours'}.`);
+    if (n) return st('warn', 'full', `No room for what the ship brought. ${whyNoTruck(s)}`);
+    if (!s.kin) return st('idle', 'nowhere to go', 'The ship has no other island to sail to yet.');
+    if (wait) return st(s.weather === 'storm' ? 'idle' : 'warn', s.weather === 'storm' ? 'ship in' : 'no ship', wait);
+    return cratesAt(x) ? st('good', `${cratesAt(x)} crated`, `Loading. The ship sails once it is half full, or after a few hours.`) : st('idle', 'ship in', 'The ship is in, with nothing to carry. Another island can ask for goods on its Trade board.');
+  }
   if (d.venue) {
     const n = ix.guests.get(x.id) ?? 0;
     if (d.fair && !fairOn(s.time)) { const { fair, days } = nextFair(s.time); return st('idle', `fair in ${days}d`, `An open field for now. The ${fair.name} comes in ${days === 1 ? '1 day' : `${days} days`}.`); }
@@ -142,7 +154,7 @@ export function activityOf(s: GameState, p: Person): string {
 export function vehicleText(s: GameState, v: Vehicle): string {
   const j = s.jobs.find((q) => q.id === v.job);
   if (v.kind === 'supplier' && v.state !== 'toHome') return `Bringing ${v.cargo} lumber to ${(v.target && s.structures[v.target]?.name) || 'town'}`;
-  const name = (id: number) => (id === 0 ? 'the town gate' : s.structures[id]?.name ?? 'nowhere');
+  const name = (id: number) => (id === 0 ? (islandOf(s).pier ? 'the pier' : 'the town gate') : s.structures[id]?.name ?? 'nowhere');
   if (v.state === 'idle') return 'Parked';
   if (v.state === 'toHome' || !j) return 'Heading back';
   const g = GOODS[j.good].name;

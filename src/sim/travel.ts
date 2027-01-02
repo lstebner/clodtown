@@ -3,7 +3,7 @@ import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type LineKind
 import { comboOf, makePerson } from './people';
 import { landmarkDraw } from './utilities';
 import type { Emit, GameState, Person, Point, Structure, Tag } from './types';
-import { appealAt, dayOf, defOf, roadDist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, tagsOf, think, islandOf } from './util';
+import { appealAt, dayOf, defOf, roadDist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonAt, seasonOf, tagsOf, think, islandOf } from './util';
 
 const staffed = (s: GameState, x: Structure) => (index(s).staff.get(x.id)?.length ?? 0) > 0;
 const onDuty = (s: GameState, x: Structure) => (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
@@ -72,7 +72,7 @@ export const visitorsNow = (s: GameState) => index(s).people.reduce((n, p) => n 
 /** Kinds of place a visitor may hope to find. */
 export function wishable(s: GameState): Tag[] {
   // In winter nobody comes hoping for somewhere that is closed until spring.
-  const winter = seasonOf(s.time) === 'winter', ok = (d: StructureDef) => !d.fair && (!d.outdoor || !winter || index(s).venues.some((x) => x.def === d.id && isUsable(x) && !offSeason(s, x)));
+  const winter = seasonAt(s) === 'winter', ok = (d: StructureDef) => !d.fair && (!d.outdoor || !winter || index(s).venues.some((x) => x.def === d.id && isUsable(x) && !offSeason(s, x)));
   return [...new Set(s.unlocked.map((d) => STRUCTURES[d]).filter((d) => d.venue && ok(d)).flatMap((d) => tagsOf(d.venue!)))];
 }
 /** Someone new in town, swayed by whatever advertising, fairs and hotels there are. Those with a cabin `aboard` a ship never want a room. */
@@ -191,8 +191,8 @@ export function announceFair(s: GameState, emit: Emit) {
 }
 /** Says when open-air places close for the winter, and when they open again. */
 export function announceSeason(s: GameState) {
-  const winter = seasonOf(s.time) === 'winter';
-  if (winter === (seasonOf(s.time - DAY) === 'winter')) return;
+  const winter = seasonAt(s) === 'winter';
+  if (winter === (seasonAt(s, s.time - DAY) === 'winter')) return;
   const n = index(s).structures.filter((x) => defOf(x).outdoor && isBuilt(x) && !isTop(x)).length, many = n === 1 ? 'An outdoor place has' : `${n} outdoor places have`;
   if (n) log(s, winter ? `${many} closed for the winter.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
 }

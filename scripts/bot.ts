@@ -100,7 +100,7 @@ export function botTurn(g: Game, upgrades = true) {
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
   order.splice(30, 0, 'statue', 'solar', 'water', 'wind');
   order.push('golf', 'zoo', 'monument');
-  order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise');
+  order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise'); order.splice(12, 0, 'port'); order.splice(24, 0, 'resort');
   order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
   // Anything that needs the sea waits until there is a block beside it, and a cannery waits for somebody to fish.
   const shore = s.owned.some((own, i) => own && !ix.grid.has(i) && onCoast(s, cellPos(i).c, cellPos(i).r));

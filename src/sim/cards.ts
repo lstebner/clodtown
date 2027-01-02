@@ -49,7 +49,7 @@ export function notables(s: GameState): Notable[] {
   const here = new Map(Object.values(s.people).filter((p) => p.star).map((p) => [p.star, p]));
   return CARDS.filter((c) => c.person).map((card) => {
     const person = here.get(card.id);
-    return { card, person, state: person ? 'here' : s.waitingStars.includes(card.id) ? 'coming' : s.taken.includes(card.id) ? 'gone' : 'unknown' };
+    return { card, person, state: person || s.kin?.stars.includes(card.id) ? 'here' : s.waitingStars.includes(card.id) ? 'coming' : s.taken.includes(card.id) ? 'gone' : 'unknown' };
   });
 }
 /** Each midnight, every sponsor pays its share. */

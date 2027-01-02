@@ -1,5 +1,5 @@
 import { COLS, DAY, DAYS_PER_MONTH, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
-import { CARD, ISLANDS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type District, type Island, type StructureDef } from './data';
+import { CARD, growsIn, ISLANDS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type District, type Island, type StructureDef } from './data';
 import type { GameState, Good, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
 import { viewAt } from './wild';
 
@@ -54,6 +54,10 @@ export const cellPos = (i: number) => ({ c: (i % WORLD.cols) + WORLD.c0, r: Math
 const inFrame = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < WORLD.c0 + WORLD.cols && r < WORLD.r0 + WORLD.rows;
 /** The land a town is on. */
 export const islandOf = (s: GameState): Island => ISLANDS[s.island ?? 'home'];
+/** The season a town is having. It is always summer in the tropics, whatever the calendar says. */
+export const seasonAt = (s: GameState, t = s.time): Season => (islandOf(s).climate === 'tropical' ? 'summer' : seasonOf(t));
+/** Crops a building could grow on this island, whether or not the town knows them yet. */
+export const cropsFor = (s: GameState, d: StructureDef) => d.crops?.filter((g) => growsIn(g, islandOf(s).climate)) ?? [];
 /** Whether a block is on the island, rather than out at sea. */
 export const inMap = (s: GameState, c: number, r: number) => { const q = islandOf(s); return c >= q.c0 && r >= q.r0 && c < q.c0 + q.cols && r < q.r0 + q.rows; };
 /** Which way the sea is from a block on the coast, as a step of one block, or null inland. A corner looks south first, then west. */
@@ -281,7 +285,7 @@ export function nameFor(s: GameState, def: string) {
 /** What a new farm starts with: a crop nobody grows yet, or failing that, one that the fewest farms do. */
 function firstCrop(s: GameState, d: StructureDef) {
   const farms = Object.values(s.structures), grown = (g: Good) => farms.filter((x) => x.farm?.crop === g).length;
-  return d.crops?.filter((g) => s.crops.includes(g)).sort((a, b) => grown(a) - grown(b))[0];
+  return cropsFor(s, d).filter((g) => s.crops.includes(g)).sort((a, b) => grown(a) - grown(b))[0];
 }
 /** Puts a new structure on a block, still to be built. */
 export function place(s: GameState, id: string, c: number, r: number): Structure {
@@ -318,7 +322,7 @@ export const isShut = (x: Structure) => !!x.begun && !!x.workLeft && !defOf(x).b
 export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !x.ruined && !isShut(x);
 const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
 /** Open-air places close for the winter, until they are given a roof. */
-export const offSeason = (s: GameState, x: Structure) => !!defOf(x).outdoor && !isTop(x) && seasonOf(s.time) === 'winter';
+export const offSeason = (s: GameState, x: Structure) => !!defOf(x).outdoor && !isTop(x) && seasonAt(s) === 'winter';
 export function daysToSpring(t: number) { let n = 0; while (seasonOf(t + n * DAY) !== 'spring') n++; return n; }
 export const topLevel = (x: Structure) => defOf(x).levels ?? MAX_LEVEL;
 /** Whether it has gained its specialty. Big housing can still grow after that. */
@@ -335,6 +339,8 @@ export const bedsOf = (x: Structure) => bedsAt(x, x.level);
 export const storageOf = (x: Structure) => Math.floor((defOf(x).storage ?? 0) * scale(x));
 export const yieldScale = scale;
 /** Warehouses and anything else that stores goods and runs trucks. */
+/** Where ships from other islands come in. */
+export const isPort = (x: Structure) => !!defOf(x).port;
 export const isDepot = (x: Structure) => !!defOf(x).trucks && !!defOf(x).storage;
 export const trucksOf = (x: Structure) => { const n = defOf(x).trucks ?? 0; return isDepot(x) ? n + (x.level - 1) * Math.ceil(n / 3) : n; };
 export function seatsOf(s: GameState, x: Structure) {

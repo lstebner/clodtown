@@ -16,8 +16,8 @@ describe('the blueprint tree', () => {
   });
   it('starts a town with the free blueprints and nothing else', () => {
     const s = town().state;
-    expect(PLANS.filter((p) => isKnown(s, p)).map((p) => p.id)).toEqual(PLANS.filter((p) => p.free && !p.level).map((p) => p.id));
-    expect(PLANS.filter((p) => p.free && !p.level).flatMap((p) => p.unlock!).sort()).toEqual([...START_UNLOCKED].sort());
+    expect(PLANS.filter((p) => isKnown(s, p)).map((p) => p.id)).toEqual(PLANS.filter((p) => p.free && !p.level && !p.isle).map((p) => p.id));
+    expect(PLANS.filter((p) => p.free && !p.level && !p.isle).flatMap((p) => p.unlock!).sort()).toEqual([...START_UNLOCKED].sort());
   });
   it('lists each one after the one it grows out of, in the same branch and never at a lower level', () => {
     PLANS.forEach((p, i) => {
@@ -35,14 +35,16 @@ describe('the blueprint tree', () => {
       let left = PLANS.filter((p) => !p.free).length;
       for (let level = 2; left; level++) {
         s.level = level; s.blueprints++;
-        for (const p of PLANS) if (p.free && p.level === level) s.unlocked.push(...p.unlock!);
+        for (const p of PLANS) if (p.free && !p.isle && p.level === level) s.unlocked.push(...p.unlock!);
         const open = openPlans(s);
         expect(open.length, `level ${level}, seed ${seed}`).toBeGreaterThan(0);
         expect(choose(g, open[(seed * 7 + level * 13) % open.length].id).ok).toBe(true);
         left--;
       }
       expect(openPlans(s)).toEqual([]);
-      expect(STRUCTURE_LIST.every((d) => s.unlocked.includes(d.id))).toBe(true);
+      // All but what only comes along with an island.
+      const far = PLANS.filter((p) => p.isle).flatMap((p) => p.unlock ?? []);
+      expect(STRUCTURE_LIST.filter((d) => !s.unlocked.includes(d.id)).map((d) => d.id).sort()).toEqual(far.sort());
     }
   });
   it('spends one blueprint, and opens what comes next', () => {
@@ -76,12 +78,12 @@ describe('the blueprint tree', () => {
     expect(nearestPlan(s, 'saffron').id).toBe('saffron');
     for (let level = 1; level < 25; level++) {
       s.level = level;
-      for (const p of PLANS) if (p.free && (p.level ?? 0) <= level) for (const u of p.unlock!) if (!s.unlocked.includes(u)) s.unlocked.push(u);
+      for (const p of PLANS) if (p.free && !p.isle && (p.level ?? 0) <= level) for (const u of p.unlock!) if (!s.unlocked.includes(u)) s.unlocked.push(u);
       for (const b of Object.keys(BRANCHES) as (keyof typeof BRANCHES)[]) for (const m of mysteries(s, b)) {
         expect(m.need || m.level).toBeTruthy();
         if (m.need) expect(planState(s, m.need.id)).toBe('open');
       }
-      for (const p of PLANS) { const q = nearestPlan(s, p.id); expect(planState(s, q.id) !== 'later' || mysteries(s, q.branch).some((m) => m.plans.includes(q.id)), `${p.id} at ${level}`).toBe(true); }
+      for (const p of PLANS) { if (p.isle) { expect(Object.keys(BRANCHES).flatMap((b) => mysteries(s, b as 'crops')).some((m) => m.plans.includes(p.id))).toBe(false); continue; } const q = nearestPlan(s, p.id); expect(planState(s, q.id) !== 'later' || mysteries(s, q.branch).some((m) => m.plans.includes(q.id)), `${p.id} at ${level}`).toBe(true); }
     }
   });
 });

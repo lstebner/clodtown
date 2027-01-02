@@ -18,6 +18,8 @@ export const DECK_IDS = Object.keys(DECKS) as DeckId[];
 
 /** Together, as in the blueprint tree, rather than with the kind of work they do. */
 const TOURISM = PLANS.filter((p) => p.branch === 'tourism').flatMap((p) => p.unlock ?? []);
+/** What only turns up along with an island. Until then, nobody is told there is any more. */
+const FARAWAY = PLANS.filter((p) => p.isle).flatMap((p) => p.unlock ?? []);
 /** Out in the open air, though not always shut for the winter. */
 const GREEN = ['park', 'lake', 'statue', 'monument'];
 const BY_CATEGORY = { housing: 'homes', agriculture: 'farms', manufacturing: 'works', food: 'shops', entertainment: 'fun', infrastructure: 'services' } as const;
@@ -31,7 +33,7 @@ const dreamt = (s: GameState) => s.unlocked.map((d) => STRUCTURES[d]).filter((d)
 /** The cards in a deck that the town can build from, cheapest first, and how many more there are to unlock. */
 export function cardsIn(s: GameState, deck: DeckId): { cards: StructureDef[]; locked: number } {
   const all = [...STRUCTURE_LIST, ...dreamt(s)].filter((d) => deckOf(d.id) === deck), cards = all.filter((d) => s.unlocked.includes(d.id));
-  return { cards: cards.sort((a, b) => a.cost - b.cost), locked: guideShows(s, 'plans') ? all.length - cards.length : 0 };
+  return { cards: cards.sort((a, b) => a.cost - b.cost), locked: guideShows(s, 'plans') ? all.filter((d) => !s.unlocked.includes(d.id) && !FARAWAY.includes(d.id)).length : 0 };
 }
 /** The building the guide is asking for. */
 export const wanted = (s: GameState) => { const q = guideNow(s); return q?.state === 'todo' ? q.def : undefined; };

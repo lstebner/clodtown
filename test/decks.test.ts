@@ -15,6 +15,9 @@ describe('the hand of cards', () => {
     expect(openDecks(s)).toEqual(['homes']);
     expect(cardsIn(s, 'homes').cards.map((d) => d.id)).toEqual(['house', 'apartment']);
     expect(cardsIn(s, 'homes').locked).toBe(STRUCTURE_LIST.filter((d) => deckOf(d.id) === 'homes').length - 2);
+    // Nobody is told there is more until they have the island it comes with.
+    expect(deckOf('port')).toBe('services'); expect(deckOf('resort')).toBe('tourism');
+    for (const id of ['services', 'tourism'] as const) expect(cardsIn(s, id).locked).toBe(STRUCTURE_LIST.filter((d) => deckOf(d.id) === id).length - 1);
   });
 });
 
