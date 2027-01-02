@@ -1,4 +1,4 @@
-import { BUILD_SCALE, WAGES } from './config';
+import { BUILD_SCALE, WAGES, WORLD } from './config';
 import { allMixes } from './mixes';
 import type { Category, Good, ModKey, Season, Shift, Tag, Paint, TransitKind } from './types';
 
@@ -477,6 +477,20 @@ export const DISTRICTS: District[] = [
   { id: 'south', name: 'South', dc: 0, dr: 1, needs: ['home'] },
   { id: 'southeast', name: 'Southeast', dc: 1, dr: 1, needs: ['south', 'east'] },
 ];
+/** A piece of land with sea all round it, for one town. A district that reaches past its edge is cut off there, so a small island can be part of one. */
+export interface Island {
+  c0: number; r0: number; cols: number; rows: number;
+  /** Those that need nothing bought first belong to the town from the start. */
+  districts: District[];
+  /** Blocks developed at the start. Both ends are included. */
+  start: { c0: number; c1: number; r0: number; r1: number };
+  /** Where people and goods arrive, at a corner on the coast. */
+  gate: { x: number; y: number };
+}
+/** A town's save says which of these it is on. Never change the size of one that is in use without moving the towns already there. */
+export const ISLANDS: Record<string, Island> = {
+  home: { ...WORLD, districts: DISTRICTS, start: { c0: 0, c1: 4, r0: 1, r1: 4 }, gate: { x: 0, y: 3 } },
+};
 
 export const FIRST_NAMES = 'Ada Bo Cleo Dov Edie Fitz Gus Hana Ines Jory Kit Lark Milo Nell Otis Pia Quill Rosa Sol Tam Uma Vic Wren Xan Yuki Zed Bea Cal Dot Emi Flo Gil Huck Ivy Jun Koa Lou Mab Ned Opal Pip Remy Sage Teo Ursa Vera Walt Yara Zola Ash Birdie Cosmo Dune'.split(' ');
 export const LAST_NAMES = 'Applewhite Barrow Crumb Dapple Elmsworth Finch Gravel Hollis Inkwell Juniper Kettle Lumley Mossop Nettles Oakes Pocket Quimby Rook Sprocket Thistle Underhill Vole Wick Yarrow Zimmer Button Cobble Dumpling Fennel Goose Hatch Marrow Pickle Tumble Plum Biscuit'.split(' ');

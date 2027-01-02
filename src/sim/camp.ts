@@ -1,6 +1,5 @@
-import { GATE } from './config';
 import type { GameState, Structure } from './types';
-import { addressOf, bedsOf, cell, cellPos, dist, doorOf, index, isUsable, log, neighbours, place } from './util';
+import { addressOf, bedsOf, cell, cellPos, dist, doorOf, index, islandOf, isUsable, log, neighbours, place } from './util';
 
 /** A camp appears by itself when people have nowhere to live. The player never builds one. */
 export const isCamp = (x: Structure) => x.def === 'camp';
@@ -13,7 +12,7 @@ export function campWithRoom(s: GameState, spare: number, avoid?: number): Struc
   const free = s.owned.flatMap((own, i) => (own && i !== avoid && !ix.grid.has(i) ? [cellPos(i)] : []));
   if (free.length < spare) return undefined;
   // Somewhere quiet, out of the way of whatever the player is building.
-  const score = (q: { c: number; r: number }) => dist(doorOf(q), GATE) * 0.3 - neighbours(s, q.c, q.r).length;
+  const { gate } = islandOf(s), score = (q: { c: number; r: number }) => dist(doorOf(q), gate) * 0.3 - neighbours(s, q.c, q.r).length;
   const at = free.reduce((a, b) => (score(b) > score(a) ? b : a)), x = place(s, 'camp', at.c, at.r);
   x.buildLeft = 0;
   log(s, `Tents have gone up at ${addressOf(s, x)}. The town needs more homes.`, 'bad');

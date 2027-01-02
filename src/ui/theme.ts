@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, isUsable, lineWait, seaward, stormBound, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type LineKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { islandOf, districtLand, activeGoals, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, isUsable, lineWait, seaward, stormBound, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type LineKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -441,8 +441,8 @@ export function isLit(s: GameState, x: Structure, tone: Tone) {
 }
 
 /** A spot on the water, `out` from the middle of a block on the coast and `side` along the shore, in tenths of a block. `turn` faces out to sea. */
-export function offshore(at: { c: number; r: number }, out: number, side: number) {
-  const w = seaward(at.c, at.r) ?? { c: 0, r: 1 };
+export function offshore(s: GameState, at: { c: number; r: number }, out: number, side: number) {
+  const w = seaward(s, at.c, at.r) ?? { c: 0, r: 1 };
   return { x: w.c * out + w.r * side, z: w.r * out - w.c * side, turn: Math.atan2(w.c, w.r) };
 }
 const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
@@ -457,8 +457,8 @@ export const boatTrip = (s: GameState, x: Structure) => { const p = x.progress /
  * Where a dock's boats are at some point of the trip, and which way they point. There is one for each level. They come in bow first and back out
  * again, and only turn once they are clear of the pier.
  */
-export function boatsAt(x: Structure, trip: number) {
-  const sea = offshore(x, 1, 0).turn, end = pierEnd(x.level), go = (t: number) => { const k = ease(Math.min(t, 1 - t) / 0.22); return { k, away: clamp((k - 0.35) / 0.65, 0, 1) }; };
+export function boatsAt(s: GameState, x: Structure, trip: number) {
+  const sea = offshore(s, x, 1, 0).turn, end = pierEnd(x.level), go = (t: number) => { const k = ease(Math.min(t, 1 - t) / 0.22); return { k, away: clamp((k - 0.35) / 0.65, 0, 1) }; };
   // How far out and along the shore. Once round, and back where it started, so that they never cross each other.
   const at = (m: (typeof MOORINGS)[number], t: number) => {
     const { k, away } = go(t), a = m.a + ease((t - 0.12) / 0.76) * Math.PI * 2, home = end + m.out, past = end + m.past;
@@ -469,14 +469,14 @@ export function boatsAt(x: Structure, trip: number) {
     const q = at(m, trip), a = at(m, trip - 0.002), b = at(m, trip + 0.002);
     // How far to swing round from pointing at the town. It is half a turn on the way out, always the same way, and hardly any on the way back.
     const way = Math.atan2(b.side - a.side, b.out - a.out) - Math.PI, swing = trip < 0.5 ? ((way % lap) + lap) % lap : Math.atan2(Math.sin(way), Math.cos(way));
-    return { ...offshore(x, q.out, q.side), turn: sea + Math.PI + swing * turned, out: k > 0 };
+    return { ...offshore(s, x, q.out, q.side), turn: sea + Math.PI + swing * turned, out: k > 0 };
   });
 }
-export const boatSpots = (s: GameState, x: Structure) => boatsAt(x, boatTrip(s, x));
+export const boatSpots = (s: GameState, x: Structure) => boatsAt(s, x, boatTrip(s, x));
 /** The ship's place beside its pier, and where it turns round. */
 const BERTH = { out: 17, side: -0.35, turn: 25, far: 28 };
-function shipSpot(x: Structure, t: number): LineSpot {
-  const at = (out: number, turn: number, up = 1): LineSpot => { const q = offshore(x, out, BERTH.side); return { kind: 'ship', x: q.x, y: 0, z: q.z, turn: q.turn + turn, pitch: 0, up }; };
+function shipSpot(s: GameState, x: Structure, t: number): LineSpot {
+  const at = (out: number, turn: number, up = 1): LineSpot => { const q = offshore(s, x, out, BERTH.side); return { kind: 'ship', x: q.x, y: 0, z: q.z, turn: q.turn + turn, pitch: 0, up }; };
   // It comes in bow first. On its way out it backs off, turns round and sails away.
   if (t < 0) return at(BERTH.far + (BERTH.out - BERTH.far) * (1 - (t / 60) ** 2), Math.PI, ease((t + 60) / 9));
   if (t < 240) return at(BERTH.out, Math.PI);
@@ -495,7 +495,7 @@ export function lineSpot(s: GameState, x: Structure, now: number): LineSpot | nu
   if (lineWait(s, x)) return null;
   const t = timesOf(x).map((q) => now - q).find((q) => q > -before && q < after);
   if (t === undefined) return null;
-  if (by === 'ship') return shipSpot(x, t);
+  if (by === 'ship') return shipSpot(s, x, t);
   if (!plane) {
     const k = t < 0 ? 1 - (t / before) ** 2 : t < 30 ? 1 : 1 - ((t - 30) / 12) ** 2;
     return { kind: 'train', x: -1.75 + k * 3.4, y: 0.16, z: -1.9, turn: Math.PI / 2, pitch: 0 };
@@ -521,10 +521,10 @@ export function roadLabels(s: GameState): RoadLabel[] {
     for (let i = from, run = 0; i < from + n; i++) { run = has(i) ? run + 1 : 0; if (run > len) { len = run; best = i - ((run - 1) >> 1); } }
     return len ? best : null;
   };
-  for (const d of DISTRICTS) if (s.districts.includes(d.id)) {
-    const c = d.dc * COLS, r = d.dr * ROWS;
-    for (let y = r; y <= r + ROWS; y++) { const x = spot(c, COLS, 2, (i) => hasStreet(s, i, y)); if (x !== null) out.set(`s${d.dc},${y}`, { name: streetName(s, y), x: x + 0.5, y, up: false }); }
-    for (let x = c; x <= c + COLS; x++) { const y = spot(r, ROWS, 1, (i) => hasAvenue(s, x, i)); if (y !== null) out.set(`a${x},${d.dr}`, { name: avenueName(s, x), x, y: y + 0.5, up: true }); }
+  for (const d of islandOf(s).districts) if (s.districts.includes(d.id)) {
+    const { c0: c, r0: r, cols, rows } = districtLand(s, d);
+    for (let y = r; y <= r + rows; y++) { const x = spot(c, cols, 2, (i) => hasStreet(s, i, y)); if (x !== null) out.set(`s${d.dc},${y}`, { name: streetName(s, y), x: x + 0.5, y, up: false }); }
+    for (let x = c; x <= c + cols; x++) { const y = spot(r, rows, 1, (i) => hasAvenue(s, x, i)); if (y !== null) out.set(`a${x},${d.dr}`, { name: avenueName(s, x), x, y: y + 0.5, up: true }); }
   }
   return [...out.values()];
 }

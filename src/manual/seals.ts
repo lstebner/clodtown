@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { PLANS, START_CROPS, START_UNLOCKED, STRUCTURES, partsOf, type Good, type TransitKind } from '../sim';
-import { SLOTS, loadTown } from '../ui/saves';
+import { SLOTS, loadTown, refreshSaves } from '../ui/saves';
 
 export interface Known { defs: Set<string>; crops: Set<Good>; transit: Set<TransitKind>; combos: Set<string>; people: Set<string>; /** A resident has pitched a two-in-one place. */ mixes: boolean }
 
@@ -44,7 +44,7 @@ export const knowledge = () => known;
 export function useSeals() {
   const [, again] = useState(0);
   useEffect(() => {
-    const f = () => again((n) => n + 1), back = () => { if (!document.hidden) { known = learn(); tell(); } };
+    const f = () => again((n) => n + 1), back = () => { if (!document.hidden) void refreshSaves().then(() => { known = learn(); tell(); }); };
     watchers.add(f); document.addEventListener('visibilitychange', back);
     return () => { watchers.delete(f); document.removeEventListener('visibilitychange', back); };
   }, []);

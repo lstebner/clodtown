@@ -32,7 +32,7 @@ function What({ def, lot }: { def: string | null; lot: ReturnType<typeof chosenL
   const s = st(), d = def ? STRUCTURES[def] : null, next = wanted();
   if (!d && next && deckOf(next) !== ui.hand) return <div class="what idle"><p class="do">The {STRUCTURES[next].name} card is under {DECKS[deckOf(next)].label}.</p></div>;
   if (!d) return <div class="what idle"><p>{lot ? `What should go on ${addressOf(s, lot)}?` : 'Pick a card, any card!'} {crewText()}</p></div>;
-  const q = quote(s, d.id), only = buildWait(s, d.id) ?? (lot && siteWait(d.id, lot.c, lot.r)), short = Math.ceil(q.cost - s.cash);
+  const q = quote(s, d.id), only = buildWait(s, d.id) ?? (lot && siteWait(s, d.id, lot.c, lot.r)), short = Math.ceil(q.cost - s.cash);
   const asked = next === d.id && !only && short <= 0;
   // The rest is on the next card, while choosing a block. One thing at a time.
   return <div class="what" role="status">{asked && <p class="do">{lot ? `${tap()} the card to build it here!` : `${tap()} this card to pick it up!`}</p>}<p><b>{d.name}.</b> {d.blurb}</p>{(!asked || lot) && <p class="hint">{facts(d)}{facts(d) ? '. ' : ''}{only ?? `${lumberText(q)}, ${buildTime(d)} to build.`}</p>}{!only && short > 0 && <p class="short">Just {money(short)} short!</p>}</div>;
@@ -49,7 +49,7 @@ export function Hand() {
     // Only the row may move. Asking the card to scroll into view would shift the whole game.
     if (row && up) { const r = row.getBoundingClientRect(); row.scrollLeft += up.left + up.width / 2 - r.left - r.width / 2; } }, [deck, ui.raised]);
   const play = (d: StructureDef) => {
-    const only = buildWait(s, d.id) ?? (lot && siteWait(d.id, lot.c, lot.r)), short = Math.ceil(quote(s, d.id).cost - s.cash);
+    const only = buildWait(s, d.id) ?? (lot && siteWait(s, d.id, lot.c, lot.r)), short = Math.ceil(quote(s, d.id).cost - s.cash);
     if (only || short > 0) { set({ raised: d.id, hand: deck, selection: lot }); return toast(only ?? `${d.name} is ${money(short)} out of reach.`, 'bad'); }
     if (!lot) return set({ placing: d.id });
     // With no pointer to hover with, the first tap shows the details and the second one builds.
@@ -61,7 +61,7 @@ export function Hand() {
     <What def={peek ?? ui.raised} lot={lot} />
     {over && !isTouch() && <><button class="flip l" aria-label="Earlier cards" onClick={() => turn(-1)}><Icon of="left" size={20} /></button><button class="flip r" aria-label="More cards" onClick={() => turn(1)}><Icon of="right" size={20} /></button></>}
     <div class={`fan ${over ? 'over' : ''}`} ref={box} key={deck} style={{ '--w': `${wide}px`, '--gap': `${(step - wide).toFixed(1)}px`, '--part': `${(over ? 0 : part).toFixed(1)}px`, '--hue': DECKS[deck].color, '--tint': DECKS[deck].tint }}>
-      {cards.map((d, i) => { const q = quote(s, d.id), off = s.cash < q.cost || !!buildWait(s, d.id) || !!(lot && siteWait(d.id, lot.c, lot.r)), up = ui.raised === d.id;
+      {cards.map((d, i) => { const q = quote(s, d.id), off = s.cash < q.cost || !!buildWait(s, d.id) || !!(lot && siteWait(s, d.id, lot.c, lot.r)), up = ui.raised === d.id;
         return <button key={d.id} class={`bcard ${up ? 'raised' : ''}`} style={{ ...pose(i), '--i': String(i) }} aria-disabled={off} aria-label={`${d.name}, ${money(q.cost)}. ${d.blurb} ${facts(d)}`} onClick={() => play(d)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPeek(d.id); }} onPointerLeave={() => setPeek(null)} onFocus={() => setPeek(d.id)} onBlur={() => setPeek(null)}>
           <span class="front"><span class="pic-box"><Picture def={d.id}><pre aria-hidden="true">{artFor(d.id) ?? FIELD}</pre></Picture></span><b>{d.name}</b><small>{fact(d)}</small></span><Coin poor={s.cash < q.cost}>{money(q.cost)}</Coin>{next === d.id && <i class="next">Next</i>}</button>; })}
       {rides.map((k: TransitKind, j) => <button key={k} class="bcard" style={{ ...pose(cards.length + j), '--i': String(cards.length + j) }} onClick={() => openLayer(k)}><span class="front"><span class="pic-box"><Picture def={k}><pre aria-hidden="true">{ART[k]}</pre></Picture></span><b>{RIDES[k]}</b><small>{plural(s.transit!.lines.filter((l) => l.kind === k).length, 'line')}</small></span><Coin>Map</Coin></button>)}
@@ -72,7 +72,7 @@ export function Hand() {
 }
 
 /** Whether any block by the sea is ready to build on. */
-const shoreFree = (s: GameState) => s.owned.some((own, i) => { const { c, r } = cellPos(i); return own && onCoast(c, r) && !index(s).grid.has(i); });
+const shoreFree = (s: GameState) => s.owned.some((own, i) => { const { c, r } = cellPos(i); return own && onCoast(s, c, r) && !index(s).grid.has(i); });
 /** The card that has been picked, until it is on a block. */
 export function Placing() {
   const s = useUi().game.state, def = STRUCTURES[ui.placing!], at = ui.spot, q = quote(s, def.id), looks = at ? Math.round(appealAt(s, at.c, at.r)) : 0;

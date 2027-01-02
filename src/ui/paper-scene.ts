@@ -1,7 +1,7 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
-import {
-  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, COLS, DISTRICTS, GATE, powerShare, ROWS, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, inMap, index, isBuilt, isDeveloped, seaward, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
+import { onCoast, islandOf, districtLand,
+  BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, powerShare, defOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, inMap, index, isBuilt, isDeveloped, seaward, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonOf, statusOf, sunOf, townBounds, wildAt, type Landform,
   clamp, lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 type Scene } from '../sim';
 import { isPaused, ui } from './store';
@@ -51,7 +51,7 @@ const ARC_STEPS = 72;
 /** How much wider the second rainbow is. */
 const SECOND = 1.28;
 export class PaperScene {
-  readonly view = { x: (COLS / 2) * PITCH, z: (ROWS / 2) * PITCH, unit: 100, tilt: TILT.start, turn: 0.12 };
+  readonly view = { x: 0, z: 0, unit: 100, tilt: TILT.start, turn: 0.12 };
   /** Where the camera is gliding to, if anywhere. */
   goal: { x?: number; z?: number; unit?: number; turn?: number; tilt?: number; /** How quickly it gets there. */ pace?: number } | null = null;
   width = 1; height = 1;
@@ -220,10 +220,10 @@ export class PaperScene {
     m.roll = keep;
   }
   private groundOf(s: GameState, id: string) {
-    const d = DISTRICTS.find((q) => q.id === id)!, m = new Model(this.m.sheet), grid = index(s).grid, open = s.districts.includes(id), season = seasonOf(s.time);
-    const c0 = d.dc * COLS, r0 = d.dr * ROWS;
-    m.box((c0 + COLS / 2) * PITCH, -0.55, (r0 + ROWS / 2) * PITCH, COLS * PITCH, 0.45, ROWS * PITCH, open ? WILD[season] : DEEP[season], { plain: true });
-    for (let r = r0; r < r0 + ROWS; r++) for (let c = c0; c < c0 + COLS; c++) {
+    const d = islandOf(s).districts.find((q) => q.id === id)!, m = new Model(this.m.sheet), grid = index(s).grid, open = s.districts.includes(id), season = seasonOf(s.time);
+    const { c0, c1, r0, r1, cols, rows, x: mx, y: my } = districtLand(s, d);
+    m.box(mx * PITCH, -0.55, my * PITCH, cols * PITCH, 0.45, rows * PITCH, open ? WILD[season] : DEEP[season], { plain: true });
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
       const x = (c + 0.5) * PITCH, z = (r + 0.5) * PITCH;
       if (isDeveloped(s, c, r)) {
         m.box(x, -0.2, z, 7.7, 0.32, 7.7, C.walk).sheetAt(x, 0.13, z, 6.4, 6.4, '#ffffff', MARK.grass);
@@ -234,21 +234,21 @@ export class PaperScene {
       if (open && !roadOpen(s, c, r) && ![0, 1].every((a) => [0, 1].every((b) => wildAt(s, c - a, r - b)))) m.box(c * PITCH, -0.12, r * PITCH, 0.16, 1, 0.16, C.wood, { plain: true }).box(c * PITCH + 0.28, 0.5, r * PITCH, 0.5, 0.3, 0.05, C.red, { plain: true });
     }
     // The edge of land that is still for sale is marked with tape.
-    if (!open) for (const [x, z, w, h, n] of [[c0, r0, 1, 0, COLS], [c0, r0 + ROWS, 1, 0, COLS], [c0, r0, 0, 1, ROWS], [c0 + COLS, r0, 0, 1, ROWS]]) for (let i = 0; i < n * 5; i++) {
+    if (!open) for (const [x, z, w, h, n] of [[c0, r0, 1, 0, cols], [c0, r1, 1, 0, cols], [c0, r0, 0, 1, rows], [c1, r0, 0, 1, rows]]) for (let i = 0; i < n * 5; i++) {
       const u = x + (w * (i + 0.5)) / 5, v = z + (h * (i + 0.5)) / 5;
       if (w ? !hasStreet(s, Math.floor(u), v) : !hasAvenue(s, u, Math.floor(v))) m.sheetAt(u * PITCH, -0.085, v * PITCH, w ? 1.1 : 0.16, h ? 1.1 : 0.16, '#ffffff');
     }
-    for (const w of s.wild) if (w.kind === 'lake' && districtAt(cellPos(w.cells[0]).c, cellPos(w.cells[0]).r) === d) foldLake(m, w, season);
+    for (const w of s.wild) if (w.kind === 'lake' && districtAt(s, cellPos(w.cells[0]).c, cellPos(w.cells[0]).r) === d) foldLake(m, w, season);
     return m.done();
   }
   private hillsOf(s: GameState, id: string) {
     const m = new Model(this.m.sheet);
-    for (const w of s.wild) if (w.kind === 'mountain') for (const i of w.cells) { const { c, r } = cellPos(i); if (districtAt(c, r)?.id === id) foldMountain(m, w, c, r); }
+    for (const w of s.wild) if (w.kind === 'mountain') for (const i of w.cells) { const { c, r } = cellPos(i); if (districtAt(s, c, r)?.id === id) foldMountain(m, w, c, r); }
     return m.done();
   }
   /** Card strips for every stretch of road there is. */
   private roadsOf(s: GameState, labels: RoadLabel[]) {
-    const m = new Model(this.m.sheet), named = new Set(labels.map((q) => `${q.up}${Math.floor(q.x)},${Math.floor(q.y)}`)), line = '#fbf6ea', { c0, r0, cols, rows } = WORLD;
+    const m = new Model(this.m.sheet), named = new Set(labels.map((q) => `${q.up}${Math.floor(q.x)},${Math.floor(q.y)}`)), line = '#fbf6ea', { c0, r0, cols, rows } = islandOf(s);
     const strips = (lines: number, length: number, has: (line: number, i: number) => boolean, lay: (line: number, from: number, to: number) => void) => {
       for (let l = 0; l <= lines; l++) for (let i = 0; i < length; i++) if (has(l, i)) { const from = i; while (i < length && has(l, i)) i++; lay(l, from, i); }
     };
@@ -265,11 +265,13 @@ export class PaperScene {
   private drop(g: T.Object3D, dispose: boolean) { g.removeFromParent(); if (dispose) g.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
   private syncGround(s: GameState) {
     const season = seasonOf(s.time), was = this.owned;
-    for (const d of DISTRICTS) {
-      const c = d.dc * COLS, r = d.dr * ROWS, open = s.districts.includes(d.id), old = this.districts.get(d.id);
-      let key = `${open}${season}`;
+    const isle = islandOf(s);
+    for (const [id, q] of this.districts) if (!isle.districts.some((d) => d.id === id)) { this.drop(q.group, true); this.districts.delete(id); }
+    for (const d of isle.districts) {
+      const { c0, c1, r0, r1 } = districtLand(s, d), open = s.districts.includes(d.id), old = this.districts.get(d.id);
+      let key = `${s.island}${open}${season}`;
       // One block further each way, because a road there takes trees with it.
-      for (let q = r - 1; q <= r + ROWS; q++) for (let p = c - 1; p <= c + COLS; p++) key += isDeveloped(s, p, q) ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : wildAt(s, p, q)?.kind[0] ?? '-';
+      for (let q = r0 - 1; q <= r1; q++) for (let p = c0 - 1; p <= c1; p++) key += isDeveloped(s, p, q) ? (index(s).grid.has(cell(p, q)) ? 'x' : '.') : wildAt(s, p, q)?.kind[0] ?? '-';
       if (old?.key === key) continue;
       if (old) this.drop(old.group, true);
       const group = new T.Group(), f = this.groundOf(s, d.id);
@@ -278,16 +280,16 @@ export class PaperScene {
     // A mountain folds down when it is flattened. Nothing does when another town has just been opened.
     if (was) for (const w of this.wild) if (w.kind === 'mountain') for (const i of w.cells) if (!s.wild.some((q) => q.name === w.name && q.cells.includes(i))) { const m = new Model(this.m.sheet), { c, r } = cellPos(i); foldMountain(m, { ...w, cells: [i] }, c, r); this.fell(m); }
     this.wild = s.wild;
-    const own = s.owned.map((o) => +o).join(''), key = [own, s.town, s.streets.join()].join();
+    const own = s.owned.map((o) => +o).join(''), key = [s.island, own, s.town, s.streets.join()].join();
     // Where the town reaches the edge of the map, there is beach instead of trees.
-    const rim = s.owned.map((o, i) => { const { c, r } = cellPos(i); return o && (c === WORLD.c0 || c === WORLD.c0 + WORLD.cols - 1 || r === WORLD.r0 || r === WORLD.r0 + WORLD.rows - 1) ? i : ''; }).join(), land = [season, rim, s.districts.join()].join();
+    const rim = s.owned.map((o, i) => { const { c, r } = cellPos(i); return o && onCoast(s, c, r) ? i : ''; }).join(), land = [s.island, season, rim, s.districts.join()].join();
     if (this.landKey !== land) { this.landKey = land; this.makeLand(s); }
     if (key === this.townKey) return;
     this.townKey = key; this.owned = own;
     for (const q of [...this.town.children]) this.drop(q, true);
     const labels = roadLabels(s);
     this.mesh(this.roadsOf(s, labels).card, this.m.lit, this.town);
-    this.town.add(this.roadNames(labels), this.gateSign(s.town, WORLD.c0 * PITCH - 3.2, GATE.y * PITCH));
+    this.town.add(this.roadNames(labels), this.gateSign(s.town, isle.c0 * PITCH - 3.2, isle.gate.y * PITCH));
     const lamps = this.lampMap.image.data as Uint8Array; lamps.fill(0);
     s.owned.forEach((o, i) => { const { c, r } = cellPos(i); if (o) lamps[((r - WORLD.r0 + 1) * (WORLD.cols + 2) + c - WORLD.c0 + 1) * 4] = 255; });
     this.lampMap.needsUpdate = true;
@@ -304,10 +306,10 @@ export class PaperScene {
   /** Everything around the town, folded again only with the seasons, or when the town reaches another part of the coast: the board, the beach, the sea, the bridge and the hills beyond. */
   private makeLand(s: GameState) {
     for (const q of [...this.land.children]) this.drop(q, true);
-    const season = seasonOf(s.time), x0 = WORLD.c0 * PITCH, x1 = (WORLD.c0 + WORLD.cols) * PITCH, z0 = WORLD.r0 * PITCH, e = SEA.wide * PITCH, m = new Model(this.m.sheet);
-    foldCoast(m, s, (open) => (open ? WILD : DEEP)[season]); foldBridge(m);
+    const season = seasonOf(s.time), q = islandOf(s), x0 = q.c0 * PITCH, x1 = (q.c0 + q.cols) * PITCH, z0 = q.r0 * PITCH, e = SEA.wide * PITCH, m = new Model(this.m.sheet);
+    foldCoast(m, s, (open) => (open ? WILD : DEEP)[season]); foldBridge(m, s);
     const f = m.done(); this.mesh(f.card, this.m.lit, this.land); this.mesh(f.cut, this.m.cut, this.land);
-    this.waves = [0, 1].map((i) => { const q = new Model(this.m.sheet); foldWaves(q, i); return this.mesh(q.done().card, this.m.card, this.land, false)!; });
+    this.waves = [0, 1].map((i) => { const q = new Model(this.m.sheet); foldWaves(q, s, i); return this.mesh(q.done().card, this.m.card, this.land, false)!; });
     this.makeBackdrop(x0 - e, x1 + e, z0 - e);
   }
   private roadNames(at: RoadLabel[]) {
@@ -364,7 +366,7 @@ export class PaperScene {
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
       if (x.fire > 0 || x.ruined) this.ignite(e, flamesOf(x));
       if (defOf(x).coast && !stage) {
-        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, x.def === 'cruise' ? 'cruise' : 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(x, 1, 0).turn;
+        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, x.def === 'cruise' ? 'cruise' : 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(s, x, 1, 0).turn;
       }
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
@@ -621,7 +623,7 @@ export class PaperScene {
       // A trip that starts again once the catch is landed has to be finished first.
       let goal = boatTrip(s, x), trip = e.trip ?? goal; if (trip > 0.995 && goal < 0.995) trip = 0; else if (trip - goal > 0.5) goal = 1;
       const most = dt * 0.3 * Math.max(1, ui.speed); e.trip = trip += clamp((goal - trip) * k, -most, most);
-      boatsAt(x, trip).forEach((at, i) => {
+      boatsAt(s, x, trip).forEach((at, i) => {
         const q = this.mover(`b${x.id}:${i}`); q.mesh ??= this.mesh(this.fold(`boat${i}`, (m) => foldBoat(m, i)).card, this.m.lit, this.scene)!;
         q.x = (x.c + 0.5) * PITCH + at.x; q.z = (x.r + 0.5) * PITCH + at.z; q.turn = at.turn;
         q.mesh.position.set(q.x, SEA.y + 0.1 + Math.sin(t * 1.5 + i * 2 + x.id) * 0.05, q.z); q.mesh.rotation.set(Math.sin(t * 1.2 + i) * 0.03, q.turn, Math.sin(t * 1.7 + i * 3) * 0.05, 'YXZ');
@@ -660,7 +662,7 @@ export class PaperScene {
       m.visible = false;
       if (q?.kind === 'lot') at(m, q.c, q.r);
       if (q?.kind === 'structure' && s.structures[q.id]) at(m, s.structures[q.id].c, s.structures[q.id].r);
-      if (q?.kind === 'district') { const d = DISTRICTS.find((k) => k.id === q.id)!; if (this.districts.has(d.id)) at(m, d.dc * COLS, d.dr * ROWS, COLS, ROWS); }
+      if (q?.kind === 'district') { const d = islandOf(s).districts.find((k) => k.id === q.id); if (d) { const l = districtLand(s, d); at(m, l.c0, l.r0, l.cols, l.rows); } }
     };
     const y = ui.layer, mark = y ? y.spot ?? (this.hover?.kind === 'corner' ? this.hover : null) : null;
     if (y) { for (const f of Object.values(this.frames)) f.visible = false; this.ring.visible = !!mark; if (mark) { this.ring.position.set(mark.x * PITCH, this.deck + 0.12, mark.y * PITCH); this.ring.scale.setScalar(Math.max(1.5, 90 / this.view.unit)); } return; }
@@ -687,7 +689,7 @@ export class PaperScene {
     const b = this.backdrop;
     if (b) {
       // They cross the whole map, in a line just behind the town.
-      const c0 = WORLD.c0, w = WORLD.cols * PITCH, z = townBounds(s).r0 * PITCH - 12, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
+      const isle = islandOf(s), c0 = isle.c0, w = isle.cols * PITCH, z = townBounds(s).r0 * PITCH - 12, m = minuteOf(s.time), nf = ((m - day.set + 1440) % 1440) / (1440 - day.set + day.rise);
       b.sun.position.set(c0 * PITCH + w * (1 - f), 6 + Math.sin(f * Math.PI) * 6.5, z); b.moon.position.set(c0 * PITCH + w * (1 - Math.min(1, nf)), 6 + Math.sin(Math.min(1, nf) * Math.PI) * 6.5, z); b.sun.visible = f > 0 && f < 1; b.moon.visible = !b.sun.visible;
       b.clouds.forEach((q, i) => { // A clear day has half as many. Each one grows in at one edge of the map and shrinks away at the other.
         const along = ((i + (i % 3) * 0.22) * (w / b.clouds.length) + u.uTime.value * 0.25) % w; q.visible = s.weather !== 'clear' || i % 2 === 0;
@@ -704,7 +706,7 @@ export class PaperScene {
   /** Roughly how far the visible ground stretches from the middle of the screen. */
   private reach() { const px = PITCH / this.view.unit; return Math.min(190, Math.max((this.width / 2) * px, (this.height / 2 / Math.sin(this.view.tilt)) * px) * 1.18 + 9); }
   aim() {
-    const v = this.view, d = (PITCH * this.height) / (2 * v.unit * HALF_TAN), w = WORLD;
+    const v = this.view, d = (PITCH * this.height) / (2 * v.unit * HALF_TAN), w = islandOf(ui.game.state);
     v.x = Math.min((w.c0 + w.cols) * PITCH, Math.max(w.c0 * PITCH, v.x)); v.z = Math.min((w.r0 + w.rows) * PITCH, Math.max(w.r0 * PITCH, v.z));
     this.camera.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * d, Math.sin(v.tilt) * d, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * d);
     this.camera.near = Math.max(2, d - 260); this.camera.far = d + 420; this.camera.lookAt(v.x, 0, v.z); this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
@@ -755,11 +757,11 @@ export class PaperScene {
     const g = hill?.point ?? this.groundAt(px, py);
     let c = Math.floor(g.x / PITCH), r = Math.floor(g.z / PITCH);
     // Piers, and whatever is tied up at them, belong to the place on the shore behind.
-    if (!placing && !inMap(c, r)) {
-      const q = { c: Math.min(WORLD.c0 + WORLD.cols - 1, Math.max(WORLD.c0, c)), r: Math.min(WORLD.r0 + WORLD.rows - 1, Math.max(WORLD.r0, r)) }, at = index(s).grid.get(cell(q.c, q.r)), w = seaward(q.c, q.r);
+    if (!placing && !inMap(s, c, r)) {
+      const l = islandOf(s), q = { c: Math.min(l.c0 + l.cols - 1, Math.max(l.c0, c)), r: Math.min(l.r0 + l.rows - 1, Math.max(l.r0, r)) }, at = index(s).grid.get(cell(q.c, q.r)), w = seaward(s, q.c, q.r);
       if (at && w && defOf(at).coast && (c - q.c) * w.c + (r - q.r) * w.r > 0 && Math.abs(c - q.c) + Math.abs(r - q.r) < SEA.wide) ({ c, r } = q);
     }
-    const x = index(s).grid.get(cell(c, r)), d = DISTRICTS.find((q) => q.dc === Math.floor(c / COLS) && q.dr === Math.floor(r / ROWS));
+    const x = index(s).grid.get(cell(c, r)), d = districtAt(s, c, r);
     if (!d || !this.districts.has(d.id)) return null;
     if (!s.districts.includes(d.id)) return { kind: 'district', id: d.id };
     return x ? { kind: 'structure', id: x.id } : { kind: 'lot', c, r };

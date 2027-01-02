@@ -1,5 +1,5 @@
-import { COLS, DAY, DAYS_PER_MONTH, GATE, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
-import { CARD, DISTRICTS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type StructureDef } from './data';
+import { COLS, DAY, DAYS_PER_MONTH, LEVEL_AURA, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, ROWS, WORLD, MIDSUMMER, SUN } from './config';
+import { CARD, ISLANDS, MOD_NAMES, ROAD_NAMES, STRUCTURES, type District, type Island, type StructureDef } from './data';
 import type { GameState, Good, ModKey, Mood, Person, Point, Season, Structure, Tag, Trip } from './types';
 import { viewAt } from './wild';
 
@@ -51,19 +51,30 @@ export const isDaytime = (t: number) => { const sun = sunOf(t), m = minuteOf(t);
 // ---- geometry: blocks are 1x1, roads run along whole-number coordinates
 export const cell = (c: number, r: number) => (r - WORLD.r0) * WORLD.cols + c - WORLD.c0;
 export const cellPos = (i: number) => ({ c: (i % WORLD.cols) + WORLD.c0, r: Math.floor(i / WORLD.cols) + WORLD.r0 });
-export const inMap = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < WORLD.c0 + WORLD.cols && r < WORLD.r0 + WORLD.rows;
+const inFrame = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < WORLD.c0 + WORLD.cols && r < WORLD.r0 + WORLD.rows;
+/** The land a town is on. */
+export const islandOf = (s: GameState): Island => ISLANDS[s.island ?? 'home'];
+/** Whether a block is on the island, rather than out at sea. */
+export const inMap = (s: GameState, c: number, r: number) => { const q = islandOf(s); return c >= q.c0 && r >= q.r0 && c < q.c0 + q.cols && r < q.r0 + q.rows; };
 /** Which way the sea is from a block on the coast, as a step of one block, or null inland. A corner looks south first, then west. */
-export function seaward(c: number, r: number): { c: number; r: number } | null {
-  if (!inMap(c, r)) return null;
-  const { c0, r0, cols, rows } = WORLD;
+export function seaward(s: GameState, c: number, r: number): { c: number; r: number } | null {
+  if (!inMap(s, c, r)) return null;
+  const { c0, r0, cols, rows } = islandOf(s);
   return r === r0 + rows - 1 ? { c: 0, r: 1 } : c === c0 ? { c: -1, r: 0 } : c === c0 + cols - 1 ? { c: 1, r: 0 } : r === r0 ? { c: 0, r: -1 } : null;
 }
-export const onCoast = (c: number, r: number) => !!seaward(c, r);
-export const districtAt = (c: number, r: number) => DISTRICTS.find((d) => d.dc === Math.floor(c / COLS) && d.dr === Math.floor(r / ROWS));
+export const onCoast = (s: GameState, c: number, r: number) => !!seaward(s, c, r);
+export const districtAt = (s: GameState, c: number, r: number) => (inMap(s, c, r) ? islandOf(s).districts.find((d) => d.dc === Math.floor(c / COLS) && d.dr === Math.floor(r / ROWS)) : undefined);
+/** The part of a district that is land. The far ends are not included. */
+export function districtLand(s: GameState, d: District) {
+  const q = islandOf(s), c0 = Math.max(q.c0, d.dc * COLS), r0 = Math.max(q.r0, d.dr * ROWS), c1 = Math.min(q.c0 + q.cols, (d.dc + 1) * COLS), r1 = Math.min(q.r0 + q.rows, (d.dr + 1) * ROWS);
+  return { c0, c1, r0, r1, cols: c1 - c0, rows: r1 - r0, x: (c0 + c1) / 2, y: (r0 + r1) / 2 };
+}
+/** The district a town starts in. */
+export const oldTown = (s: GameState) => districtLand(s, islandOf(s).districts.find((d) => !d.needs.length)!);
 /** Whether the town has the rights to a block, developed or not. */
-export const isOpen = (s: GameState, c: number, r: number) => inMap(c, r) && s.districts.includes(districtAt(c, r)?.id ?? '');
+export const isOpen = (s: GameState, c: number, r: number) => s.districts.includes(districtAt(s, c, r)?.id ?? '');
 /** Whether a block has been cleared and has roads around it. */
-export const isDeveloped = (s: GameState, c: number, r: number) => inMap(c, r) && s.owned[cell(c, r)];
+export const isDeveloped = (s: GameState, c: number, r: number) => inFrame(c, r) && s.owned[cell(c, r)];
 /** The rectangle that holds every developed block. */
 export function townBounds(s: GameState) {
   const b = { c0: Infinity, c1: -Infinity, r0: Infinity, r1: -Infinity };
@@ -174,17 +185,17 @@ function findRoute(s: GameState, a: Point, b: Point): Point[] | null {
   return [a, ...back.reverse()];
 }
 export const doorOf = (s: { c: number; r: number }): Point => ({ x: s.c + 0.5, y: s.r + 1 });
-export const doorById = (s: GameState, id: number): Point => (id === 0 || !s.structures[id] ? { ...GATE } : doorOf(s.structures[id]));
+export const doorById = (s: GameState, id: number): Point => (id === 0 || !s.structures[id] ? { ...islandOf(s).gate } : doorOf(s.structures[id]));
 export const dist = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 // ---- street names: streets run west to east, avenues north to south
 /** The road through the gate is always Main Street. */
 export const nameRoads = (s: GameState) => sample(s, ROAD_NAMES, WORLD.rows + WORLD.cols + 2);
-export const streetName = (s: GameState, y: number) => (y === GATE.y ? 'Main Street' : `${s.streets[y - WORLD.r0]} Street`);
+export const streetName = (s: GameState, y: number) => (y === islandOf(s).gate.y ? 'Main Street' : `${s.streets[y - WORLD.r0]} Street`);
 export const avenueName = (s: GameState, x: number) => `${s.streets[WORLD.rows + 1 + x - WORLD.c0]} Avenue`;
 /** Whichever road a point is on. */
 export const roadAt = (s: GameState, p: Point) => (Math.abs(p.y - Math.round(p.y)) < 0.001 ? streetName(s, Math.round(p.y)) : avenueName(s, Math.round(p.x)));
-export const addressOf = (s: GameState, x: { c: number; r: number }) => `${(x.c - WORLD.c0 + 1) * 2} ${streetName(s, x.r + 1)}`;
+export const addressOf = (s: GameState, x: { c: number; r: number }) => `${(x.c - islandOf(s).c0 + 1) * 2} ${streetName(s, x.r + 1)}`;
 
 /** Keeps only the ends and the turns. */
 const corners = (pts: Point[]) => pts.filter((p, i) => !i || dist(p, pts[i - 1]) > 0).filter((p, i, all) => !i || i === all.length - 1 || !((all[i - 1].x === p.x && p.x === all[i + 1].x) || (all[i - 1].y === p.y && p.y === all[i + 1].y)));
@@ -292,7 +303,7 @@ export function stepOff(s: GameState, p: Person) {
   p.ride = undefined;
   if (r?.car === undefined || !t) return;
   const at = Object.values(t.stops).filter((q) => roadOpen(s, q.x, q.y)).reduce<Point | null>((a, b) => (!a || dist(b, p.pos) < dist(a, p.pos) ? b : a), null);
-  p.pos = at ? { x: at.x, y: at.y } : { ...GATE };
+  p.pos = at ? { x: at.x, y: at.y } : { ...islandOf(s).gate };
 }
 /** Sends someone back to deciding what to do, from where they stand. */
 export function interrupt(s: GameState, p: Person) {
@@ -338,7 +349,7 @@ export const stockTotal = (x: Structure) => Object.values(x.stock).reduce((a, b)
 export function neighbours(s: GameState, c: number, r: number): Structure[] {
   const out: Structure[] = [], g = index(s).grid;
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-    if ((!dr && !dc) || !inMap(c + dc, r + dr)) continue;
+    if ((!dr && !dc) || !inFrame(c + dc, r + dr)) continue;
     const n = g.get(cell(c + dc, r + dr));
     if (n) out.push(n);
   }

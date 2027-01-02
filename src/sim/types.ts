@@ -198,6 +198,8 @@ export interface GameState {
   /** The last rainbow, or the next one if the rain stopped at night. It only shows while the sun is out: see `rainbowNow`. */
   rainbow?: { from: number; until: number; double?: boolean };
   /** Districts the town has the rights to, by id. */
+  /** Which of `ISLANDS` the town is on. Missing for the first one, because towns are older than islands. */
+  island?: string;
   districts: string[];
   /** Blocks that have been developed, so they can be built on and have roads around them. */
   owned: boolean[];

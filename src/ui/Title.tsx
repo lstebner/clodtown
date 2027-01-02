@@ -7,7 +7,7 @@ import { GAME, STUDIO } from './brand';
 import { Cow } from './Cow';
 import { Icon, Pawn } from './icons';
 import { money, plural } from './bits';
-import { forgetTown, freeSlot, keepTown, keptTowns, lastTown, readFile, saveFile, SLOTS, type Kept, type Slot } from './saves';
+import { forgetTown, freeSlot, keepTown, keptTowns, lastTown, readFile, refreshSaves, saveFile, settled, SLOTS, type Kept, type Slot } from './saves';
 import { isTouch, newTown, openTown, refresh, set, showBehind, ui, useUi } from './store';
 
 const FULL = 'Every lot is taken! Bulldoze a town to make room.';
@@ -42,12 +42,12 @@ export function TitleScreen() {
     const got = await readFile(f).catch(() => ({ error: "That file can't be read." })), n = freeSlot();
     if ('error' in got) return setNote(got.error!);
     if (!n) return setNote(FULL);
-    if (!keepTown(n, got.json)) return setNote('This browser has no room for another town.');
+    if (!keepTown(n, got.json) || !await settled()) { forgetTown(n); return setNote('This browser has no room for another town.'); }
     reread(); setPointed(n); to('towns', `${got.about.town} has moved in!`);
   };
 
   // Another tab may have played or bulldozed one of these.
-  useEffect(() => { const f = () => { if (!document.hidden) reread(); }; addEventListener('storage', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('storage', f); document.removeEventListener('visibilitychange', f); }; }, []);
+  useEffect(() => { const f = () => { if (!document.hidden) void refreshSaves().then(reread); }; addEventListener('storage', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('storage', f); document.removeEventListener('visibilitychange', f); }; }, []);
   // The town being pointed at comes up behind the list. Wait a moment, as the pointer may only be passing over.
   useEffect(() => {
     const want = (view === 'towns' && pointed) || last || 'show';

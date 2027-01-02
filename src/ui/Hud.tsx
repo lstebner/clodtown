@@ -1,6 +1,6 @@
 /** What floats over the town: the sign, what people are saying, money, time and the buttons for everything else. */
 import { useEffect, useRef } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideShows, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState, type GuidePart } from '../sim';
+import { islandOf, districtLand, type District, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideShows, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState, type GuidePart } from '../sim';
 import { WEATHER, nightness } from './theme';
 import { DECKS, answer, deckOf, leadsTo, saying } from './decks';
 import { isCalm, isPhone, isShort, send, set, ui, useUi, type Board } from './store';
@@ -104,10 +104,10 @@ export function Speeds() {
 
 /** Zooming, and a signpost to the other districts. */
 export function Compass() {
-  const s = useUi().game.state, mid = mapCentre(), here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id, far = guideShows(s, 'land') && (s.districts.length > 1 || s.cash >= districtCost(s));
-  const go = (d: (typeof DISTRICTS)[number]) => { if (districtState(s, d.id) !== 'open') set({ selection: { kind: 'district', id: d.id } }); set({ places: false }); lookAt({ x: (d.dc + 0.5) * COLS, y: (d.dr + 0.5) * ROWS }, true); };
+  const s = useUi().game.state, mid = mapCentre(), here = districtAt(s, Math.floor(mid.x), Math.floor(mid.y))?.id, far = guideShows(s, 'land') && (s.districts.length > 1 || s.cash >= districtCost(s));
+  const go = (d: District) => { if (districtState(s, d.id) !== 'open') set({ selection: { kind: 'district', id: d.id } }); set({ places: false }); lookAt(districtLand(s, d), true); };
   return <div class="compass">
-    {ui.places && <div class="signpost" role="group" aria-label="Districts">{DISTRICTS.map((d) => { const state = districtState(s, d.id);
+    {ui.places && <div class="signpost" role="group" aria-label="Districts">{islandOf(s).districts.map((d) => { const state = districtState(s, d.id);
       return <button key={d.id} class={state} aria-current={here === d.id ? 'true' : undefined} onClick={() => go(d)}>{d.name}{state === 'sale' && <small>{money(districtCost(s))}</small>}{state === 'later' && <small>Not yet</small>}</button>; })}</div>}
     <div class="zoom glass" role="group" aria-label="Map">
       <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomTown(1.3)}><Icon of="plus" size={18} /></button>

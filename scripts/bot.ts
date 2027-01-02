@@ -1,4 +1,4 @@
-import { TRANSIT, onCoast, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, guideSteps, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
+import { TRANSIT, onCoast, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, guideSteps, topLevel, isCamp, isDepot, upgradeQuote, islandOf, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -103,7 +103,7 @@ export function botTurn(g: Game, upgrades = true) {
   order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise');
   order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
   // Anything that needs the sea waits until there is a block beside it, and a cannery waits for somebody to fish.
-  const shore = s.owned.some((own, i) => own && !ix.grid.has(i) && onCoast(cellPos(i).c, cellPos(i).r));
+  const shore = s.owned.some((own, i) => own && !ix.grid.has(i) && onCoast(s, cellPos(i).c, cellPos(i).r));
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
   else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && (!STRUCTURES[d].coast || shore) && (d !== 'cannery' || n('dock') > 0) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
@@ -116,9 +116,9 @@ export function botTurn(g: Game, upgrades = true) {
   const free: [number, number][] = [];
   s.owned.forEach((own, i) => { const { c, r } = cellPos(i); if (own && !ix.grid.has(i)) free.push([c, r]); });
   // Fill districts in the order they were bought.
-  const rank = ([c, r]: [number, number]) => s.districts.indexOf(districtAt(c, r)!.id);
+  const rank = ([c, r]: [number, number]) => s.districts.indexOf(districtAt(s, c, r)!.id);
   free.sort((a, b) => rank(a) - rank(b));
-  const sea = free.filter(([c, r]) => onCoast(c, r)), inland = free.filter(([c, r]) => !onCoast(c, r));
+  const sea = free.filter(([c, r]) => onCoast(s, c, r)), inland = free.filter(([c, r]) => !onCoast(s, c, r));
   // The last block by the sea is kept for a dock, until there is one.
   const rest = sea.length === 1 && inland.length && !n('dock') ? inland : free;
   const spot = STRUCTURES[want].coast ? sea[0] : ugly ? rest.at(-1) : rest[0];
@@ -131,5 +131,5 @@ export function botTurn(g: Game, upgrades = true) {
     if (wild && s.cash > clearCost(s, wild.c, wild.r) * 4) { g.dispatch({ type: 'clearLand', ...wild }); return; }
     if (land && s.cash > landCost(s)) { g.dispatch({ type: 'buyLand', c: land[0], r: land[1] }); return; }
   }
-  if (free.length < 2) { const d = DISTRICTS.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }
+  if (free.length < 2) { const d = islandOf(s).districts.find((q) => districtState(s, q.id) === 'sale'); if (d && s.cash > districtCost(s) + 5000) g.dispatch({ type: 'buyDistrict', id: d.id }); }
 }

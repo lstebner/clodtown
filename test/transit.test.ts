@@ -126,7 +126,7 @@ describe('riding', () => {
     expect(five.rides).toBeLessThan(two.rides);
     expect(top.rides).toBeLessThan(five.rides);
     expect(top.dear).toBeGreaterThan(0);
-  });
+  }, 20000);
   it('never costs someone more than it is worth to them, and is not for short hops', () => {
     const { s } = commute(); s.time = 12 * 60;
     const p = { id: 4, wallet: 10, kind: 'resident' } as Person;

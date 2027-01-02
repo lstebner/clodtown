@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGNS, DAY, DAYS_PER_MONTH, FAIRS, Game, GATE, STRUCTURE_LIST, activityOf, buildWait, campaignCost, cellPos, createState, defOf, doorOf, expectedVisitors, index, minuteOf, nextFair, offerOrder, priceAt, ridersOf, roomRate, roomsOf, seasonOf, statusOf, timesOf, venueOf, visitorNews, type Structure } from '../src/sim';
+import { CAMPAIGNS, DAY, DAYS_PER_MONTH, FAIRS, Game, islandOf, STRUCTURE_LIST, activityOf, buildWait, campaignCost, cellPos, createState, defOf, doorOf, expectedVisitors, index, minuteOf, nextFair, offerOrder, priceAt, ridersOf, roomRate, roomsOf, seasonOf, statusOf, timesOf, venueOf, visitorNews, type Structure } from '../src/sim';
 import { bookRoom, exitFor, fairOn, newVisitor, visitorLimit } from '../src/sim/travel';
 import { botTurn } from '../scripts/bot';
 
@@ -187,7 +187,7 @@ describe('trains and planes', () => {
     const g = rich(), s = g.state, at = s.owned.findIndex((_, i) => cellPos(i).c === 9 && cellPos(i).r === 4);
     const x = put(g, 'station', 1, at), w = put(g, 'warehouse', 3, at - 1);
     expect(exitFor(s, doorOf(w))).toBe(x.id);
-    expect(exitFor(s, GATE)).toBe(0);
+    expect(exitFor(s, islandOf(s).gate)).toBe(0);
     w.stock.corn = 200; until(g, 13 * 60);
     expect(s.stats.exports).toBeGreaterThan(0);
     expect(s.jobs.filter((j) => j.kind === 'export').every((j) => j.to === x.id)).toBe(true);

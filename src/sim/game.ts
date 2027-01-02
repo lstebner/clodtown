@@ -1,9 +1,9 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, HIGH_PRICE, LANDFORMS, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, HIGH_PRICE, LANDFORMS, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind, newBank, payBank } from './bank';
 import { answerPitch } from './ideas';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
-import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
+import { GOODS, ALL_GOODS, CAMPAIGN, CARD, CROPS, DISTRICTS, ISLANDS, LEVEL_UNLOCKS, PAINTS, STRUCTURES, STRUCTURE_LIST, START_CROPS, START_UNLOCKED } from './data';
 import { salvage, saleQuote, sellGoods, stopSale, lumberGap, lumberPrice, lumberRoom, releaseCrew, sendSupplier, supplySite, townLumber, updateLogistics } from './logistics';
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { repairCost, updateStructures } from './production';
@@ -13,17 +13,17 @@ import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel } from './util';
+import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel, islandOf } from './util';
 import { clearWild, layLand, wildAt } from './wild';
 
-export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
-  const s: GameState = {
+export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled', island = 'home'): GameState {
+  const { start: first, districts } = ISLANDS[island], s: GameState = {
     version: SAVE_VERSION, seed, rng: seed | 0, nextId: 1, rev: 0, town, time: 7 * 60, cash: START_CASH,
     weather: 'clear', weatherUntil: 7 * 60 + 600, rainedUntil: 0,
-    districts: ['home'],
+    ...(island !== 'home' && { island }), districts: districts.filter((d) => !d.needs.length).map((d) => d.id),
     owned: Array.from({ length: WORLD.cols * WORLD.rows }, (_, i) => {
       const { c, r } = cellPos(i);
-      return c >= START_LAND.c0 && c <= START_LAND.c1 && r >= START_LAND.r0 && r <= START_LAND.r1;
+      return c >= first.c0 && c <= first.c1 && r >= first.r0 && r <= first.r1;
     }),
     wild: [],
     structures: {}, people: {}, vehicles: {}, jobs: [], scenes: [],
@@ -82,7 +82,7 @@ function split(s: GameState, full: number, site?: Structure): Quote {
 /** Why another of these can't be built, or null if it can. */
 export const buildWait = (s: GameState, def: string) => (STRUCTURES[def].only && index(s).structures.some((x) => x.def === def) ? `A town can only have one ${STRUCTURES[def].name.toLowerCase()}.` : null);
 /** Why a building can't go on a particular block, or null if it can. */
-export const siteWait = (def: string, c: number, r: number) => (STRUCTURES[def].coast && !onCoast(c, r) ? `A ${STRUCTURES[def].name.toLowerCase()} has to be by the sea.` : null);
+export const siteWait = (s: GameState, def: string, c: number, r: number) => (STRUCTURES[def].coast && !onCoast(s, c, r) ? `A ${STRUCTURES[def].name.toLowerCase()} has to be by the sea.` : null);
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
@@ -90,7 +90,7 @@ const upgradePrice = (x: Structure, to = 'apartment') => Math.round(isCamp(x) ? 
 export const upgradeQuote = (s: GameState, x: Structure, to?: string) => split(s, upgradePrice(x, to), x);
 /** What developing the next block costs. The price climbs with every block the town has developed, in any district. */
 export function landCost(s: GameState) {
-  const done = s.owned.reduce((n, o) => n + +o, 0) - START_BLOCKS;
+  const done = s.owned.reduce((n, o) => n + +o, 0) - startBlocks(s);
   return Math.round((DEVELOP.first + Math.max(0, done) * DEVELOP.step) * mod(s, 'land'));
 }
 /** What draining or flattening a block costs, if there is a lake or mountain on it. It still has to be developed after that. */
@@ -98,16 +98,16 @@ export function clearCost(s: GameState, c: number, r: number) {
   const w = wildAt(s, c, r);
   return w ? Math.round(LANDFORMS[w.kind].clear * mod(s, 'land')) : 0;
 }
-const START_BLOCKS = (START_LAND.c1 - START_LAND.c0 + 1) * (START_LAND.r1 - START_LAND.r0 + 1);
+const startBlocks = (s: GameState) => { const q = islandOf(s).start; return (q.c1 - q.c0 + 1) * (q.r1 - q.r0 + 1); };
 export const districtCost = (s: GameState) => Math.round((DISTRICT_PRICES[s.districts.length - 1] ?? DISTRICT_PRICES[DISTRICT_PRICES.length - 1]) * mod(s, 'land'));
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const touchesRoad = (s: GameState, c: number, r: number) => SIDES.some(([dc, dr]) => isDeveloped(s, c + dc, r + dr));
 /** Why a district can't be bought yet, or null if it can. */
 export function districtWait(s: GameState, id: string): string | null {
-  const d = DISTRICTS.find((q) => q.id === id)!;
-  if (!d.needs.some((n) => s.districts.includes(n))) return `Buy ${d.needs.map((n) => DISTRICTS.find((q) => q.id === n)!.name).join(' or ')} first.`;
+  const all = islandOf(s).districts, d = all.find((q) => q.id === id)!;
+  if (!d.needs.some((n) => s.districts.includes(n))) return `Buy ${d.needs.map((n) => all.find((q) => q.id === n)!.name).join(' or ')} first.`;
   // Without a road to it, nothing there could be developed. A road to the foot of a mountain is no use.
-  for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(c, r) === d && !wildAt(s, c, r) && touchesRoad(s, c, r)) return null; }
+  for (let i = 0; i < s.owned.length; i++) { const { c, r } = cellPos(i); if (districtAt(s, c, r) === d && !wildAt(s, c, r) && touchesRoad(s, c, r)) return null; }
   return "The town's roads don't reach it yet. Develop a block along its edge first.";
 }
 export function districtState(s: GameState, id: string): 'open' | 'sale' | 'later' {
@@ -139,7 +139,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (!STRUCTURES[cmd.def] || !s.unlocked.includes(cmd.def)) return no('That blueprint is still locked.');
       if (!isDeveloped(s, cmd.c, cmd.r)) return no('That block has not been developed yet.');
       if (index(s).grid.has(cell(cmd.c, cmd.r))) return no('That block is taken.');
-      const only = buildWait(s, cmd.def) ?? siteWait(cmd.def, cmd.c, cmd.r);
+      const only = buildWait(s, cmd.def) ?? siteWait(s, cmd.def, cmd.c, cmd.r);
       if (only) return no(only);
       const q = quote(s, cmd.def);
       if (s.cash < q.cost) return short(s, q.cost);
@@ -172,7 +172,7 @@ export function apply(s: GameState, cmd: Command): Result {
       return OK;
     }
     case 'buyDistrict': {
-      const d = DISTRICTS.find((q) => q.id === cmd.id);
+      const d = islandOf(s).districts.find((q) => q.id === cmd.id);
       if (!d || districtState(s, d.id) === 'open') return no('The town already has that district.');
       const wait = districtWait(s, d.id);
       if (wait) return no(wait);
@@ -495,7 +495,7 @@ function migrate9(s: GameState) {
 /** Version 11 put lakes and mountains on the map. An older town only gets them in districts it hasn't bought, so it loses no land. */
 function migrate10(s: GameState) {
   s.version = 11;
-  s.wild = layLand(s, DISTRICTS.map((d) => d.id).filter((id) => !s.districts.includes(id) && !s.owned.some((own, i) => own && districtAt(cellPos(i).c, cellPos(i).r)?.id === id)));
+  s.wild = layLand(s, DISTRICTS.map((d) => d.id).filter((id) => !s.districts.includes(id) && !s.owned.some((own, i) => own && districtAt(s, cellPos(i).c, cellPos(i).r)?.id === id)));
 }
 
 /** Version 12 put the Rainbow Cow on the streets in place of the ducks. Any that are out for a walk right now turn into her. */

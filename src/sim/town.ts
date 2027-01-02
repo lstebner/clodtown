@@ -2,7 +2,7 @@ import { checkAchievements } from './achievements';
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { drawOffer, paySponsors } from './cards';
-import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, GATE, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER, RAINBOW_LUCK } from './config';
+import { DAY, DAYS_PER_MONTH, DRIVE_SPEED, HISTORY_DAYS, MARKET_FLOOR, WALK_SPEED, XP, MIDSUMMER, RAINBOW_LUCK } from './config';
 import { ALL_GOODS, CARD, COMBOS, FESTIVALS, FOREIGN_TOWNS, GOODS, LEVEL_UNLOCKS, MILESTONES, STRUCTURES, type Metric, type Milestone } from './data';
 import { hash, menuNight, pitchIdeas } from './ideas';
 import { outputOf } from './logistics';
@@ -14,7 +14,7 @@ import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, rainbowNow, streetName, sunOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, rainbowNow, streetName, sunOf, islandOf } from './util';
 
 // ---- weather
 /** Fog takes some of the cloudy days in spring and autumn, so those are no wetter than before. */
@@ -134,7 +134,7 @@ function owned(s: GameState) {
 const COW_SPEED = WALK_SPEED * 0.4;
 export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'cow' | 'balloon') {
   if (kind === 'bus') {
-    const id = s.nextId++, pos = { ...GATE };
+    const id = s.nextId++, pos = { ...islandOf(s).gate };
     s.vehicles[id] = { id, kind: 'bus', home: 0, state: 'toDest', pos, trip: makeTrip(s, pos, owned(s), DRIVE_SPEED), job: null, target: null, good: null, cargo: 0, crew: [], timer: 0, load: randInt(s, 7, 13) };
     log(s, 'A tour bus is pulling into town.', 'good');
   } else if (kind === 'busker') {
@@ -147,8 +147,8 @@ export function startEvent(s: GameState, kind: 'bus' | 'busker' | 'cow' | 'ballo
     log(s, `The Rainbow Cow is out for a wander near ${streetName(s, a.y)}. Trucks will wait.`, 'good');
   } else {
     const b = townBounds(s), y = b.r0 + rand(s) * (b.r1 - b.r0);
-    const pts = [{ x: -1, y }, { x: b.c1 + 1, y: clamp(y + rand(s) * 3 - 1.5, b.r0, b.r1) }];
-    s.scenes.push({ id: s.nextId++, kind, pos: pts[0], trip: { pts, len: b.c1 + 2 + Math.abs(pts[1].y - y), d: 0, speed: 0.02 }, until: s.time + 2400 });
+    const from = islandOf(s).c0 - 1, pts = [{ x: from, y }, { x: b.c1 + 1, y: clamp(y + rand(s) * 3 - 1.5, b.r0, b.r1) }];
+    s.scenes.push({ id: s.nextId++, kind, pos: pts[0], trip: { pts, len: b.c1 + 1 - from + Math.abs(pts[1].y - y), d: 0, speed: 0.02 }, until: s.time + 2400 });
     log(s, 'A hot air balloon is drifting over town.', 'good');
   }
 }

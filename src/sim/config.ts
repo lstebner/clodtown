@@ -18,7 +18,10 @@ export const DAYS_PER_MONTH = 4;
 /** Size of one district. The town starts with one. */
 export const COLS = 10;
 export const ROWS = 6;
-/** The whole map, big enough for every district. Old Town is columns 0-9, rows 0-5. */
+/**
+ * The frame that blocks are numbered in, which every island has to fit inside. How big an island really is, where its districts are and where people
+ * arrive is in `ISLANDS`. Old Town is columns 0-9, rows 0-5.
+ */
 export const WORLD = { c0: 0, r0: -ROWS, cols: COLS * 2, rows: ROWS * 3 };
 /** What the rights to the first, second, third... extra district cost. Its blocks are then developed one at a time. */
 export const DISTRICT_PRICES = [10000, 18000, 30000, 45000, 60000];
@@ -28,9 +31,6 @@ export const DEVELOP = { first: 200, step: 35 };
 export const LANDFORMS: Record<LandformKind, { clear: number; looks: number }> = { lake: { clear: 12000, looks: 4 }, mountain: { clear: 20000, looks: 3 } };
 /** The fewest and most blocks one covers, in Old Town and in the other districts. */
 export const LANDFORM_SIZE = { home: [2, 3], away: [2, 5] } as const;
-/** Blocks developed at the start: columns 0-4, rows 1-4. */
-export const START_LAND = { c0: 0, c1: 4, r0: 1, r1: 4 };
-export const GATE = { x: 0, y: 3 };
 export const START_CASH = 5500;
 /** In a new town the first few buildings go up in at most this many minutes. */
 export const QUICK_BUILDS = 4;

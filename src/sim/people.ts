@@ -1,14 +1,14 @@
 import { campWithRoom, isCamp, strikeCamp } from './camp';
 import { catchRide, farness, updateRider } from './transit';
 import { waterSupply } from './utilities';
-import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, GATE, IDEAS, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, NOVELTY, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
+import { BIKE_FROM, BIKE_SPEED, CLEAN_WATER, COMBO_BONUS, CRITIC_CHANCE, DAY, IDEAS, LEVEL_PRICE, LEVEL_PULL, LIFT_DAYS, LIFT_PULL, NOVELTY, SHIFTS, STAR_PAY, WALK_SPEED, CAMP_CHANCE } from './config';
 import { ALL_TAGS, COMBOS, FIRST_NAMES, GOODS, LAST_NAMES, STRUCTURES, TAG_NAMES, partsOf } from './data';
 import { classicPull, favouriteAt, inspire, ingredientsOf, kitchenFor, orderFrom, specialsAt, tinkered, triedIt } from './ideas';
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Good, Person, Point, Structure, Tag } from './types';
 import {
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
-  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings } from './util';
+  maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonOf, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf } from './util';
 
 /** Nobody misses these until the town can build them. */
 const FANCY = new Set<Tag>(['coffee', 'nightlife', 'music', 'rides', 'fair', 'swim', 'skate', 'golf', 'baked', 'records', 'karts', 'animals', 'juice', 'salad', 'cats', 'pizza']);
@@ -25,7 +25,7 @@ export function makePerson(s: GameState, kind: Person['kind'], name?: string): P
     wallet: Math.round(randInt(s, 45, 130) * mod(s, 'wallet') * (1 + (s.level - 1) * 0.03)),
     likes, dislikes: likes.includes(c) ? [] : [c], jobLike: jobs[0], jobDislike: jobs[1],
     home: null, job: null, shift: 'early', hunger: randInt(s, 10, 60), fun: randInt(s, 30, 70), happiness: 62,
-    pos: { ...GATE }, at: 0, doing: 'idle', target: null, trip: null, until: s.time, workFrom: null,
+    pos: { ...islandOf(s).gate }, at: 0, doing: 'idle', target: null, trip: null, until: s.time, workFrom: null,
     wants: [], friends: [], thoughts: [], arrived: s.time,
   };
   if (kind === 'visitor') {

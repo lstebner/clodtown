@@ -1,9 +1,9 @@
-import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, GATE, LEVEL_PRICE, LEVEL_SIZE, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
+import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, LEVEL_PRICE, LEVEL_SIZE, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
 import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type LineKind, type StructureDef } from './data';
 import { comboOf, makePerson } from './people';
 import { landmarkDraw } from './utilities';
 import type { Emit, GameState, Person, Point, Structure, Tag } from './types';
-import { appealAt, dayOf, defOf, roadDist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, tagsOf, think } from './util';
+import { appealAt, dayOf, defOf, roadDist, doorOf, earn, index, isBuilt, isTop, isUsable, log, minuteOf, mod, offSeason, pick, rand, randInt, sample, seasonOf, tagsOf, think, islandOf } from './util';
 
 const staffed = (s: GameState, x: Structure) => (index(s).staff.get(x.id)?.length ?? 0) > 0;
 const onDuty = (s: GameState, x: Structure) => (index(s).onDuty.get(x.id)?.length ?? 0) > 0;
@@ -178,7 +178,7 @@ export function updateTravel(s: GameState, emit: Emit) {
 }
 /** Where a depot's exports leave town: the gate, or a train station if that is nearer. Place 0 is the gate. */
 export function exitFor(s: GameState, from: Point): number {
-  let best = 0, near = roadDist(s, from, GATE);
+  let best = 0, near = roadDist(s, from, islandOf(s).gate);
   for (const x of index(s).structures) if (x.def === 'station' && !lineWait(s, x)) { const d = roadDist(s, from, doorOf(x)); if (d < near) { near = d; best = x.id; } }
   return best;
 }

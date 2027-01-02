@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cameBackTo, comeBackTo, fillAgain, openBeside } from './app';
 import { deckOf, openDecks, wanted, type DeckId } from './decks';
-import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
+import { backUp, freeSlot, hurry, keepTown, lastTown, loadTown, settled, type Slot } from './saves';
 import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, siteWait, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
 
 /** Screens that open over the map while the town carries on behind them. */
@@ -127,7 +127,7 @@ export function pickLot(c: number, r: number) {
   const s = ui.game.state;
   if (!s.owned[cell(c, r)]) return set({ selection: { kind: 'lot', c, r }, placing: null });
   if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, ...(ui.hand ? { hand: ui.hand, raised: ui.raised } : deal()) });
-  const wrong = siteWait(ui.placing, c, r);
+  const wrong = siteWait(s, ui.placing, c, r);
   if (wrong) return toast(wrong, 'bad');
   // A finger is easy to misplace, so the first tap only marks the block.
   if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
@@ -240,10 +240,10 @@ export function newTown(name: string, opening: Opening = 'fresh', seed: number |
   return true;
 }
 /** Puts the town down and opens the manual in its place. */
-export function readManual() {
+export async function readManual() {
   set({ dialog: null });
   // A town that can't be saved would be lost, so that one stays where it is.
-  if (!save()) return void openBeside();
+  if (!save() || !await settled()) return void openBeside();
   comeBackTo(slot!); location.href = './manual.html';
 }
 /** Coming back from the manual skips the title screen. */
@@ -255,11 +255,13 @@ export function pickUp() {
   addEventListener('click', fillAgain, { once: true, capture: true });
 }
 /** Saves, and goes back to the title screen with a copy of the town behind it. */
-export function quitToTitle() {
+export async function quitToTitle() {
   warned = true;
   // An open menu would cover the message.
-  if (!save()) { set({ dialog: null }); return toast("This browser can't save your town, so it would be lost if you left.", 'bad'); }
-  const n = slot!; slot = null;
+  if (!save() || !await settled()) { set({ dialog: null }); return toast("This browser can't save your town, so it would be lost if you left.", 'bad'); }
+  const n = slot; slot = null;
+  // Pressed twice.
+  if (!n) return;
   Object.assign(ui, tidy(), { title: 'menu', leaving: null, behind: n, game: loadTown(n)!, toasts: [], banner: 0 });
   refresh();
 }
@@ -283,5 +285,5 @@ export function startLoop(frame: () => void) {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); hurry(); } });
 }

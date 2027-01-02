@@ -19,7 +19,7 @@ describe('lakes and mountains', () => {
     for (const seed of SEEDS) {
       const s = createState(seed), names = s.wild.map((w) => w.name);
       expect(new Set(names).size).toBe(names.length);
-      for (const d of DISTRICTS) for (const kind of ['lake', 'mountain']) expect(s.wild.some((w) => w.kind === kind && districtAt(cellPos(w.cells[0]).c, cellPos(w.cells[0]).r) === d), `${kind} in ${d.name}, seed ${seed}`).toBe(true);
+      for (const d of DISTRICTS) for (const kind of ['lake', 'mountain']) expect(s.wild.some((w) => w.kind === kind && districtAt(s, cellPos(w.cells[0]).c, cellPos(w.cells[0]).r) === d), `${kind} in ${d.name}, seed ${seed}`).toBe(true);
     }
   });
   it('are each in one piece, apart from the others, and never on land the town starts with', () => {

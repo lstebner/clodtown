@@ -1,15 +1,5 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import '@fontsource/baloo-2/500.css';
-import '@fontsource/baloo-2/700.css';
-import '@fontsource/baloo-2/800.css';
-import '@fontsource/lilita-one/400.css';
-import '@fontsource/overpass/700.css';
-import '@fontsource/overpass/800.css';
-import '@fontsource/overpass-mono/400.css';
-import '@fontsource/overpass-mono/700.css';
-import './style.css';
-import './title.css';
 import { GAME } from './brand';
 import { startOffline } from './app';
 import { SPEEDS, cell, districtState, guideShows } from '../sim';

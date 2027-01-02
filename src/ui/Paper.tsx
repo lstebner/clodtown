@@ -1,7 +1,7 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { WORLD, cornerName, crowds, siteWait, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, guideShows, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
+import { oldTown, islandOf, districtLand, cornerName, crowds, siteWait, stopPrice, stopWait, footfall, addressOf, appealAt, canBuyLand, guideShows, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
 import { busyness, districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, Lens, PaperScene } from './paper-scene';
@@ -19,7 +19,7 @@ const world = (p: Point) => ({ x: p.x * PITCH, z: p.y * PITCH });
 const around = (): [number, number, number, number] => { const b = townBounds(ui.game.state); return [b.c0 - 0.3, b.r0 - 1, b.c1 + 1, b.r1 + 1]; };
 /** What the rest of the page may ask of this map. Everything is safe to call before it has loaded. */
 export const paper = {
-  centre: (): Point => (scene ? { x: scene.view.x / PITCH, y: scene.view.z / PITCH } : { x: COLS / 2, y: ROWS / 2 }),
+  centre: (): Point => (scene ? { x: scene.view.x / PITCH, y: scene.view.z / PITCH } : oldTown(ui.game.state)),
   /** Where a place is on the screen: on the ground, halfway up a building, or over someone's head. */
   at(p: Point, id?: number, who?: number) {
     if (!scene) return null;
@@ -65,7 +65,7 @@ export const paper = {
 };
 /** Where the camera is when a game begins: the whole town, or on a phone, where that won't fit, the land that is owned. */
 function opening(q: PaperScene) {
-  const s = ui.game.state, own = s.owned.flatMap((o, i) => (o && districtAt(cellPos(i).c, cellPos(i).r)?.id === 'home' ? [cellPos(i)] : [])), keep = { ...q.view }, start = { turn: 0.12, tilt: TILT.start };
+  const s = ui.game.state, own = s.owned.flatMap((o, i) => (o && districtAt(s, cellPos(i).c, cellPos(i).r)?.needs.length === 0 ? [cellPos(i)] : [])), keep = { ...q.view }, start = { turn: 0.12, tilt: TILT.start };
   const mean = (k: 'c' | 'r') => (own.reduce((n, p) => n + p[k] + 0.5, 0) / own.length) * PITCH;
   if (isPhone() && own.length) return { x: mean('c'), z: mean('r'), unit: clamp(q.width / 4.4, 70, 130), ...start };
   Object.assign(q.view, start); const to = q.fit(...around()); Object.assign(q.view, keep); q.aim();
@@ -123,7 +123,8 @@ function Tags({ hover }: { hover: Hit }) {
       out.push(<button key={`t${q.id}`} class={`tag stop ${n || join ? 'loud' : ''} ${on ? 'open' : ''}`} ref={at(q)} aria-label={`${cornerName(s, q)}, ${n} waiting`} onClick={() => pickCorner(q.x, q.y)}><b>{cornerName(s, q)}</b><span>{join ? 'Share' : far && !on ? n : `${n} waiting`}</span></button>);
     }
     const trips = y.adding ? footfall(s) : new Map<string, number>(), most = Math.max(0, ...trips.values());
-    if (y.adding) for (let c = WORLD.c0; c <= WORLD.c0 + WORLD.cols; c++) for (let r = WORLD.r0; r <= WORLD.r0 + WORLD.rows; r++) {
+    const { c0, r0, cols, rows } = islandOf(s);
+    if (y.adding) for (let c = c0; c <= c0 + cols; c++) for (let r = r0; r <= r0 + rows; r++) {
       const p = { x: c, y: r }, n = trips.get(`${c},${r}`) ?? 0, on = over(p) || (y.spot?.x === c && y.spot.y === r);
       if (seen(c - 0.5, r - 0.5) && !stopWait(s, y.kind, c, r)) out.push(<button key={`q${c},${r}`} class={`tag corner loud b${busyness(n, most)} ${far ? 'small' : ''} ${on ? 'open' : ''}`} ref={pin(() => [c * PITCH, 0.1, r * PITCH])} aria-label={`Build at ${cornerName(s, p)}, ${n} trips a day nearby`} onClick={() => pickCorner(c, r)}><b>{cornerName(s, p)}</b><span>{on ? `$${stopPrice(s, y.kind, y.line, p).toLocaleString('en-US')}, ${n} trips a day nearby` : far ? '' : '+'}</span></button>);
     }
@@ -143,15 +144,15 @@ function Tags({ hover }: { hover: Hit }) {
   s.owned.forEach((own, i) => {
     const { c, r } = cellPos(i);
     if (!seen(c, r) || !isOpen(s, c, r) || index(s).grid.has(i) || (!own && !canBuyLand(s, c, r) && !wildAt(s, c, r))) return;
-    if (own && ui.placing && siteWait(ui.placing, c, r)) return;
+    if (own && ui.placing && siteWait(s, ui.placing, c, r)) return;
     const wild = wildAt(s, c, r), looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (!ui.placing ? 'Build here' : extras ? `looks ${looks > 0 ? '+' : ''}${looks}` : '+') : `$${(wild ? clearCost(s, c, r) : landCost(s)).toLocaleString('en-US')}`;
     out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : land && !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : 0.3, (r + 0.5) * PITCH + 1])}
       aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `${wild?.name ?? 'Forest'} at ${addressOf(s, { c, r })}, ${text} to ${wild ? 'clear' : 'develop'}`} onClick={() => pickLot(c, r)}>{wild && <b>{wild.name}</b>}<span>{text}</span></button>);
   });
-  for (const d of DISTRICTS) {
-    const c = d.dc * COLS, r = d.dr * ROWS;
+  for (const d of islandOf(s).districts) {
     if (s.districts.includes(d.id)) continue;
-    out.push(<button key={d.id} class={`tag land ${land ? 'loud' : ''}`} ref={pin(() => [(c + COLS / 2) * PITCH, 3, (r + ROWS / 2) * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtSign(s, d.id)}</span></button>);
+    const mid = districtLand(s, d);
+    out.push(<button key={d.id} class={`tag land ${land ? 'loud' : ''}`} ref={pin(() => [mid.x * PITCH, 3, mid.y * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtSign(s, d.id)}</span></button>);
   }
   for (const p of index(s).people) if (p.at === null && (p.star || p.critic || (sel?.kind === 'person' && sel.id === p.id)) && p.doing !== 'drive' && seen(p.pos.x - 0.5, p.pos.y - 0.5)) {
     const id = p.id;

@@ -562,12 +562,14 @@ one tick must count them live.
 
 | UI file | Holds |
 |---|---|
+| `open.ts` | What the page runs first: reads the saved towns, then starts `main.tsx`. The manual has one too |
 | `main.tsx` | What is on the screen when, and the keyboard |
 | `store.ts` | UI-only state, the clock, opening, saving and leaving a town, sending commands, and which part of the map is clear |
 | `Title.tsx`, `title.css` | The title screen |
 | `brand.ts`, `FarmhandLogo.tsx`, `Logo.tsx`, `Cow.tsx` | The game's name and logo, the ModTown logo in case it comes back, and the Rainbow Cow |
 | `app.ts` | Full screen, playing with no connection, and getting a newer version. The manual uses it too |
 | `saves.ts` | The three places for towns, which was played last, and save files |
+| `box.ts` | Where the browser keeps them. The only file that knows about IndexedDB |
 | `Hud.tsx` | The sign, card pack, guide, money and time, buttons, zoom, speech bubbles, news |
 | `Hand.tsx` | The hammer, the hand of cards, and placing a building |
 | `decks.ts` | Which deck a building is in, what people say, and what answers it |
@@ -632,6 +634,13 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - On an iPhone or iPad the installed game can't see towns played in the browser. Export and import moves them.
 
 **Saves** live in the browser, in three slots, written after each command and every few seconds. They carry a version.
+- They are in IndexedDB, because `localStorage` only holds about 5 MB, which one big town can use a third of. Settings, notes and which town was played last are still in `localStorage`.
+- IndexedDB answers later, not at once. So every town is read before the game starts, and after that `saves.ts` answers from memory and writes behind the
+  scenes. Anything that leaves the page or lets go of a town has to wait for `settled` first.
+- A page can close before a save has got there. When it is hidden, a town still on its way also goes in `localStorage` (`modtown-late`), and is picked up next time.
+- Towns in the old place move by themselves, and are only removed from it once they have been read back. One found there later never replaces another town. If the
+  browser won't allow IndexedDB, everything stays in the old place.
+- The manual reads saves, but never moves or changes them.
 - The first slot has the name saves had before there were three, so older towns didn't have to move.
 - While the title screen is up nothing is saved, because the town on the map is a copy.
 - A save that can't be opened is shown as such and left alone. It is never written over.
@@ -644,6 +653,14 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - When a save from another version is loaded, the original is kept as a backup.
 - To enlarge the map, change `WORLD` and add to `DISTRICTS`, then move old towns' owned blocks as the version 4
   migration does.
+
+**Islands in the code.** Every town is on one of `ISLANDS` in `data.ts`, which says how big it is, which districts it has, where the town starts and where
+people arrive. A save names its island, or leaves it out for the first one, so older towns needed no migration.
+- Always ask the town: `islandOf(s)`, and from that `inMap`, `districtAt`, `districtLand`, `onCoast` and `oldTown`. Nothing may assume the land is as big as `WORLD`, which is only
+  the frame blocks are numbered in. Every island has to fit inside it.
+- Districts are cut off at the edge of their island, so a small one can have a single district and nothing to sell.
+- A gate has to be on the west coast for now, because that is where the bridge is drawn.
+- `test/islands.test.ts` plays whole towns on two small islands that aren't in the game.
 
 ## Working on it
 - **Adding a building:** a row in `data.ts`, a recipe in `paper-models.ts` and a picture in `theme.ts`, plus a blueprint in `PLANS` that unlocks it. Most of
@@ -742,7 +759,7 @@ In this order, agreed with Luke:
 5. **Islands.** Next. See below.
 
 ### Islands
-Agreed with Luke as a direction. The coast is built, and the rest isn't.
+Agreed with Luke as a direction. The coast and the groundwork are built, and the rest isn't.
 
 The player will be able to buy islands, each with a town of its own. They are very expensive, which
 also gives rich towns something to spend on. Small ones have no districts. A world view shows them all, and picking one opens it to watch
@@ -751,8 +768,8 @@ and change, as the game works today. Only that one is drawn, but the rules run f
 **In this order:**
 1. **The coast.** Done: water around the map, a bridge, fishing docks, a cannery and a cruise terminal. See [Land and roads](#land-and-roads). Prices
    and catches come from bot towns, and are waiting for Luke's playtesting.
-2. **Groundwork.** Map size, districts and the gate are fixed for the whole game today (`WORLD`, `DISTRICTS`, `GATE`), and each island needs its
-   own. Saves have to move to IndexedDB, because a browser keeps only about 5 MB the way they are kept now.
+2. **Groundwork.** Done: each town knows which island it is on, with its own size, districts and gate, and saves are in IndexedDB. See
+   [Architecture](#architecture). Nothing a player can see changed. Still to do with the next step: a world that holds several towns and what they share, and a dock to arrive at.
 3. **The tropical island,** with the world view and cargo ships. Luke playtests it before there are more.
 4. **More islands,** mining, and a choice of map for a new game.
 
