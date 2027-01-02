@@ -448,7 +448,8 @@ sidebars or toolbars. Pick something in the world for a new control to be.
 - **A porthole** follows whoever is picked, above their card. The town menu can also turn on a column of them, showing someone
   out walking, somewhere busy and something being made. Those are off at first, because it wasn't clear what they were.
 - **Boards** (town, people, trade, bank) cover the map but leave the clock running. Screens that need a decision or some
-  reading (cards, blueprints, stamps, records, the recipe book, somebody's plans, the menu) stop it.
+  reading (cards, blueprints, stamps, records, the recipe book, somebody's plans, the menu) stop it. The menu, the records, the stamps and the recipe book look like the other boards. Nothing on the menu needs
+  confirming: switches work at once, and a new name is kept however it is closed.
 - **One thing at a time.** Picking something closes whatever else was open (`FOCUS` in `store.ts`). Escape or a click on
   nothing puts everything away.
 - **The map** shows what is going on by itself where it can: crops grow in rows, a site rises inside its scaffold,

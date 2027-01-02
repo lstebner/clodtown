@@ -38,12 +38,10 @@ function Entry({ d }: { d: Invention }) {
 export function Book({ close }: { close: () => void }) {
   const s = st(), { selling, past, flops } = inventions(s), places = (s.ideas?.pitched ?? []).filter((q) => q.yes), shelf = (title: string, all: Invention[]) => all.length > 0 && <section><h3>{title}</h3><ul class="recipes">{all.map((d) => <Entry key={d.id} d={d} />)}</ul></section>;
   return <>
-    <h2>Invented in {s.town}</h2>
     {shelf('On sale now', selling)}
     {places.length > 0 && <section><h3>Places</h3><ul class="recipes places">{places.map((q) => <li key={q.def}><button onClick={() => { close(); showCard(q.def); }}><Picture def={q.def}><pre aria-hidden="true">{artFor(q.def)}</pre></Picture><span><b>{STRUCTURES[q.def].name}</b><small>{q.by}</small></span></button></li>)}</ul></section>}
     {shelf('Gone, but not forgotten', past)}
     {shelf('Best forgotten', flops)}
-    <div class="foot"><button class="main" autofocus onClick={close}>Done</button></div>
   </>;
 }
 
