@@ -72,6 +72,8 @@ export const MARKET_FLOOR = 0.4;
 /** Goods sold automatically wait while their price is below this share of normal, unless the warehouse is this full. */
 export const FAIR_PRICE = 0.8;
 export const FILLING_UP = 0.7;
+/** Above this share of normal, a price is called high. */
+export const HIGH_PRICE = 1.08;
 export const CRITIC_CHANCE = 0.12;
 export const MAX_VISITORS = 140;
 export const VISITORS_PER_DISTRICT = 50;
@@ -124,7 +126,7 @@ export const LUMBER_SHARE = 0.3;
 /** What bought lumber costs before the market moves it. Well above the export price. */
 export const LUMBER_PRICE = 30;
 export const LUMBER_KEEP = 60;
-/** XP for each achievement; dollars is how much in sales or exports earns 1 XP. */
+/** XP for everything that brings any; dollars is how much in sales or exports earns 1 XP. */
 export const XP = { resident: 20, building: 15, upgrade: 15, goal: 40, district: 150, dollars: 50 };
 /** Level 2 takes LEVEL_BASE XP, and each level after that takes LEVEL_STEP more. */
 export const LEVEL_BASE = 120;

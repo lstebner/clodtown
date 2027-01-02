@@ -58,6 +58,8 @@ export interface Structure {
   begun?: boolean;
   /** Its place in the line for a crew. The lowest goes first. */
   turn?: number;
+  /** Built without buying any lumber. */
+  homemade?: boolean;
   /** Waits for the town's own lumber instead of buying it. */
   waits?: boolean;
   /** What an advertising agency is running. */
@@ -186,7 +188,7 @@ export interface Ideas {
   pitch?: Pitch; nextPitch: number; /** Two-in-one places that were pitched, and what the player said. */ pitched: { def: string; by: string; t: number; yes: boolean }[];
 }
 export interface Offer { id: number; reason: string; cards: string[]; /** Unwrapped, so the player has seen what is inside. */ open?: boolean; /** What its money cards are based on, set when it was dealt. */ cash?: number }
-export interface LogEntry { t: number; text: string; mood: Mood }
+export interface LogEntry { t: number; text: string; mood: Mood; /** Shown on its own when it happened, so it only goes on the noticeboard. */ quiet?: boolean }
 export interface Day { day: number; in: number; out: number; pop: number; cash: number }
 
 export interface GameState {
@@ -234,6 +236,12 @@ export interface GameState {
   transit?: Transit;
   /** What residents have come up with by themselves. Missing until somebody creative has enjoyed something. */
   ideas?: Ideas;
+  /** Achievements the town has, and when it got each. Missing in towns from before there were any, until they are first looked at. */
+  achieved?: Record<string, number>;
+  /** Things achievements ask about that leave no other trace, such as 'crop:corn' once some has been brought in. */
+  deeds?: string[];
+  /** When the player last changed anything in town. */
+  touched?: number;
 }
 
 /** fresh: founders arrive with tents and the player builds everything. settled: a home and a farm are already there. */
@@ -243,6 +251,7 @@ export type SimEvent =
   | { type: 'cash'; at: Point; amount: number }
   | { type: 'pop'; at: Point; text: string }
   | { type: 'level'; level: number }
+  | { type: 'achievement'; ids: string[] }
   | { type: 'toast'; text: string; mood: Mood };
 
 export type Command =

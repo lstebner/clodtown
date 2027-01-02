@@ -5,7 +5,7 @@ import { ingredientsOf, specialsAt } from './ideas';
 import { exitFor, newVisitor } from './travel';
 import type { Emit, GameState, Good, Job, Person, Point, Structure, Trip, Vehicle, VehicleKind } from './types';
 import {
-  advance, along, clamp, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
+  advance, along, clamp, deed, defOf, dist, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isShut, isTop, isUsable, log, makeTrip, maxJobs, minuteOf, mod, stockTotal, storageOf, trucksOf, nameFor } from './util';
 
 export const truckCap = (s: GameState) => Math.floor(TRUCK_CAP * mod(s, 'truck'));
 export const exportPrice = (s: GameState, g: Good) => GOODS[g].price * s.market[g] * mod(s, 'export');
@@ -198,7 +198,7 @@ function release(s: GameState, v: Vehicle) {
 }
 export { release as releaseCrew };
 
-function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
+export function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
   const g = v.good!, n = v.cargo;
   if (j.kind === 'export') {
     const pay = Math.round(n * exportPrice(s, g));
@@ -210,7 +210,7 @@ function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
     if (o) {
       o.got = Math.min(o.qty, o.got + n);
       if (o.got >= o.qty) {
-        earn(s, o.reward);
+        earn(s, o.reward); deed(s, `order:${o.town}`);
         log(s, `${o.town} received all ${o.qty} ${GOODS[g].name} and paid a $${o.reward} bonus.`, 'good');
         emit({ type: 'toast', text: `Order for ${o.town} complete: +$${o.reward}`, mood: 'good' });
         s.orders = s.orders.filter((q) => q !== o);
@@ -282,7 +282,7 @@ function updateFireTruck(s: GameState, v: Vehicle, emit: Emit) {
   if (v.state === 'toDest') { if (advance(v)) { v.state = 'unloading'; v.timer = Math.round(HOSE_TIME[0] + (HOSE_TIME[1] - HOSE_TIME[0]) * Math.min(1, x.fire / BURN_TIME)); } return; }
   x.fire *= (v.timer - 1) / v.timer;
   if (--v.timer <= 0) {
-    x.fire = 0;
+    x.fire = 0; deed(s, 'fire');
     log(s, `Firefighters saved ${x.name}.`, 'good');
     emit({ type: 'toast', text: `Fire out at ${x.name}`, mood: 'good' });
   }
@@ -322,6 +322,7 @@ export function sendSupplier(s: GameState, to: Structure, qty: number) {
     good: 'lumber', cargo: qty, crew: [], timer: 0, load: 0, value,
   };
   earn(s, -value);
+  if (!isBuilt(to)) to.homemade = undefined;
 }
 /** Gets lumber moving to a site: the town's own first, then bought from outside. */
 export function supplySite(s: GameState, x: Structure, qty: number) {
@@ -350,7 +351,7 @@ export function finishUpgrade(s: GameState, x: Structure, emit: Emit) {
   if (isCamp(x)) {
     const to = x.becomes ?? 'apartment', name = nameFor(s, to);
     if (x.name === defOf(x).name) x.name = name;
-    x.def = to; x.becomes = undefined; x.upgrading = false; s.stats.built++; s.rev++;
+    x.def = to; x.becomes = undefined; x.upgrading = false; s.stats.built++; s.rev++; deed(s, 'camp');
     log(s, `The campers helped turn their tents into ${x.name}.`, 'good');
     return;
   }

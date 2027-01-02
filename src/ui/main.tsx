@@ -26,6 +26,7 @@ import { Portholes } from './Portholes';
 import { BoardPanel } from './Boards';
 import { Laying, LayerSwitch, TransitPanel } from './Transit';
 import { Dialog } from './Dialogs';
+import { FeatToast } from './Achievements';
 import { TitleScreen } from './Title';
 import { paper } from './Paper';
 import { toChoose } from './Plans';
@@ -58,7 +59,7 @@ function App() {
       {!u.hand && !u.board && !(busy && phone) && <PackBag />}
       {!u.hand && !busy && !u.board && <Guide />}
       {!(u.layer && !phone) && !u.board && !(phone && (u.hand || ringed)) && <Portholes />}
-      <div class="corner-l"><Ticker /><div class="toasts" role="status">{u.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div><Puck />{!(u.hand && !phone) && <Knobs />}</div>
+      <div class="corner-l"><Ticker /><div class="toasts" role="status">{u.toasts.map((t) => (t.feats ? <FeatToast key={t.id} ids={t.feats} /> : <div key={t.id} class={t.mood}>{t.text}</div>))}</div><Puck />{!(u.hand && !phone) && <Knobs />}</div>
       <div class="corner-r">{guideShows(s, 'people') && <Compass />}<LayerSwitch />{guideShows(s, 'speed') && <Speeds />}</div>
     </div>
     <Selected />

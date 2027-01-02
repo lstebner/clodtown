@@ -7,6 +7,7 @@ export { HALVES } from './mixes';
 export { aName, classicPull, inStock, ingredientsOf, inventions, isCreative, isFan, quality, specialsAt, theName } from './ideas';
 export { Game, createState, buildWait, quote, landCost, clearCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
 export { seedFrom } from './seed';
+export { ACHIEVEMENT, ACHIEVEMENTS, FEAT_GROUPS, feats, featsWon, hasFeat, type Achievement, type Feat, type FeatGroup } from './achievements';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';

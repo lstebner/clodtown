@@ -368,6 +368,14 @@ clearly more than exporting earns, so a mill is worth having. By default more lu
 - What the town knows is read from what it can build and grow, so a blueprint counts however it was come by.
 - **Three goals at once,** so one slow goal never blocks the rest. After the written ones, goals are generated,
   further and further apart.
+- **Achievements** are things for a town to be proud of: fifty of them, in eight groups. Each town starts its own set, and keeps
+  whatever it wins, even if it later loses what won it. Some come from growing, some from completing things, and some nudge the player into trying
+  part of the game they might have missed. There are never more than three of a kind.
+    - They bring no money and no XP. Goals already do that, and nobody should have to chase an achievement to keep up.
+    - One that would give away a building stays a secret until the player can choose that building.
+    - A town from before there were any gets what it has already earned at once, in a single message. Some things leave no trace,
+      such as orders filled or fires put out, so for those it starts from nothing.
+    - Residents stop at 1,000. A town of 10,000 would make a save of about 8 MB, more than a browser keeps, and run several times too slowly.
 - **Records:** lifetime totals, the best day, and charts of money and population over the years.
 
 ## Things that happen
@@ -434,7 +442,7 @@ The town fills the screen and everything else floats over it. Nothing should loo
 sidebars or toolbars. Pick something in the world for a new control to be.
 
 - **The sign** hangs from the top left corner, with the town's name, population, rating and level. It opens the noticeboard:
-  goals, what people are saying, what residents have invented, rating, visitors, money, combos, perks and news. A pack of cards
+  goals, achievements, what people are saying, what residents have invented, rating, visitors, money, combos, perks and news. A pack of cards
   hangs under it only while there is one to open. Plans for a new place hang there when there are no cards.
 - **The blimp** is in the town, not on the screen. It flies past every few minutes with a rippling banner for the goal that
   is nearest to done, and pressing it opens the noticeboard. Labels fade out while it passes over them, and do
@@ -457,8 +465,10 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   people talk at once, and nobody repeats themselves for a while.
 - **A porthole** follows whoever is picked, above their card. The town menu can also turn on a column of them, showing someone
   out walking, somewhere busy and something being made. Those are off at first, because it wasn't clear what they were.
+- **Achievements** are rosettes cut from card, on a board of their own. The noticeboard shows the latest three, and the town menu opens the board too.
+  A new one pops up where messages do, and pressing it goes to its place on the board. The news line doesn't repeat it.
 - **Boards** (town, people, trade, bank) cover the map but leave the clock running. Screens that need a decision or some
-  reading (cards, blueprints, stamps, records, the recipe book, somebody's plans, the menu) stop it. The menu, the records, the stamps and the recipe book look like the other boards. Nothing on the menu needs
+  reading (cards, blueprints, stamps, achievements, records, the recipe book, somebody's plans, the menu) stop it. The menu, the records, the stamps, the achievements and the recipe book look like the other boards. Nothing on the menu needs
   confirming: switches work at once, and a new name is kept however it is closed.
 - **One thing at a time.** Picking something closes whatever else was open (`FOCUS` in `store.ts`). Escape or a click on
   nothing puts everything away.
@@ -533,6 +543,7 @@ one tick must count them live.
 | `plans.ts` | The blueprint tree: what is open, what is still a secret, and choosing |
 | `cards.ts` | What is in each pack, and what taking a card does |
 | `town.ts` | Weather, rating, goals, levels, orders, street life, hourly and daily work |
+| `achievements.ts` | What the achievements are, what counts towards each, and noticing when one is won |
 | `ideas.ts` | Inventions: having an idea, tasting, menus, fans, classics, and pitching two places in one |
 | `flavours.ts`, `mixes.ts` | What goes into inventions, and the two-in-one places worked out from pairs of buildings |
 | `wild.ts` | Lakes and mountains: where they go, how they make blocks look better, and clearing them |
@@ -568,6 +579,7 @@ one tick must count them live.
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Plans.tsx` | The blueprints, in a folder for each kind |
 | `Stamps.tsx` | The album of notable people |
+| `Achievements.tsx`, `rosettes.tsx` | The board of achievements, the message when one is won, and the rosettes |
 | `Inventions.tsx` | The recipe book, a shop's specials, and somebody's plans for a new place |
 | `vessels.ts`, `dishes.tsx` | What each invention is served in and its colours, and a small picture of it |
 | `Transit.tsx` | Switching to the bus and subway maps, and their cards |
@@ -626,6 +638,9 @@ are eased between ticks. A test runs a full six-district city and checks that th
   vessel in `vessels.ts`. A building that can be half of a two-in-one place needs a row in `HALVES` and something for the roof in
   `CROWNS` in `paper-models.ts`. Never write a finished recipe down.
 - **Adding a notable person:** a row in `CARDS` in `data.ts` and a look in `notables.tsx`. The stamp board is laid out for sixteen.
+- **Adding an achievement:** a row in `ACHIEVEMENTS`, a picture in `BADGES` in `rosettes.tsx`, and a way to earn it in `test/achievements.test.ts`. Keep to fifty.
+  They are all checked every ten minutes, so looking has to be cheap (`settled` keeps an answer until a building changes) and must not use any randomness. If what it asks about leaves no trace, note it with `deed` when it happens. If
+  it names or needs a blueprint, list that in `plans`.
 - **The sheet of cut-outs can fill up** (`makeSheet` in `paper-kit.ts`). Every crop, sign and two-in-one word goes on it, and if they don't fit, the
   papercraft map won't start. `test/sheet.test.ts` fails first. If it does, make `TALL` bigger.
 - **Adding a good:** give it a type, a price and a colour. Older saves also need it added to their market, which takes

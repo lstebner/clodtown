@@ -99,7 +99,7 @@ function place(box: HTMLElement | null) {
   }
 }
 onSim((e) => {
-  if (e.type === 'toast' || e.type === 'level' || !floats || !scene || document.hidden || floats.childElementCount > 24) return;
+  if (!('at' in e) || !floats || !scene || document.hidden || floats.childElementCount > 24) return;
   const w = world(e.at), p = scene.project(w.x, 2, w.z);
   if (p.x < 0 || p.y < 0 || p.x > scene.width || p.y > scene.height) return;
   const el = document.createElement('div'), text = document.createElement('b');

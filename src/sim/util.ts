@@ -381,10 +381,12 @@ export const perkTotals = (s: GameState) => (Object.keys(MOD_NAMES) as ModKey[])
 export const modWith = (s: GameState, key: ModKey, card: string) => total([...s.perks, card], key);
 
 // ---- telling the player things
-export function log(s: GameState, text: string, mood: Mood = 'meh') {
-  s.log.unshift({ t: s.time, text, mood });
+export function log(s: GameState, text: string, mood: Mood = 'meh', quiet?: boolean) {
+  s.log.unshift({ t: s.time, text, mood, ...(quiet && { quiet }) });
   if (s.log.length > 60) s.log.length = 60;
 }
+/** Remembers something the town has done, for its achievements. */
+export function deed(s: GameState, what: string) { if (!s.deeds?.includes(what)) (s.deeds ??= []).push(what); }
 /** Records a thought, and tallies it town-wide when it has a key. */
 export function think(s: GameState, p: Person, text: string, mood: Mood, key?: string, shared = text) {
   if (p.thoughts[0]?.text !== text) p.thoughts.unshift({ t: s.time, text, mood });

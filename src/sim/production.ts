@@ -6,7 +6,7 @@ import { comboOf, productivity } from './people';
 import type { Emit, GameState, Structure } from './types';
 import { sellPower, waterSupply } from './utilities';
 import {
-  clamp, defOf, doorOf, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
+  clamp, deed, defOf, doorOf, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName } from './util';
 
 /** Work done here this minute: the sum of everyone on duty. */
 export function labour(s: GameState, x: Structure): number {
@@ -60,7 +60,7 @@ function bringIn(s: GameState, x: Structure, emit: Emit) {
   const n = Math.min(room, Math.round(randInt(s, crop.min, crop.max) * bonus * yieldScale(x) * mod(s, 'yield')));
   x.stock[f.crop] = (x.stock[f.crop] ?? 0) + n;
   f.harvests++; f.phase = 'till'; f.progress = 0; f.compost = false;
-  s.stats.harvests++;
+  s.stats.harvests++; deed(s, `crop:${f.crop}`);
   emit({ type: 'pop', at: doorOf(x), text: `+${n} ${GOODS[f.crop].name}` });
 }
 

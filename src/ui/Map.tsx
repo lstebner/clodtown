@@ -203,7 +203,7 @@ export function drawFrame() {
 }
 let floating = 0;
 onSim((e) => {
-  if (e.type === 'toast' || e.type === 'level' || !layer || floating > 24 || document.hidden || !inView(e.at.x, e.at.y)) return;
+  if (!('at' in e) || !layer || floating > 24 || document.hidden || !inView(e.at.x, e.at.y)) return;
   const el = document.createElement('div'), at = px(e.at);
   el.className = `float ${e.type === 'cash' ? (e.amount > 0 ? 'plus' : 'minus') : 'note'}`;
   el.textContent = e.type === 'cash' ? `${e.amount > 0 ? '+' : '-'}$${Math.abs(e.amount)}` : e.text;

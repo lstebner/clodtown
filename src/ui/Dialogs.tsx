@@ -1,4 +1,4 @@
-/** Screens that stop the clock: packs of cards and the town menu. The blueprints, stamps and history open in here too. */
+/** Screens that stop the clock: packs of cards and the town menu. The blueprints, stamps, achievements and history open in here too. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CARD, MOD_NAMES, cashText, mod, modText, modWith, type CardDef, type ModKey, type Offer } from '../sim';
@@ -8,6 +8,7 @@ import { LookChoice } from './Paper';
 import { History } from './History';
 import { Plans } from './Plans';
 import { Stamps } from './Stamps';
+import { Achievements } from './Achievements';
 import { Book, Pitched } from './Inventions';
 import { Close } from './bits';
 import { Icon, type IconName } from './icons';
@@ -46,7 +47,7 @@ function CardFace({ c, cash, go }: { c: CardDef; cash: number; go: () => void })
 
 /** The same wooden board as the bank and the others, for screens that stop the clock. */
 const Wood = ({ icon, title, close, children }: { icon: IconName; title: string; close: () => void; children: ComponentChildren }) => <><header><Icon of={icon} size={28} /><h2>{title}</h2><Close go={close} /></header><div class="board-body">{children}</div></>;
-const WOODEN = ['menu', 'history', 'stamps', 'book'];
+const WOODEN = ['menu', 'history', 'stamps', 'book', 'feats'];
 const Flick = ({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: string }) => <button type="button" class="auto" role="switch" aria-checked={on} onClick={() => flip(!on)}>{children}<i /></button>;
 
 export function Dialog() {
@@ -61,7 +62,7 @@ export function Dialog() {
   // There is nothing to press to keep a new name. Escape leaves before the field has noticed the change.
   const rename = () => { const to = name.current?.value; if (to !== undefined && to !== s.town) send({ type: 'renameTown', name: to }); };
   const leave = (then: () => void) => { rename(); then(); };
-  const close = () => leave(() => set({ dialog: null, stamped: null, plan: null, page: null }));
+  const close = () => leave(() => set({ dialog: null, stamped: null, plan: null, page: null, feat: null }));
   /** There may be another pack to open after a stamp. */
   const carryOn = () => { if (!ui.stamped) return close(); set({ stamped: null }); next(); };
   const offer = s.offers[0];
@@ -77,8 +78,9 @@ export function Dialog() {
     {ui.dialog === 'book' && <Wood icon="idea" title={`Invented in ${s.town}`} close={close}><Book close={close} /></Wood>}
     {ui.dialog === 'pitch' && <Pitched close={close} />}
     {ui.dialog === 'history' && <Wood icon="chart" title={`${s.town} so far`} close={close}><History /></Wood>}
+    {ui.dialog === 'feats' && <Wood icon="trophy" title="Achievements" close={close}><Achievements /></Wood>}
     {ui.dialog === 'menu' && <Wood icon="menu" title="Town menu" close={close}>
-      <div class="ways"><button onClick={() => leave(() => set({ dialog: 'history' }))}><Icon of="chart" size={26} />Stats and charts</button>
+      <div class="ways"><button onClick={() => leave(() => set({ dialog: 'feats' }))}><Icon of="trophy" size={26} />Achievements</button><button onClick={() => leave(() => set({ dialog: 'history' }))}><Icon of="chart" size={26} />Stats and charts</button>
         <a href="./manual.html" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); leave(readManual); }}><Icon of="book" size={26} />Read the manual</a></div>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} onChange={rename} /></label>
       <div class="switches">

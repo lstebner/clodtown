@@ -100,6 +100,7 @@ const Noticeboard = () => <>
   <Screen cls="slim" of="town" alt="The noticeboard, with notes pinned to it" />
   <Table cls="small" rows={[
     ['Goals', 'Three at a time, each with a cash prize.'],
+    ['Achievements', 'The latest rosettes, and a button to see them all.'],
     ['Word on the street', 'What people are saying most. Press one to do something about it.'],
     ['Level', 'XP so far, and how the town earns it.'],
     ['Town rating', 'Every part that adds up to it, and what each is worth.'],

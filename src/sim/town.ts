@@ -1,3 +1,4 @@
+import { checkAchievements } from './achievements';
 import { helpGuide } from './guide';
 import { isCamp } from './camp';
 import { drawOffer, paySponsors } from './cards';
@@ -274,7 +275,7 @@ export function updateTown(s: GameState, emit: Emit) {
   updateScenes(s);
   updateTravel(s, emit);
   if (s.time % 10 === 0) { checkGoals(s, emit);
-  checkLevel(s, emit); }
+  checkLevel(s, emit); checkAchievements(s, emit); }
   if (s.time % 60 === 0) hourly(s, emit);
   if (s.time % DAY === 0) daily(s, emit);
 }

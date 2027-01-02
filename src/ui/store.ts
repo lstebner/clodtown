@@ -50,12 +50,14 @@ export const ui = {
   plan: null as string | null,
   /** On touch screens, the block tapped for building, waiting for a yes. */
   spot: null as { c: number; r: number } | null,
-  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | 'book' | 'pitch' | null,
+  dialog: null as 'cards' | 'plans' | 'stamps' | 'menu' | 'history' | 'book' | 'pitch' | 'feats' | null,
   /** The invention the recipe book is open at. */
   page: null as number | null,
+  /** The achievement to show first on their board. */
+  feat: null as string | null,
   /** A notable person who has just been picked, whose stamp is about to go on the board. */
   stamped: null as string | null,
-  toasts: [] as { id: number; text: string; mood: Mood }[],
+  toasts: [] as { id: number; text: string; mood: Mood; /** Achievements it is about. */ feats?: string[] }[],
   look: (stored(LOOK) === 'ascii' ? 'ascii' : 'paper') as Look,
   /** Whether to show live views round the edge. Each one is a second, smaller picture of the town to draw. */
   portholes: stored(PORTS) === 'on',
@@ -153,10 +155,10 @@ export function pickCorner(x: number, y: number) {
 }
 
 let toastId = 0;
-export function toast(text: string, mood: Mood = 'meh') {
-  const t = { id: ++toastId, text, mood };
+export function toast(text: string, mood: Mood = 'meh', feats?: string[]) {
+  const t = { id: ++toastId, text, mood, feats };
   ui.toasts = [...ui.toasts, t].slice(-4);
-  setTimeout(() => { ui.toasts = ui.toasts.filter((q) => q !== t); refresh(); }, 4500);
+  setTimeout(() => { ui.toasts = ui.toasts.filter((q) => q !== t); refresh(); }, feats ? 8000 : 4500);
   refresh();
 }
 export function send(cmd: Command) {
@@ -178,6 +180,7 @@ let slot: Slot | null = null, warned = false;
 type Listener = Parameters<Game['on']>[0];
 const listeners: Listener[] = [(e) => { 
   if (e.type === 'toast') toast(e.text, e.mood);
+  if (e.type === 'achievement') toast('', 'good', e.ids);
   if (e.type === 'level') { ui.banner = e.level; setTimeout(() => { if (ui.banner === e.level) set({ banner: 0 }); }, 4000); }
 }];
 /** The town behind the title screen gets none of these, or its news would pop up over the menu. */
@@ -185,7 +188,7 @@ const attach = () => { for (const l of listeners) ui.game.on(l); };
 export function onSim(l: Listener) { listeners.push(l); }
 
 /** Everything put away, as it should be when a town opens. */
-const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, folders: [], speed: SPEEDS[0], spot: null, stamped: null, guideSmall: false, lamp: null, page: null });
+const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, folders: [], speed: SPEEDS[0], spot: null, stamped: null, guideSmall: false, lamp: null, page: null, feat: null });
 /** How long the map takes to hide, and the title screen to leave. In step with title.css. */
 const VEIL = 260, LEAVE = 750;
 let veiling = 0, starting = false;

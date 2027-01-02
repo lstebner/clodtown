@@ -1,5 +1,5 @@
 import { blockOf, campWithRoom, isCamp } from './camp';
-import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, LANDFORMS, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
+import { COLS, DEFAULT_KEEP, DEVELOP, DISTRICT_PRICES, HIGH_PRICE, LANDFORMS, DRIVE_SPEED, HAND, LUMBER_KEEP, LUMBER_PRICE, LUMBER_SHARE, QUICK_BUILD_TIME, QUICK_BUILDS, REFUND, REFUND_STEP, RUIN_REFUND, DAY, ROWS, SAVE_VERSION, START_CASH, START_LAND, UPGRADE_COST, WORLD, CAMP_PRICE } from './config';
 import { borrow, canBorrow, isBehind, newBank, payBank } from './bank';
 import { answerPitch } from './ideas';
 import { steepXp, trackPeak, xpFor, xpOf } from './level';
@@ -13,7 +13,7 @@ import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, dayOf, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
+import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
 import { clearWild, layLand, wildAt } from './wild';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
@@ -32,7 +32,7 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     keep: Object.fromEntries(ALL_GOODS.map((g) => [g, g === 'lumber' ? LUMBER_KEEP : DEFAULT_KEEP])) as Record<Good, number>,
     streets: [], combos: [], buzz: {}, log: [], history: [], rating: 40, visitorSat: 55, festivalUntil: 0, brokeDays: 0, bank: newBank(),
     stats: { visitors: 0, sales: 0, exports: 0, deliveries: 0, built: 0, harvests: 0, upgrades: 0, earned: 0, spent: 0, goods: 0 },
-    counted: { cash: 0, goods: 0 }, best: null, asked: [],
+    counted: { cash: 0, goods: 0 }, best: null, asked: [], achieved: {}, touched: 7 * 60,
   };
   s.streets = nameRoads(s); s.wild = layLand(s);
   // Both openings are shown around. A head start only means that some of it is done.
@@ -143,7 +143,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (s.cash < q.cost) return short(s, q.cost);
       earn(s, -q.cash);
       const site = place(s, cmd.def, cmd.c, cmd.r);
-      site.lumberDue = q.lumber; site.turn = s.time; site.waits = s.waitLumber;
+      site.lumberDue = q.lumber; site.turn = s.time; site.waits = s.waitLumber; site.homemade = !q.buy || undefined;
       if (s.quick) { s.quick--; site.buildLeft = site.buildTotal = Math.min(site.buildTotal, QUICK_BUILD_TIME); }
       supplySite(s, site, q.lumber);
       return { ok: true, id: site.id };
@@ -316,6 +316,7 @@ export function apply(s: GameState, cmd: Command): Result {
     case 'sellGoods': {
       const { qty } = saleQuote(s, cmd.good, cmd.qty);
       if (!qty) return no(`There are no ${GOODS[cmd.good].name} to sell.`);
+      if (qty >= 50 && s.market[cmd.good] > HIGH_PRICE) deed(s, 'sell');
       sellGoods(s, cmd.good, qty);
       return OK;
     }
@@ -522,6 +523,8 @@ export class Game {
   step(n = 1) { for (let i = 0; i < n; i++) tick(this.state, this.emit); }
   dispatch(cmd: Command): Result {
     const r = apply(this.state, cmd);
+    // Listening to the guide changes nothing in town.
+    if (r.ok && cmd.type !== 'heardGuide' && cmd.type !== 'meet') this.state.touched = this.state.time;
     this.state.rev++;
     noteGuide(this.state);
     return r;

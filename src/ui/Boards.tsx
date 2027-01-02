@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
-  ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, MOD_NAMES, STRUCTURES,
+  ALL_GOODS, CARD, COMBOS, DAY, FAIR_PRICE, GOODS, HIGH_PRICE, MOD_NAMES, STRUCTURES,
   aName, classicPull, inventions, activeGoals, canBorrow, creditLimit, expectedVisitors, exportPrice, guideSteps, homesAndJobs, index, interestDue, interestOn, interestRate, isBehind, isDepot, levelProgress, lumberPrice, lumberRoom, modText, nextFair, outputOf, owed, perkTotals, ratingParts, saleLeft, saleQuote, visitorNews, xpParts,
   type Good,
 } from '../sim';
@@ -14,6 +14,7 @@ import { Icon, Pawn, type IconName } from './icons';
 import { Bar, Close, Coin, News, Nudge, Pay, Row, Token, cap, money, openThing, plural, st } from './bits';
 import { plansButton, toChoose } from './Plans';
 import { stampsButton } from './Stamps';
+import { LatestFeats, featsTitle } from './Achievements';
 import { Dish } from './dishes';
 import { bookButton } from './Inventions';
 import { respond } from './Hand';
@@ -32,6 +33,7 @@ function Town() {
     <Note title={touring ? 'Getting started' : 'Goals'} tone="gold">{touring ? guideSteps(s).map((q) => <Row key={q.id} label={q.title}>{q.state === 'done' ? 'Done' : q.state === 'wait' ? 'Under way' : 'To do'}</Row>)
       : activeGoals(s).map((q) => { const { i, goal, now } = q; return <div class="goal" key={i}><b>{goal.text}</b><Coin>{money(goal.cash)}</Coin><Bar v={now} max={goal.target} /><small>{goalLeft(q)} to go</small></div>; })}</Note>
     {s.ideas?.pitch && <Note title={`${s.ideas.pitch.byName} has an idea`} tone="gold"><p>It's {aName(STRUCTURES[s.ideas.pitch.def].name)}. Want to see the plans?</p><div class="acts"><button class="main" onClick={() => set({ dialog: 'pitch' })}>Show me</button></div></Note>}
+    <Note title={featsTitle()} tone="blue"><LatestFeats /></Note>
     <Note title="Word on the street" tone="pink"><Buzz /></Note>
     {!!s.ideas?.made.length && <Note title={`Invented in ${s.town}`} tone="green"><div class="specials">{inventions(s).selling.slice(0, 4).map((d) => <button key={d.id} onClick={() => set({ dialog: 'book', page: d.id })}><Dish d={d} size={38} /><span><b>{d.name}</b><small>{d.classic ? 'Town classic' : `by ${d.byName}`}</small></span><em class="fans"><Icon of="heart" size={15} />{Object.keys(d.fans).length}</em></button>)}</div>{bookButton()}</Note>}
     <Note title={`Level ${lv.level}`} tone="green">
@@ -94,7 +96,7 @@ function Crate({ g, held }: { g: Good; held: number }) {
   const tap = (by: number) => setWant(by > 0 ? (q.qty >= q.max ? 0 : q.qty + 1) : q.qty <= 0 ? q.max : q.qty - 1);
   const hold = (by: number) => { const to = Math.max(0, Math.min(q.max, now.current + by)), moved = to !== now.current; now.current = to; setWant(to); return moved && to > 0 && to < q.max; };
   return <div class="crate"><i><GoodPic of={g} size={38} /></i><b>{cap(name)}</b><strong>{held}</strong>
-    <span class={m > 1.08 ? 'up' : low ? 'down' : ''}>${each.toFixed(2)}{m > 1.08 ? ', high' : low ? ', low' : ''}</span>
+    <span class={m > HIGH_PRICE ? 'up' : low ? 'down' : ''}>${each.toFixed(2)}{m > HIGH_PRICE ? ', high' : low ? ', low' : ''}</span>
     <button class="auto" role="switch" aria-checked={auto} aria-label={`Auto-sell ${name}`} onClick={() => send({ type: 'autoSell', good: g, on: !auto })}>Auto-sell<i /></button>
     <div class="many"><Nudge label={`Sell fewer ${name}`} disabled={!q.max} tap={() => tap(-1)} hold={(n) => hold(-n)}>-</Nudge><output aria-label={`${name} to sell`}>{q.qty}</output><Nudge label={`Sell more ${name}`} disabled={!q.max} tap={() => tap(1)} hold={hold}>+</Nudge></div>
     <button class="sell main" disabled={!q.qty} aria-label={`Sell ${q.qty} ${name} for about ${money(q.pay)}`} onClick={() => { if (send({ type: 'sellGoods', good: g, qty: q.qty }).ok) setWant(0); }}>Sell{q.qty > 0 && <em>{money(q.pay)}</em>}</button>

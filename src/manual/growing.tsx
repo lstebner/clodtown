@@ -1,5 +1,5 @@
 /** Levels, blueprints, cards and goals, and everything that happens whether you planned it or not. */
-import { BRANCHES, BURN_TIME, CARDS, CARD_CASH, CRITIC_CHANCE, FESTIVALS, HAND, HOSE_TIME, IDEAS, LEVEL_TOWN, MAX_LEVEL, MILESTONES, MONEY_CHANCE, MONEY_RUN, PERSON_WAIT, PLANS, REPAIR, REPAIR_STEP, RUIN_REFUND, STRUCTURES, XP, xpFor } from '../sim';
+import { ACHIEVEMENTS, BRANCHES, BURN_TIME, CARDS, CARD_CASH, CRITIC_CHANCE, FESTIVALS, HAND, HOSE_TIME, IDEAS, LEVEL_TOWN, MAX_LEVEL, MILESTONES, MONEY_CHANCE, MONEY_RUN, PERSON_WAIT, PLANS, REPAIR, REPAIR_STEP, RUIN_REFUND, STRUCTURES, XP, xpFor } from '../sim';
 import { Portrait, notableColour } from '../ui/notables';
 import { Seeds } from '../ui/goods';
 import { Dish } from '../ui/dishes';
@@ -54,8 +54,10 @@ const Notables = () => {
 const Goals = () => <>
   <p>There are always three goals on the noticeboard. Finish one and you get cash, {XP.goal} XP, and the next goal in line.</p>
   <Table cls="goals" head={['Goal', 'Prize']} rows={MILESTONES.map((m) => [m.text, money(m.cash)])} />
-  <p>After those, new ones keep coming: more residents, more sales, more exports. Each asks for more than the last, and pays better.</p>
+  <p>After those, new ones keep coming, each bigger and better paid.</p>
   <Tip><p>You never have to chase a goal. If one is a pain, leave it. The other two keep moving.</p></Tip>
+  <H>Achievements</H>
+  <p>Each town also has {ACHIEVEMENTS.length} rosettes to win, and some take a bit of cunning. They're on the noticeboard, and yours to keep.</p>
 </>;
 
 const Fire = () => <>

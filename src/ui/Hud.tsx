@@ -149,7 +149,7 @@ export function Bubbles() {
 
 /** The latest news, for a few seconds after it breaks. */
 export function Ticker() {
-  const s = useUi().game.state, l = s.log[0], first = useRef(l?.t);
+  const s = useUi().game.state, l = s.log.find((e) => !e.quiet), first = useRef(l?.t);
   useEffect(() => { first.current = -1; }, []);
   return l && first.current !== l.t ? <button class="ticker glass" key={`${l.t}${l.text}`} onClick={() => openBoard('town')}>{l.text}</button> : null;
 }
