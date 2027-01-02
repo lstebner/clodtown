@@ -1,7 +1,7 @@
 import { CARD_CASH, HAND, MONEY_CHANCE, MONEY_RUN, PERSON_CHANCE, PERSON_WAIT } from './config';
 import { CARD, CARDS, type CardDef } from './data';
 import type { GameState, Person } from './types';
-import { earn, log, mod, rand, sample } from './util';
+import { everyone, earn, log, mod, rand, sample } from './util';
 
 const perks = (s: GameState, n: number, not: string[] = []) => sample(s, CARDS.filter((c) => c.kind === 'perk' && !not.includes(c.id)), n).map((c) => c.id);
 
@@ -46,7 +46,7 @@ export interface Notable { card: CardDef; /** Not met, waiting for a bed, living
 /** Every notable person there is, and how things stand with them. */
 export function notables(s: GameState): Notable[] {
   // Read afresh, because the index doesn't know about someone until the minute after they arrive.
-  const here = new Map(Object.values(s.people).filter((p) => p.star).map((p) => [p.star, p]));
+  const here = new Map(everyone(s).filter((p) => p.star).map((p) => [p.star, p]));
   return CARDS.filter((c) => c.person).map((card) => {
     const person = here.get(card.id);
     return { card, person, state: person || s.kin?.stars.includes(card.id) ? 'here' : s.waitingStars.includes(card.id) ? 'coming' : s.taken.includes(card.id) ? 'gone' : 'unknown' };

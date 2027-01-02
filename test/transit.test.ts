@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAY, Game, RIDE, TRANSIT, WORLD, activityOf, cell, createState, crowds, footfall, headway, index, isKnown, lineOf, lineRefund, lineStatus, linesAt, linePath, loopPrice, PLAN, stopPrice, stopRefund, stopWait, type GameState, type Person, type TransitKind } from '../src/sim';
 import { rideFor } from '../src/sim/transit';
-import { roadOpen } from '../src/sim/util';
+import { enrol, roadOpen } from '../src/sim/util';
 
 /** A town with every block developed, and both blueprints. */
 const town = (seed = 5) => { const g = new Game(createState(seed)), s = g.state; s.owned = s.owned.map(() => true); s.cash = 1e6; s.level = 30; s.blueprints = 9; s.rev++; expect(g.dispatch({ type: 'choosePlan', plan: 'buses' }).ok).toBe(true); expect(g.dispatch({ type: 'choosePlan', plan: 'subway' }).ok).toBe(true); return g; };
@@ -143,7 +143,7 @@ describe('riding', () => {
   it('counts someone left behind by full buses once, however many go past', () => {
     const { g, s, l } = commute(3, 4); s.time = 12 * 60;
     const a = s.transit!.stops[l.stops[0]], b = l.stops[3], all = Object.values(s.people); let n = 0;
-    while (n < TRANSIT.bus.seats * 2 + 5) { const p = structuredClone(all[n % all.length]); p.id = s.nextId++; p.wallet = 500; p.at = null; p.trip = null; p.target = 0; p.doing = 'leave' as Person['doing']; p.pos = { x: a.x, y: a.y }; p.ride = { legs: [{ line: l.id, from: a.id, to: b }], since: s.time }; s.people[p.id] = p; n++; }
+    while (n < TRANSIT.bus.seats * 2 + 5) { const p = structuredClone(all[n % all.length]); p.id = s.nextId++; p.wallet = 500; p.at = null; p.trip = null; p.target = 0; p.doing = 'leave' as Person['doing']; p.pos = { x: a.x, y: a.y }; p.ride = { legs: [{ line: l.id, from: a.id, to: b }], since: s.time }; enrol(s, p); n++; }
     s.rev++; g.step(90);
     expect(l.today.left).toBeGreaterThan(0);
     expect(l.today.left).toBeLessThanOrEqual(n - TRANSIT.bus.seats);

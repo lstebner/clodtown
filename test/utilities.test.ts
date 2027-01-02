@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAY, Game, STRUCTURE_LIST, appealAt, buildWait, cellPos, createState, expectedVisitors, happinessTarget, index, isBuilt, powerPay, powerShare, statusOf, waterSupply, type Structure, type Weather } from '../src/sim';
 import { growthFactor } from '../src/sim/production';
+import { enrol } from '../src/sim/util';
 
 /** A town with money and everything unlocked, at noon in summer. */
 function town() {
@@ -68,7 +69,7 @@ describe('the water works', () => {
   it('is shared out when there is not enough', () => {
     const { g, s } = works();
     const home = put(g, 'skyscraper');
-    for (let i = 0; i < 296; i++) { const q = structuredClone(index(s).people.find((k) => k.kind === 'resident')!); q.id = s.nextId++; q.home = home.id; q.job = null; s.people[q.id] = q; }
+    for (let i = 0; i < 296; i++) { const q = structuredClone(index(s).people.find((k) => k.kind === 'resident')!); q.id = s.nextId++; q.home = home.id; q.job = null; enrol(s, q); }
     s.rev++;
     expect(waterSupply(s)).toMatchObject({ served: 150, needed: 300, share: 0.5 });
     expect(statusOf(s, index(s).structures.find((x) => x.def === 'water')!)).toMatchObject({ tone: 'warn', short: '50% served' });

@@ -255,10 +255,14 @@ export function advance(m: { trip: Trip | null; pos: Point; pace?: number }): bo
 }
 
 // ---- lookups, rebuilt once per tick and after each command
-export interface Index {
-  time: number; rev: number;
-  structures: Structure[]; people: Person[];
-  grid: Map<number, Structure>;
+/** The half that is about buildings. It is only rebuilt when `rev` changes, which has to happen whenever one is added, removed or turned into another. */
+interface Places {
+  rev: number; structures: Structure[]; grid: Map<number, Structure>; venues: Structure[]; depots: Structure[]; port: Structure | undefined;
+  /** Every building of each kind. */
+  kinds: Map<string, Structure[]>;
+}
+export interface Index extends Omit<Places, 'rev'> {
+  time: number; rev: number; people: Person[];
   /** Everyone employed at a structure. */
   staff: Map<number, Person[]>;
   /** Those of them who are there working right now. */
@@ -267,20 +271,43 @@ export interface Index {
   /** Hotel rooms taken or on hold. */
   booked: Map<number, number>;
   homes: Map<number, Person[]>;
-  venues: Structure[];
   /** Filled in as needed by appealAt. */
   appeal: Map<number, number>;
 }
-const cache = new WeakMap<GameState, Index>();
+const cache = new WeakMap<GameState, Index>(), places = new WeakMap<GameState, Places>(), crowd = new WeakMap<GameState, { rev: number; all: Person[] }>(), NONE: Structure[] = [];
+/** Everyone in town at this moment. The index only learns of someone the minute after. Listing them is slow, so the list is kept until `rev` changes. */
+export function everyone(s: GameState): Person[] {
+  const hit = crowd.get(s);
+  if (hit && hit.rev === s.rev) return hit.all;
+  const all = Object.values(s.people); crowd.set(s, { rev: s.rev, all });
+  return all;
+}
+/** The only ways into and out of `people`. The list is copied, never changed, because somebody may be going through it. */
+export function enrol(s: GameState, p: Person) { const a = everyone(s); s.people[p.id] = p; if (!a.length || p.id > a[a.length - 1].id) crowd.set(s, { rev: s.rev, all: [...a, p] }); else crowd.delete(s); }
+export function strike(s: GameState, p: Person) { const a = everyone(s); delete s.people[p.id]; crowd.set(s, { rev: s.rev, all: a.filter((q) => q.id !== p.id) }); }
+function placesOf(s: GameState): Places {
+  const hit = places.get(s);
+  if (hit && hit.rev === s.rev) return hit;
+  const q: Places = { rev: s.rev, structures: Object.values(s.structures), grid: new Map(), venues: [], depots: [], port: undefined, kinds: new Map() };
+  for (const x of q.structures) {
+    q.grid.set(cell(x.c, x.r), x);
+    if (defOf(x).venue) q.venues.push(x); if (isDepot(x)) q.depots.push(x); if (isPort(x)) q.port ??= x;
+    const a = q.kinds.get(x.def); if (a) a.push(x); else q.kinds.set(x.def, [x]);
+  }
+  places.set(s, q);
+  return q;
+}
+/** Every building of one kind, in no time at all. */
+export const allOf = (s: GameState, def: string) => index(s).kinds.get(def) ?? NONE;
 export function index(s: GameState): Index {
   const hit = cache.get(s);
   if (hit && hit.time === s.time && hit.rev === s.rev) return hit;
+  const { structures, grid, venues, depots, port, kinds } = placesOf(s);
   const ix: Index = {
-    time: s.time, rev: s.rev, structures: Object.values(s.structures), people: Object.values(s.people),
-    grid: new Map(), staff: new Map(), onDuty: new Map(), guests: new Map(), booked: new Map(), homes: new Map(), venues: [], appeal: new Map(),
+    time: s.time, rev: s.rev, structures, grid, venues, depots, port, kinds, people: everyone(s),
+    staff: new Map(), onDuty: new Map(), guests: new Map(), booked: new Map(), homes: new Map(), appeal: new Map(),
   };
   const push = (m: Map<number, Person[]>, k: number, p: Person) => { const a = m.get(k); if (a) a.push(p); else m.set(k, [p]); };
-  for (const x of ix.structures) { ix.grid.set(cell(x.c, x.r), x); if (defOf(x).venue) ix.venues.push(x); }
   for (const p of ix.people) {
     if (p.job) push(ix.staff, p.job, p);
     if (p.home) push(ix.homes, p.home, p);
@@ -394,8 +421,13 @@ export function appealAt(s: GameState, c: number, r: number): number {
 
 // ---- modifiers from cards
 export function mod(s: GameState, key: ModKey): number {
-  return total(s.perks, key);
+  // Asked for all day long, and the same until another card is played. Islands share one list of perks.
+  if (sums.perks !== s.perks || sums.n !== s.perks.length) sums = { perks: s.perks, n: s.perks.length, by: new Map() };
+  let v = sums.by.get(key);
+  if (v === undefined) sums.by.set(key, (v = total(s.perks, key)));
+  return v;
 }
+let sums: { perks: string[] | null; n: number; by: Map<ModKey, number> } = { perks: null, n: 0, by: new Map() };
 /**
  * Different cards multiply. Copies of one card add up, but each is worth less than the last: a half, then a third, and so on.
  * That way a card is always worth having, and a town that has levelled up for years doesn't run away with itself.

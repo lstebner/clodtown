@@ -47,7 +47,7 @@ export function learnClimate(s: GameState, island: string) {
 }
 
 // ---- cargo
-export const portOf = (s: GameState) => index(s).structures.find(isPort);
+export const portOf = (s: GameState) => index(s).port;
 const staffed = (s: GameState, x: Structure) => !!index(s).staff.get(x.id)?.length;
 const total = (k: Stock | undefined) => ALL_GOODS.reduce((n, g) => n + (k?.[g] ?? 0), 0);
 export const cratesAt = (x: Structure) => total(x.crates);
@@ -56,7 +56,7 @@ export const shipSize = (x: Structure) => Math.floor((defOf(x).port ?? 0) * LEVE
 /** What is in a town's warehouses, waiting at its port to be collected, or in a truck on its way to be stored. */
 const held = (s: GameState, g: Good) => index(s).structures.reduce((n, x) => n + (isDepot(x) || isPort(x) ? x.stock[g] ?? 0 : 0), 0) + s.jobs.reduce((n, j) => n + (j.kind === 'pickup' && j.loaded && j.good === g ? j.qty : 0), 0);
 /** What a town can do without. It looks after its own shops and its own share of what is shipped first. */
-const spare = (s: GameState, g: Good) => index(s).structures.reduce((n, x) => n + (isDepot(x) && isUsable(x) ? Math.max(0, available(s, x, g)) : 0), 0) - Math.max(s.keep[g], s.shipIn?.[g] ?? 0);
+const spare = (s: GameState, g: Good) => index(s).depots.reduce((n, x) => n + (isUsable(x) && (x.stock[g] ?? 0) >= 1 ? Math.max(0, available(s, x, g)) : 0), 0) - Math.max(s.keep[g], s.shipIn?.[g] ?? 0);
 /** How much of each good every town should send to its port for the others. */
 function asksOf(towns: GameState[]): Stock[] {
   const out: Stock[] = towns.map(() => ({})), ports = towns.map((s) => { const x = portOf(s); return x && isUsable(x) ? x : undefined; });

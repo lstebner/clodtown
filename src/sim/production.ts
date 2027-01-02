@@ -5,7 +5,7 @@ import { CROPS, GOODS } from './data';
 import { comboOf, productivity } from './people';
 import type { Emit, GameState, Structure } from './types';
 import { sellPower, waterSupply } from './utilities';
-import {
+import { allOf,
   clamp, deed, defOf, doorOf, index, interrupt, isBuilt, isShut, isDaytime, isTop, isUsable, log, mod, rand, randInt, storageOf, yieldScale, addressOf, streetName, huntOf } from './util';
 
 /** Work done here this minute: the sum of everyone on duty. */
@@ -94,7 +94,7 @@ function updateDock(s: GameState, x: Structure, emit: Emit) {
 export const repairCost = (x: Structure) => Math.round(defOf(x).cost * (REPAIR + REPAIR_STEP * (x.level - 1)));
 
 export function buildSpeed(s: GameState): number {
-  const crew = index(s).structures.filter((x) => x.def === 'builders').reduce((n, x) => n + (index(s).onDuty.get(x.id)?.length ?? 0) * (isTop(x) ? 2 : 1), 0);
+  const crew = allOf(s, 'builders').reduce((n, x) => n + (index(s).onDuty.get(x.id)?.length ?? 0) * (isTop(x) ? 2 : 1), 0);
   return (1 + Math.min(12, crew) * 0.35) * mod(s, 'build');
 }
 
@@ -105,7 +105,7 @@ function readySites(s: GameState) {
 }
 /** How many sites can be worked on at once, and which are being worked on now. */
 export function crews(s: GameState) {
-  const ix = index(s), limit = ix.structures.reduce((n, x) => n + (x.def === 'builders' && isBuilt(x) && !x.ruined && ix.staff.get(x.id)?.length ? CREWS_PER_COMPANY + x.level : 0), CREWS);
+  const ix = index(s), limit = allOf(s, 'builders').reduce((n, x) => n + (isBuilt(x) && !x.ruined && ix.staff.get(x.id)?.length ? CREWS_PER_COMPANY + x.level : 0), CREWS);
   const ready = readySites(s);
   return { limit, active: ready.slice(0, limit), waiting: ready.slice(limit) };
 }
@@ -118,9 +118,9 @@ function begin(s: GameState, x: Structure) {
 
 export function updateStructures(s: GameState, emit: Emit) {
   const ix = index(s), speed = buildSpeed(s), busy = new Set(crews(s).active);
-  const canBurn = s.unlocked.includes('fire') && ix.structures.length > 6;
-  const safe = ix.structures.filter((x) => x.def === 'fire' && isTop(x) && !x.ruined);
-  const hosed = new Set(Object.values(s.vehicles).filter((v) => v.kind === 'fire' && v.state === 'unloading').map((v) => v.target));
+  const canBurn = s.unlocked.includes('fire') && ix.structures.length > 6 && s.weather !== 'rain', bins = s.unlocked.includes('dump'), hourly = s.time % 60 === 0;
+  const safe = allOf(s, 'fire').filter((x) => isTop(x) && !x.ruined);
+  const hosed = new Set(ix.structures.some((x) => x.fire > 0) ? Object.values(s.vehicles).filter((v) => v.kind === 'fire' && v.state === 'unloading').map((v) => v.target) : []);
   for (const x of ix.structures) {
     if (!isBuilt(x)) {
       if (!busy.has(x)) continue;
@@ -152,7 +152,7 @@ export function updateStructures(s: GameState, emit: Emit) {
       if (!x.workLeft) finishUpgrade(s, x, emit);
     }
     // Statues and monuments are stone and bronze, so they never burn.
-    if (canBurn && !isShut(x) && !isCamp(x) && !defOf(x).auraUp && s.weather !== 'rain' && rand(s) < (0.012 / DAY) * mod(s, 'fire') && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
+    if (canBurn && !isShut(x) && !isCamp(x) && !defOf(x).auraUp && rand(s) < (0.012 / DAY) * mod(s, 'fire') && !safe.some((q) => Math.max(Math.abs(q.c - x.c), Math.abs(q.r - x.r)) <= 3)) {
       x.fire = 1;
       log(s, `Fire at ${x.name} on ${streetName(s, x.r + 1)}!`, 'bad');
       emit({ type: 'toast', text: `Fire at ${x.name}!`, mood: 'bad' });
@@ -161,8 +161,8 @@ export function updateStructures(s: GameState, emit: Emit) {
     if (x.farm) updateFarm(s, x, emit);
     else if (defOf(x).recipe) updateFactory(s, x);
     else if (huntOf(x)) updateDock(s, x, emit);
-    sellPower(s, x);
-    if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6 * mod(s, 'litter'), 0, 100);
-    if (!s.unlocked.includes('dump')) x.trash = Math.min(x.trash, 40);
+    if (hourly) sellPower(s, x);
+    if (bins && hourly && defOf(x).beds) x.trash = clamp(x.trash + 0.6 * mod(s, 'litter'), 0, 100);
+    if (!bins) x.trash = Math.min(x.trash, 40);
   }
 }

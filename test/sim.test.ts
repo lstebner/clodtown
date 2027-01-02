@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_GOODS, BANK, siteWait, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
-import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
+import { everyone, isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
 import { botTurn } from '../scripts/bot';
@@ -978,4 +978,19 @@ describe('a fresh start', () => {
     expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     expect(index(g.state).people.filter((p) => p.kind === 'resident').length).toBeGreaterThan(5);
   }, 20000);
+});
+
+describe('the lists that are kept', () => {
+  it('never drift from what is really there', () => {
+    const g = new Game(createState(4)), s = g.state; let came = 0, left = 0, last = new Set<number>();
+    for (let h = 0; h < 24 * 14; h++) {
+      botTurn(g); g.step(60);
+      const ids = new Set(Object.keys(s.people).map(Number)); for (const id of ids) came += +!last.has(id); for (const id of last) left += +!ids.has(id); last = ids;
+      expect(everyone(s)).toEqual(Object.values(s.people));
+      const ix = index(s), all = Object.values(s.structures); expect(ix.structures).toEqual(all); expect([...ix.kinds.values()].flat()).toHaveLength(all.length);
+      for (const [def, those] of ix.kinds) expect(those, def).toEqual(all.filter((x) => x.def === def));
+      for (const x of all) expect(ix.grid.get(cell(x.c, x.r))).toBe(x);
+    }
+    expect(came).toBeGreaterThan(50); expect(left).toBeGreaterThan(20);
+  });
 });

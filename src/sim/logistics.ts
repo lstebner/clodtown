@@ -77,7 +77,8 @@ export function requestJobs(s: GameState) {
   // Loads that were queued before the price fell, or before the player stopped selling. Any that an order needs are asked for again below.
   s.jobs = s.jobs.filter((j) => j.now || !isQueued(j) || !isWaiting(s, s.structures[j.from], j.good));
   const cap = truckCap(s);
-  const holders = new Map(ALL_GOODS.map((g) => [g, all.filter((x) => isDepot(x) || isPort(x) || outputOf(x) === g)]));
+  const holders = new Map<Good, Structure[]>(ALL_GOODS.map((g) => [g, []]));
+  for (const x of all) { if (isDepot(x) || isPort(x)) for (const a of holders.values()) a.push(x); else { const g = outputOf(x); if (g) holders.get(g)!.push(x); } }
   // Tallied once and kept up to date, because a big town has a lot of jobs.
   const going = new Map<string, number>(), due = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
@@ -249,7 +250,7 @@ export function deliver(s: GameState, v: Vehicle, j: Job, emit: Emit) {
 /** The cow has right of way: slow down as she gets close, then pull away gently once she has passed. */
 export function paceFor(s: GameState, v: { pos: Point; trip: Trip | null; pace?: number; kind?: VehicleKind }): number {
   let limit = 1;
-  if (v.trip && v.kind !== 'fire') {
+  if (v.trip && v.kind !== 'fire' && s.scenes.some((q) => q.kind === 'cow')) {
     const ahead = along(v.trip, Math.min(v.trip.len, v.trip.d + 0.05));
     for (const q of s.scenes) {
       if (q.kind !== 'cow') continue;
@@ -293,6 +294,7 @@ function updateFireTruck(s: GameState, v: Vehicle, emit: Emit) {
     // A station on fire can still save itself.
     const home = s.structures[v.home];
     if (!staffed || (!isUsable(home) && !home?.fire)) return;
+    if (!index(s).structures.some((q) => q.fire > 0)) return;
     const taken = new Set(Object.values(s.vehicles).filter((q) => q.kind === 'fire').map((q) => q.target));
     const fire = index(s).structures.find((q) => q.fire > 0 && !taken.has(q.id));
     if (fire) { v.target = fire.id; v.trip = makeTrip(s, v.pos, doorOf(fire), DRIVE_SPEED * 1.7); v.state = 'toDest'; }
@@ -312,8 +314,10 @@ function updateFireTruck(s: GameState, v: Vehicle, emit: Emit) {
 function updateGarbage(s: GameState, v: Vehicle) {
   const onDuty = (index(s).onDuty.get(v.home)?.length ?? 0) > 0;
   const next = () => {
-    const x = index(s).structures.filter((q) => q.trash > 20 && isBuilt(q)).sort((a, b) => b.trash - a.trash)[0];
-    if (x && onDuty) { v.target = x.id; send(s, v, x.id, 'toDest'); return true; }
+    if (!onDuty) return false;
+    let x: Structure | undefined;
+    for (const q of index(s).structures) if (q.trash > (x?.trash ?? 20) && isBuilt(q)) x = q;
+    if (x) { v.target = x.id; send(s, v, x.id, 'toDest'); return true; }
     return false;
   };
   if (v.state === 'idle') next();
@@ -431,11 +435,12 @@ export function updateLogistics(s: GameState, emit: Emit) {
     checkSites(s);
     requestJobs(s);
     // Each depot has as many vehicles as its level allows.
+    const have = new Map<number, number>();
+    for (const v of Object.values(s.vehicles)) have.set(v.home, (have.get(v.home) ?? 0) + 1);
     for (const x of ix.structures) {
       const kind = isDepot(x) ? 'truck' : x.def === 'fire' ? 'fire' : x.def === 'dump' ? 'garbage' : null;
       if (!kind || !isBuilt(x)) continue;
-      const n = Object.values(s.vehicles).filter((v) => v.home === x.id).length;
-      for (let i = n; i < trucksOf(x); i++) {
+      for (let i = have.get(x.id) ?? 0; i < trucksOf(x); i++) {
         const id = s.nextId++;
         s.vehicles[id] = { id, kind, home: x.id, state: 'idle', pos: doorOf(x), trip: null, job: null, target: null, good: null, cargo: 0, crew: [], timer: 0, load: 0 };
       }

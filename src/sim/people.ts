@@ -6,7 +6,7 @@ import { ALL_TAGS, COMBOS, FIRST_NAMES, GOODS, LAST_NAMES, STRUCTURES, TAG_NAMES
 import { classicPull, favouriteAt, inspire, ingredientsOf, kitchenFor, orderFrom, specialsAt, tinkered, triedIt } from './ideas';
 import { bookRoom, checkIn, fairOn, giveUpRoom, newVisitor, pull, venueOf, visitorLimit, visitorsNow, wakeGuest, wishable } from './travel';
 import type { Category, Emit, GameState, Good, Person, Point, Structure, Tag } from './types';
-import {
+import { enrol, strike,
   advance, appealAt, bedsOf, clamp, dayOf, defOf, roadDist, doorById, doorOf, earn, index, isBuilt, isDepot, isTop, isUsable, log, makeTrip, offSeason,
   maxJobs, minuteOf, mod, neighbours, pick, rand, randInt, roadOpen, sample, seasonAt, seatsOf, stockTotal, storageOf, think, interrupt, streetName, suits, sunOf, tagsOf, servings, islandOf, worksHere,
 } from './util';
@@ -33,7 +33,7 @@ export function makePerson(s: GameState, kind: Person['kind'], name?: string): P
     p.wants = sample(s, possible, randInt(s, 2, 3));
     if (!p.wants.includes(likes[0])) p.wants.unshift(likes[0]);
   }
-  s.people[p.id] = p;
+  enrol(s, p);
   return p;
 }
 
@@ -441,7 +441,7 @@ function arrive(s: GameState, p: Person, emit: Emit) {
 
 function depart(s: GameState, p: Person) {
   s.visitorSat += (p.happiness - s.visitorSat) * 0.04;
-  delete s.people[p.id];
+  strike(s, p);
 }
 
 function finish(s: GameState, p: Person, emit: Emit) {

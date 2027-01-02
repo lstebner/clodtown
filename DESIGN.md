@@ -346,7 +346,7 @@ before. Everything happens there by the same rules. What makes an island differe
 **The northern island** is the biggest, and wider than it is tall, as Luke asked. The town starts in the middle district, with one to buy on either side. Its pier is on the south coast, pointing
 towards the first island, which it lies north of on the sea chart. **Crab docks** only work there, but a **crab shack** can be built in any town that has crab shipped in. The **ski lodge** has to be
 beside a mountain, one to a town. It draws more visitors than anything else, but only while there is snow (`snowy` in `data.ts`, the opposite of `outdoor`), until the top level.
-Luke is happy with the name, with half a year of winter, and with what the lodge and the crab docks earn. Four busy towns, with 360 buildings between them, take about 5 ms a tick.
+Luke is happy with the name, with half a year of winter, and with what the lodge and the crab docks earn.
 
 **Hot springs** have to be beside the volcano, one to a town. They draw visitors like the beach resort does, and stay open all winter.
 
@@ -653,6 +653,10 @@ one tick must count them live.
 **Drawing.** The cards, boards and tags redraw a few times a second. People and vehicles move outside Preact, and
 are eased between ticks. A test runs a full six-district city and checks that the rules can keep up with top speed.
 
+**Keeping the rules fast.** Everything in `index(s)` is made once a tick, and the lists of buildings in it only when `rev` changes. So `rev` has to go up whenever a building is added,
+removed or turned into another. People only come and go through `enrol` and `strike` (`util.ts`), which keep the list of everyone. Look for one kind of building with `allOf`, and
+don't go through a whole town for each building, truck or person. What perks add up to (`mod`) is remembered until another is played.
+
 **Drawing in papercraft**
 - **The town moves 30 times a second** (`POSES` in `paper-size.ts`), which leaves time for the rules and for bigger worlds. Luke chose it. 16, for a stop-motion look, felt slow.
   Dragging, zooming and gliding are as smooth as the screen allows, and so are the boards and cards. In between, the map is only drawn again if the camera moves.
@@ -859,8 +863,8 @@ and change, as the game works today. Only that one is drawn, but the rules run f
 for what the guide asks for.
 
 **Much larger worlds** are something Luke wants later. Speed is what limits them: with no drawing at all, a full six-district town took about 2 to 3 ms
-a tick on Luke's computer, so two can't keep up with top speed at night, while one of 60 buildings took under half a millisecond. Until
-that changes, keep the land in a world close to what one full map has now. To leave the way open, islands should share as little as possible and
+a tick on Luke's computer. The rules have since become over 40% faster: a world of four busy towns, with 360 buildings between them, went from about 2.4 to 1.4 ms. Until
+they can run in the background, keep the land in a world close to what one full map has now. To leave the way open, islands should share as little as possible and
 deal with each other only through shipments and whatever they share, so that those not on the screen could run in the background (web workers).
 
 **Buses and the subway:** done, see [Buses and the subway](#buses-and-the-subway). Prices, fares and how picky people are
