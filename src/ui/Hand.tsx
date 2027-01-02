@@ -12,7 +12,7 @@ import { Close, Coin, LumberChoice, crewText, lumberText, money, plural, st, tim
 const FIELD = ' v v v v v\n Y Y Y Y Y\n v v v v v\n Y Y Y Y Y';
 /** The one thing to know about a building at a glance. */
 const fact = (d: StructureDef) => d.beds ? plural(d.beds, 'bed') : d.rooms ? plural(d.rooms, 'room') : d.jobs ? plural(d.jobs, 'job') : d.aura ? `Looks ${d.aura > 0 ? '+' : ''}${d.aura}` : d.venue?.free ? 'Free to visit' : d.power ? 'Sells power' : 'Runs itself';
-const facts = (s: GameState, d: StructureDef) => [d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.coast && 'by the sea', d.beside && `beside a ${besideWhat(s, d)}`, d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`, d.outdoor && 'shut in winter'].filter(Boolean).join(', ');
+const facts = (s: GameState, d: StructureDef) => [d.beds && plural(d.beds, 'bed'), d.rooms && plural(d.rooms, 'room'), d.jobs && plural(d.jobs, 'job'), d.coast && 'by the sea', d.beside && `beside a ${besideWhat(s, d)}`, d.aura && `looks ${d.aura > 0 ? '+' : ''}${d.aura}`, d.lift && `mood +${d.lift.value} after a visit`, d.snowy && 'only open in the snow', d.outdoor && 'shut in winter'].filter(Boolean).join(', ');
 const buildTime = (d: StructureDef) => timeText(st().quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build);
 /** The block that was picked before the card, if that is how it went. */
 const chosenLot = () => { const q = ui.selection; return q?.kind === 'lot' && st().owned[cell(q.c, q.r)] ? q : null; };

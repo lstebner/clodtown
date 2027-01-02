@@ -1,6 +1,6 @@
 /** The papercraft town on screen. Reads the game's state and draws it. Commands and selection are handled in Paper.tsx. */
 import * as T from 'three';
-import { onCoast, islandOf, districtLand,
+import { offSeason, onCoast, islandOf, landsSouth, districtLand,
   BIKE_FROM, HALVES, partsOf, activeGoals, guideNow, powerShare, defOf, cargoOf, fairOn, STRUCTURES, WORLD, along, cell, cellPos, comboOf, crews, districtAt, hasAvenue, hasStreet, inMap, index, isBuilt, isDeveloped, seaward, lakeActivity, minuteOf, roadOpen, rainbowNow, seasonAt, statusOf, sunOf, townBounds, wildAt, type Landform,
   clamp, lineOf, linePath, loopPath, linesAt, type Car, type Stop, type Coat, type GameState, type Person, type Point, type Structure, type Trip, type Vehicle, type Weather,
 type Scene } from '../sim';
@@ -12,12 +12,12 @@ import { craterOf, foldLake, foldMountain, foldVolcano } from './paper-land';
 import { SEA, foldBoat, foldBridge, foldCoast, foldFerry, foldFreighter, foldLanding, foldPier, foldShip, foldWaves } from './paper-sea';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { pride } from './vessels';
-import { KART, OPEN_AIR, POST, SPRINGS, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, OPEN_AIR, POST, SLOPE, SPRINGS, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
 /** The ground where nothing has been built. Round a volcano it is mostly ash, whatever the time of year. */
-const floorOf = (s: GameState, open: boolean) => { const c = (open ? WILD : DEEP)[seasonAt(s)]; return islandOf(s).climate === 'volcanic' ? `#${new T.Color(c).lerp(new T.Color('#77717c'), open ? 0.5 : 0.6).getHexString()}` : c; };
+const floorOf = (s: GameState, open: boolean) => { const c = (open ? WILD : DEEP)[seasonAt(s)]; const q = { volcanic: ['#77717c', 0.5], northern: ['#6d8f86', 0.4] } as Record<string, [string, number] | undefined>, tint = q[islandOf(s).climate]; return tint ? `#${new T.Color(c).lerp(new T.Color(tint[0]), tint[1] + (open ? 0 : 0.1)).getHexString()}` : c; };
 /** Trees on each block of forest, before and after the town gets the rights to it. */
 const TREES = { wild: 11, ours: 8 };
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
@@ -39,7 +39,7 @@ interface Entry { x: Structure; key: string; /** The folded model it uses. */ mo
 interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string; /** How far a cut-out is turned to the camera. It is 1, except while it turns over. */ flip?: number }
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
-const variantOf = (s: GameState, x: Structure) => (x.def === 'mine' ? Math.max(0, defOf(x).digs!.findIndex((q) => q.good === x.dig)) : x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonAt(s)) : 0);
+const variantOf = (s: GameState, x: Structure) => (x.def === 'mine' ? Math.max(0, defOf(x).digs!.findIndex((q) => q.good === x.dig)) : x.def === 'skilodge' ? +offSeason(s, x) : x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonAt(s)) : 0);
 export type Hit = { kind: 'person' | 'structure'; id: number } | { kind: 'lot'; c: number; r: number } | { kind: 'district'; id: string } | { kind: 'corner'; x: number; y: number } | { kind: 'blimp' } | null;
 
 /** A porthole: where its picture goes, and what it is pointed at. `high` and `wide` are in the same units as the town. */
@@ -200,7 +200,7 @@ export class PaperScene {
   // ---- the ground, folded again only when land or buildings change
   /** Trees, rocks and fallen logs on a block nobody has developed. The same block always looks the same, and keeps clear of any road beside it. */
   private woods(m: Model, s: GameState, c: number, r: number, thick: number) {
-    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, { climate } = islandOf(s), hot = climate === 'tropical', ash = climate === 'volcanic';
+    const roll = dice((c + 40) * 97 + (r + 40) * 31), keep = m.roll, { climate } = islandOf(s), hot = climate === 'tropical', ash = climate === 'volcanic', cold = climate === 'northern';
     // Not much takes root in ash, apart from pines. There is rock to make up for it.
     if (ash) thick = Math.round(thick * 0.55);
     const road = { w: hasAvenue(s, c, r), e: hasAvenue(s, c + 1, r), n: hasStreet(s, c, r), s: hasStreet(s, c, r + 1) };
@@ -220,7 +220,7 @@ export class PaperScene {
         else m.cyl(x, 0.1, z, 0.22, 0.24, 1.7, C.wood, turn < 0.5 ? { rx: Math.PI / 2, seg: 7 } : { rz: Math.PI / 2, seg: 7 });
       } else if (k < 0.12 || high < 1.6) m.cut('bush', x, -0.1, z, 0.9);
       else if (hot) m.palm(x, z, high * 1.08, -0.1);
-      else m.tree(x, z, high, k < 0.5 || ash ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
+      else m.tree(x, z, high, k < (cold ? 0.86 : 0.5) || ash ? 'pine' : k < 0.93 ? 'tree' : 'tree2', -0.1);
     }
     m.roll = keep;
   }
@@ -295,7 +295,7 @@ export class PaperScene {
     for (const q of [...this.town.children]) this.drop(q, true);
     const labels = roadLabels(s);
     this.mesh(this.roadsOf(s, labels).card, this.m.lit, this.town);
-    this.town.add(this.roadNames(labels), this.gateSign(s.town, isle.c0 * PITCH - 3.2, isle.gate.y * PITCH));
+    this.town.add(this.roadNames(labels), landsSouth(s) ? this.gateSign(s.town, isle.gate.x * PITCH - 0.2, (isle.r0 + isle.rows) * PITCH + 3.45) : this.gateSign(s.town, isle.c0 * PITCH - 3.2, isle.gate.y * PITCH));
     const lamps = this.lampMap.image.data as Uint8Array; lamps.fill(0);
     s.owned.forEach((o, i) => { const { c, r } = cellPos(i); if (o) lamps[((r - WORLD.r0 + 1) * (WORLD.cols + 2) + c - WORLD.c0 + 1) * 4] = 255; });
     this.lampMap.needsUpdate = true;
@@ -373,7 +373,7 @@ export class PaperScene {
       if (rows && x.farm) { const crop = x.farm.crop, q = this.fold(`f${x.def}:${crop}:${rows}`, (m) => foldField(m, x.def, crop, rows), 5); this.mesh(q.card, this.m.card, e.group); this.mesh(q.cut, this.m.cut, e.group); }
       if (x.fire > 0 || x.ruined) this.ignite(e, flamesOf(x));
       if (defOf(x).coast && !stage) {
-        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, x.def as 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(s, x, 1, 0).turn;
+        const pier = this.mesh(this.fold(`pier${x.def}${x.level}`, (m) => foldPier(m, (x.def === 'crabber' ? 'dock' : x.def) as 'dock', x.level)).card, this.m.lit, e.group)!; pier.rotation.y = offshore(s, x, 1, 0).turn;
       }
       if (x.trash > 50) this.mesh(this.fold('trash', (m) => m.cut('trash', 2.5, 0.12, 3, 0.85).cut('trash', 1.5, 0.12, 3.15, 0.6)).cut, this.m.cut, e.group);
       if (combo) this.mesh(this.fold('combo', (m) => m.box(2.95, 0.1, 2.95, 0.07, 1.5, 0.07, C.wood).cut('heart', 2.95, 1.5, 3, 0.75, { sway: 0.03 })).cut, this.m.cut, e.group);
@@ -582,6 +582,7 @@ export class PaperScene {
           if (what === 'fish') show(p, cx + Math.cos(a) * 3, 0.14, cz + Math.sin(a) * 2.7, false);
           else { const b = a + (what === 'skate' ? t * 2.2 : Math.sin(t + i) * 0.4), r = 0.7 + (i % 3) * 0.55; show(p, cx + Math.cos(b) * r * 1.1, what === 'swim' ? -0.72 : 0.16, cz + Math.sin(b) * r, what === 'skate', what === 'skate' ? Math.atan2(-Math.sin(b), Math.cos(b)) : undefined); }
         } else if (p.doing === 'work' && def !== 'camp') show(p, cx + 2.7 - (i % 3) * 0.7, 0.2, cz + (def === 'pool' ? -0.95 : 2.7), false);
+        else if (def === 'skilodge') { const t = (now / 5200 + i * 0.377) % 1, { x, from, to, high } = SLOPE; if (i % 3) show(p, cx + x + Math.sin(t * 15 + i) * 0.6, 0.2 + high * (1 - t), cz + from + (to - from) * t, false); else show(p, cx - 2.4 + (i % 4) * 0.55, 0.2, cz + 2.1, false); }
         else if (def === 'springs') { const [x, z, r] = SPRINGS[i % 6 < 3 ? 0 : i % 6 < 5 ? 1 : 2], b = i * 2.1 + Math.sin(now * 0.0003 + i) * 0.25; show(p, cx + x + Math.cos(b) * r * 0.62, -0.66, cz + z + Math.sin(b) * r * 0.55, false); }
         else if (def === 'pool') show(p, cx - 1.9 + (i % 5) * 0.95 + Math.sin(now * 0.0005 + i * 2) * 0.35, -0.68, cz - 0.2 + (Math.floor(i / 5) % 3) * 0.9, false);
         else if (def === 'karts' && i < KART_PAINT.length) {
@@ -645,7 +646,8 @@ export class PaperScene {
     }
     if (!isle.pier) return;
     const q = this.mover('ferry'); q.mesh ??= this.mesh(this.fold('ferry', (m) => foldFerry(m)).card, this.m.lit, this.scene)!;
-    q.mesh.position.set(isle.c0 * PITCH - 16.5, SEA.y + 0.1 + Math.sin(t * 1.1) * 0.05, isle.gate.y * PITCH); q.mesh.rotation.set(0, 0, Math.sin(t * 1.3) * 0.025);
+    // Off a pier that points at the camera, it ties up by the stern, so that it doesn't block the harbour on either side.
+    const bob = SEA.y + 0.1 + Math.sin(t * 1.1) * 0.05; if (landsSouth(s)) q.mesh.position.set(isle.gate.x * PITCH, bob, (isle.r0 + isle.rows) * PITCH + 18.6); else q.mesh.position.set(isle.c0 * PITCH - 16.5, bob, isle.gate.y * PITCH); q.mesh.rotation.set(0, 0, Math.sin(t * 1.3) * 0.025);
   }
   /** Boats follow the work that has been done. If it stops, they still go home the long way, so that they never cut across a pier. */
   private drawBoats(s: GameState, dt: number) {

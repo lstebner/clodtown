@@ -155,17 +155,59 @@ const Pairs = () => <>
   <p>Each shop has room for {word(IDEAS.perShop)} inventions, which sell for {more(IDEAS.price)} more than usual. A new one gets {word(IDEAS.trial)} days to catch on. If nobody orders it, off it goes.</p>
 </>;
 
-const ISLE = ISLANDS.tropical, ASH = ISLANDS.volcanic;
+const ISLE = ISLANDS.tropical, ASH = ISLANDS.volcanic, NORTH = ISLANDS.northern;
 const Isles = () => <>
   <p class="lead">So that's what was past the bridge.</p>
   <p>Once your town is doing well, a <b>little boat</b> turns up under the zoom buttons. It opens the sea chart. Every island is on there, with its town drawn in miniature. Pick one and you're there.</p>
   <H>Buying one</H>
-  <p>The cheapest is {ISLE.name}, at <b>{money(ISLE.price!)}</b>. {ASH.name} is <b>{money(ASH.price!)}</b>. That's a lot of sandwiches, so save up, or sweet-talk the bank. For the money you get a pier, {word((ISLE.start.c1 - ISLE.start.c0 + 1) * (ISLE.start.r1 - ISLE.start.r0 + 1))} blocks ready to build on, four more founders and a town to name.</p>
-  <H>Small, and all yours</H>
-  <p>There are {ISLE.cols * ISLE.rows} blocks on one and {ASH.cols * ASH.rows} on the other, and no districts to buy. Clear them one block at a time, like anywhere else. With so little room, what you leave out matters as much as what you put in.</p>
+  <p>There are {word(SALE.length)} for sale, and even the cheapest, {ISLE.name}, is <b>{money(ISLE.price!)}</b>. That's a lot of sandwiches, so save up, or sweet-talk the bank. For the money you get a pier, {word((ISLE.start.c1 - ISLE.start.c0 + 1) * (ISLE.start.r1 - ISLE.start.r0 + 1))} blocks ready to build on, four more founders and a town to name.</p>
+  <H>Room to grow</H>
+  <p>Clear it one block at a time, like anywhere else. A small island is all yours from the start, with no districts to buy. With so little room, what you leave out matters as much as what you put in.</p>
   <H>Meanwhile, back home</H>
   <p>Every town carries on while you're away. People work, shops sell and fires start, whichever island you're looking at. If something goes wrong on another one, a message tells you where.</p>
   <Tip><p>Nothing crosses the water by itself. Your new town needs its own {S.fire.name}, its own {S.warehouse.name} and its own place to get dinner.</p></Tip>
+</>;
+const SALE = [ISLE, ASH, NORTH];
+const Which = () => <>
+  <p>You can have them all in the end. It's only a question of what you fancy first.</p>
+  <Table cls="small crops" head={['Island', 'Price', 'Blocks', 'Districts']} rows={SALE.map((q) => [<b>{q.name}</b>, money(q.price!), String(q.cols * q.rows), q.districts.length > 1 ? `One, and ${word(q.districts.length - 1)} more to buy` : 'Just the one'])} />
+  <H>{ISLE.name}</H><p>Hot, sunny and good for a holiday. The easy one.</p>
+  <H>{ASH.name}</H><p>A volcano with a town round it. You dig for a living here.</p>
+  <H>{NORTH.name}</H><p>The biggest by far, with the coldest feet. The town starts in the middle, and there's a district to buy on either side.</p>
+  <H>Whichever you choose</H>
+  <p>A new town starts from nothing, so keep some money back for building it. And have a look at what it can't grow before you go. Somebody will have to send it.</p>
+  <Tip><p>The name on the chart is only a suggestion. You can call your town whatever you like.</p></Tip>
+</>;
+const North = () => { const all = (Object.keys(CROPS) as Good[]).filter((g) => growsIn(g, 'northern')), only = all.filter((g) => CROPS[g]!.climate === 'northern'); return <>
+  <p>It snows in {NORTH.name} from November to April. Then it thinks about stopping.</p>
+  <H>A very long winter</H>
+  <p>That's half the year. Pools, zoos and anything else outdoors stays shut all that time, unless it's at level {MAX_LEVEL}. The Lake doesn't mind. People skate on it.</p>
+  <H>What grows there</H>
+  <p>{cap(list(only.map((g) => GOODS[g].name)))} grow in the bogs up here and nowhere else. They sell for {money(GOODS.cranberry.price)} each, and make good juice. {cap(list(all.filter((g) => !only.includes(g)).map((g) => GOODS[g].name)))} manage as well. Ship in the rest.</p>
+  <H>Timber!</H>
+  <p>Trees are one thing it has plenty of. Turn them into lumber, and your other islands will never run short.</p>
+  <Tip><p>The pier is on the south side, pointing home. Everybody arrives there, so it's a good place for a hotel.</p></Tip>
+</>; };
+const Crabs = () => <>
+  <p>The water's too cold for swimming, which suits the crabs.</p>
+  <H>Going out for them</H>
+  <div class="aside"><Pic def="crabber" /><p>A {S.crabber.name} goes by the sea, and only up north. Each trip brings in <b>{S.crabber.boats!.min} to {S.crabber.boats!.max} crabs</b>, worth {money(GOODS.crab.price)} apiece. Like other boats, they stay in when it storms, until level {MAX_LEVEL}.</p></div>
+  <H>Eating them</H>
+  <div class="aside"><Pic def="crabshack" /><p>A {S.crabshack.name} serves them at {money(S.crabshack.venue!.price)} a plate. You can build one in any town, if you ship the crabs in.</p></div>
+  <H>Cooking with them</H>
+  <p>Once people have tasted crab, they start having ideas about it. Expect chowder.</p>
+  <Tip><p>One boat keeps a {S.crabshack.name} busy. Send the rest to your other islands, or sell them.</p></Tip>
+</>;
+const Ski = () => <>
+  <p>All that snow has to be good for something.</p>
+  <div class="aside"><Pic def="skilodge" /><p>A {S.skilodge.name} costs {money(S.skilodge.cost)} and goes <b>beside a mountain</b>, up north. It has its own slope, a chair lift and a fire to sit by. One to a town.</p></div>
+  <H>While it's snowing</H>
+  <p>It brings {list(S.skilodge.landmark!.map((k) => more(k)))} more visitors to town at levels one, two and three. That's more than any other place does. A day on the slopes is {money(S.skilodge.venue!.price)}, and residents come back cheerful.</p>
+  <H>When it isn't</H>
+  <p>It shuts in May and opens again in November. At level {MAX_LEVEL} it gets snow cannons, and never shuts again.</p>
+  <H>Don't flatten it</H>
+  <p>The mountain, that is. As long as the lodge needs it, it stays.</p>
+  <Tip><p>Skiers need somewhere to sleep and something hot to eat. Put both nearby before the snow comes.</p></Tip>
 </>;
 const Share = () => <>
   <p>Your islands are one family, with one purse. They just don't live together.</p>
@@ -247,9 +289,13 @@ export const SEALED: PageDef[] = [
   { id: 'pairs', part: 'sealed', title: 'Two places in one', body: Pairs, when: (k) => k.mixes },
   { id: 'mines', part: 'sealed', title: 'Mines', body: Mines, when: has('mine') },
   { id: 'isles', part: 'sealed', title: 'Another island', body: Isles, when: has('port') },
+  { id: 'which', part: 'sealed', title: 'Which island?', body: Which, when: has('port') },
   { id: 'share', part: 'sealed', title: 'One big family', body: Share, when: has('port') },
   { id: 'tropics', part: 'sealed', title: 'Life in the tropics', body: Tropics, when: has('resort') },
   { id: 'cargo', part: 'sealed', title: 'Cargo ships', body: Cargo, when: has('port') },
   { id: 'ash', part: 'sealed', title: 'Life on a volcano', body: Ash, when: has('springs') },
   { id: 'ore', part: 'sealed', title: 'Copper and gems', body: Ore, when: has('springs') },
+  { id: 'north', part: 'sealed', title: 'Life up north', body: North, when: has('skilodge') },
+  { id: 'crabs', part: 'sealed', title: 'Crabs', body: Crabs, when: has('skilodge') },
+  { id: 'ski', part: 'sealed', title: 'Ski season', body: Ski, when: has('skilodge') },
 ];

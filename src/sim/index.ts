@@ -22,7 +22,7 @@ export { cashText, notables, type Notable } from './cards';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
   addressOf, rainbowNow, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, inMap, isBuilt, isShut, onCoast, islandOf, districtLand, oldTown, seaward, isUsable, isDaytime, along,
-  cropsFor, digsFor, worksHere, huntOf, isPort, seasonAt, daysToSpring, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
+  cropsFor, digsFor, worksHere, huntOf, isPort, seasonAt, daysShut, landsSouth, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { isBeside, besideWhat, stranded, viewAt, wildAt } from './wild';
 export { cargoOf, cratesAt, islandsForSale, portOf, shipSize, shipWait, townsOf } from './world';

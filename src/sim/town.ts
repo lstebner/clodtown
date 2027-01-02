@@ -14,7 +14,7 @@ import { closeTransitDay } from './transit';
 import { announceFair, announceSeason, hasStation, payForCampaigns, updateTravel } from './travel';
 import type { Emit, GameState, Weather } from './types';
 import {
-  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonOf, avenueName, clockText, rainbowNow, streetName, sunOf, islandOf } from './util';
+  advance, appealAt, cellPos, clamp, dayOf, defOf, earn, index, isBuilt, isDepot, log, makeTrip, minuteOf, mod, townBounds, pick, rand, randInt, rentOf, seasonAt, seasonOf, avenueName, clockText, rainbowNow, streetName, sunOf, islandOf } from './util';
 
 // ---- weather
 /** Fog takes some of the cloudy days in spring and autumn, so those are no wetter than before. */
@@ -25,10 +25,11 @@ function nextWeather(s: GameState) {
     autumn: [['clear', 3], ['cloudy', 2.4], ['fog', 1.6], ['rain', 3], ['storm', 1]],
     winter: [['clear', 3], ['cloudy', 4], ['snow', 2.5]],
     tropical: [['clear', 7], ['cloudy', 1.5], ['rain', 2.5], ['storm', 0.8]],
+    northern: [['clear', 3.5], ['cloudy', 2.5], ['snow', 4]],
     volcanic: [['clear', 4], ['cloudy', 2], ['fog', 2.2], ['rain', 2], ['storm', 0.5]],
   };
   // Snow falls on a volcano like anywhere else. The rest of the year it mostly steams.
-  const { climate } = islandOf(s), season = seasonOf(s.time), table = odds[climate === 'mild' || (climate === 'volcanic' && season === 'winter') ? season : climate];
+  const { climate } = islandOf(s), season = seasonAt(s), cold = season === 'winter', table = odds[climate === 'mild' || (climate === 'volcanic' && cold) || (climate === 'northern' && !cold) ? season : climate];
   let roll = rand(s) * table.reduce((n, [, w]) => n + w, 0);
   const was = s.weather;
   s.weather = table.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'clear';

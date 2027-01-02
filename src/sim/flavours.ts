@@ -38,6 +38,8 @@ export const FLAVOURS: Partial<Record<Good, { name: string; taste?: Traits; look
   orange: { name: 'Orange', taste: { sweet: 0.7, fresh: 0.9 }, look: { bright: 1, warm: 0.7 } },
   avocado: { name: 'Avocado', taste: { rich: 0.9, fresh: 0.5, earthy: 0.3 }, look: { soft: 0.6, rustic: 0.6 } },
   pineapple: { name: 'Pineapple', taste: { sweet: 0.9, fresh: 0.8 }, look: { bright: 1, warm: 0.5 } },
+  cranberry: { name: 'Cranberry', taste: { sweet: 0.5, fresh: 0.9, bitter: 0.3 }, look: { bright: 0.9, warm: 0.5 } },
+  crab: { name: 'Crab', taste: { savoury: 0.9, briny: 0.7, rich: 0.4 } },
   coconut: { name: 'Coconut', taste: { rich: 0.9, sweet: 0.5 }, look: { rustic: 0.8, soft: 0.3 } },
   banana: { name: 'Banana', taste: { sweet: 0.9, rich: 0.5 }, look: { bright: 0.9, soft: 0.5 } },
   peach: { name: 'Peach', taste: { sweet: 0.9, fresh: 0.6, floral: 0.3 }, look: { soft: 0.8, warm: 0.6 } },
@@ -66,16 +68,16 @@ export interface FormDef {
 const g = (list: string) => list.split(' ').filter(Boolean) as Good[];
 const form = (shop: string, id: string, taste: Traits, main: string, plus: string, more: Partial<FormDef> = {}): FormDef => ({ id, shop, taste, main: g(main), plus: g(plus), ...more });
 export const FORMS: FormDef[] = [
-  ...['stand', 'juice'].map((shop) => form(shop, 'Juice', { sweet: 0.7, fresh: 0.9 }, 'apple carrot strawberry melon grape orange peach pineapple', 'pumpkin agave saffron banana coconut', { wet: true })),
-  form('stand', 'Jam', { sweet: 1, rich: 0.2 }, 'strawberry apple grape melon pumpkin orange peach', 'saffron wine carrot agave cocoa banana almond pineapple coconut', { wet: true }),
+  ...['stand', 'juice'].map((shop) => form(shop, 'Juice', { sweet: 0.7, fresh: 0.9 }, 'apple carrot strawberry melon grape orange peach pineapple', 'pumpkin agave saffron banana coconut cranberry', { wet: true })),
+  form('stand', 'Jam', { sweet: 1, rich: 0.2 }, 'strawberry apple grape melon pumpkin orange peach', 'saffron wine carrot agave cocoa banana almond pineapple coconut cranberry', { wet: true }),
   form('stand', 'Pickles', { fresh: 0.5, savoury: 0.6, bitter: 0.2 }, 'carrot mushroom melon corn olive', 'apple grape saffron potato agave'),
   form('stand', 'Chips', { starchy: 0.8, savoury: 0.5 }, 'potato apple carrot corn banana', 'pumpkin saffron agave mushroom fish avocado maple olive'),
 
   form('sweets', 'Milkshake', { sweet: 0.7, rich: 0.8 }, 'strawberry cocoa coffee pumpkin melon banana peach coconut', 'saffron agave carrot apple wine orange avocado almond maple pineapple', { wet: true }),
   form('sweets', 'Ice Cream', { sweet: 0.8, rich: 0.9 }, 'strawberry cocoa coffee melon pumpkin banana peach almond maple coconut', 'saffron wine corn grape agave apple orange avocado pineapple', { wet: true }),
   form('sweets', 'Sundae', { sweet: 0.9, rich: 0.6 }, 'strawberry cocoa coffee grape pumpkin banana', 'saffron agave corn wine apple melon orange peach almond maple pineapple coconut', { wet: true }),
-  form('sweets', 'Sorbet', { sweet: 0.7, fresh: 0.9 }, 'strawberry melon apple grape orange peach pineapple', 'wine agave saffron carrot coffee banana coconut', { wet: true }),
-  form('sweets', 'Tart', { sweet: 0.7, starchy: 0.5 }, 'apple strawberry pumpkin grape cocoa orange peach almond pineapple', 'wine saffron carrot rice agave coffee banana maple coconut'),
+  form('sweets', 'Sorbet', { sweet: 0.7, fresh: 0.9 }, 'strawberry melon apple grape orange peach pineapple', 'wine agave saffron carrot coffee banana coconut cranberry', { wet: true }),
+  form('sweets', 'Tart', { sweet: 0.7, starchy: 0.5 }, 'apple strawberry pumpkin grape cocoa orange peach almond pineapple', 'wine saffron carrot rice agave coffee banana maple coconut cranberry'),
   form('sweets', 'Fritters', { sweet: 0.4, starchy: 0.8 }, 'apple corn pumpkin carrot banana pineapple', 'potato rice agave saffron cocoa melon peach almond maple coconut'),
   form('sweets', 'Pudding', { sweet: 0.6, rich: 0.6, starchy: 0.3 }, 'rice pumpkin cocoa strawberry banana coconut', 'apple saffron agave wine coffee carrot orange avocado peach almond maple pineapple', { wet: true }),
 
@@ -92,7 +94,7 @@ export const FORMS: FormDef[] = [
 
   form('bakery', 'Loaf', { starchy: 0.9 }, 'potato pumpkin carrot corn apple rice banana olive', 'saffron mushroom cocoa agave grape avocado almond maple', { has: 'wheat' }),
   form('bakery', 'Buns', { starchy: 0.7, sweet: 0.5 }, 'cocoa saffron apple strawberry pumpkin agave maple', 'coffee carrot grape potato wine orange almond banana peach', { has: 'wheat' }),
-  form('bakery', 'Muffins', { starchy: 0.5, sweet: 0.7 }, 'strawberry apple pumpkin carrot cocoa corn orange banana peach pineapple', 'coffee saffron agave melon grape almond maple coconut', { has: 'wheat' }),
+  form('bakery', 'Muffins', { starchy: 0.5, sweet: 0.7 }, 'strawberry apple pumpkin carrot cocoa corn orange banana peach pineapple', 'coffee saffron agave melon grape almond maple coconut cranberry', { has: 'wheat' }),
   form('bakery', 'Doughnuts', { sweet: 0.9, starchy: 0.6 }, 'cocoa strawberry apple pumpkin agave maple', 'coffee saffron wine potato grape carrot orange banana peach almond', { has: 'wheat' }),
   form('bakery', 'Flatbread', { starchy: 0.7, savoury: 0.6 }, 'mushroom potato fish corn avocado olive', 'saffron pumpkin grape agave carrot almond', { has: 'wheat' }),
   form('bakery', 'Croissants', { starchy: 0.5, rich: 0.8 }, 'cocoa apple strawberry coffee almond', 'saffron mushroom grape pumpkin orange avocado maple banana peach olive', { has: 'wheat' }),
@@ -107,11 +109,14 @@ export const FORMS: FormDef[] = [
   form('winebar', 'Sangria', { sweet: 0.6, rich: 0.3, fresh: 0.5 }, 'strawberry apple melon grape orange peach', 'agave saffron cocoa pumpkin pineapple coconut', { has: 'wine', wet: true }),
   form('winebar', 'Mulled Wine', { rich: 0.6, earthy: 0.4, floral: 0.2 }, 'apple saffron pumpkin cocoa orange', 'agave carrot coffee grape maple almond', { has: 'wine', wet: true }),
 
-  form('juice', 'Smoothie', { sweet: 0.6, fresh: 0.6, rich: 0.4 }, 'strawberry melon orange avocado apple carrot banana peach pineapple', 'agave cocoa grape pumpkin saffron almond maple coconut', { wet: true }),
+  form('juice', 'Smoothie', { sweet: 0.6, fresh: 0.6, rich: 0.4 }, 'strawberry melon orange avocado apple carrot banana peach pineapple', 'agave cocoa grape pumpkin saffron almond maple coconut cranberry', { wet: true }),
   form('salad', 'Slaw', { fresh: 0.9, savoury: 0.3 }, 'carrot apple corn', 'orange melon mushroom avocado grape saffron fish almond peach olive'),
   form('salad', 'Wrap', { fresh: 0.5, savoury: 0.6, starchy: 0.4 }, 'avocado mushroom carrot corn fish potato olive', 'rice apple orange melon pumpkin saffron almond peach'),
   form('pizza', 'Pizza', { savoury: 0.7, starchy: 0.6 }, 'olive mushroom corn potato fish avocado', 'pumpkin peach carrot apple saffron almond', { has: 'wheat' }),
   form('pizza', 'Calzone', { savoury: 0.8, starchy: 0.6, rich: 0.3 }, 'olive mushroom potato fish pumpkin', 'corn carrot avocado saffron wine', { has: 'wheat' }),
+  form('crabshack', 'Chowder', { savoury: 0.7, rich: 0.7 }, 'crab fish potato corn', 'mushroom carrot saffron coconut', { wet: true }),
+  form('crabshack', 'Cakes', { savoury: 0.8, starchy: 0.5 }, 'crab potato corn', 'fish rice carrot mushroom avocado'),
+  form('crabshack', 'Rolls', { savoury: 0.7, fresh: 0.5 }, 'crab fish avocado', 'carrot rice apple corn cranberry'),
   form('catcafe', 'Cookies', { sweet: 0.9, starchy: 0.5 }, 'cocoa strawberry pumpkin apple orange almond maple coconut', 'carrot agave saffron coffee avocado melon banana peach pineapple'),
 
   ...['boutique', 'department'].flatMap((shop) => [

@@ -78,6 +78,7 @@ and land.
   what people are doing. The player can pause or speed up (`SPEEDS`), and the UI runs the small hours faster unless that is switched off.
 - Months have their real names but last only a few days, so a player sees the seasons change. Games start in spring.
 - Day length follows the seasons. Crops, parks and street lights follow the sun. It averages out over a year.
+- **Up north it is winter for half the year,** from November to April, and it snows a lot more (`seasonAt`). Festivals and fairs still follow the calendar.
 - **In the tropics it is always summer** (`seasonAt`), with its own odds for the weather. Outdoor places never shut, and there is no snow or fog. The calendar still moves on, and so does the length of the day.
 - Weather is drawn from odds that depend on the season. It affects crops, visitor numbers, walking speed, parks
   and fires.
@@ -340,6 +341,12 @@ before. Everything happens there by the same rules. What makes an island differe
 | --- | --- | --- | --- | --- |
 | Tropical, Coconut Cay | $150,000 | 7 × 6 | Always summer | Cargo port, pineapples, coconuts, beach resort |
 | Volcanic, Ember Isle | $400,000 | 10 × 6 | One volcano, always in the same place. Four seasons, more mist, and ash that few crops grow in: potatoes, carrots, agave, saffron, grapes, olives, and whatever grows indoors | Cargo port, mining, potatoes and carrots, coppersmith, jewelry store, hot springs |
+| Northern, Winterwick | $750,000 | 18 × 8, in three districts | Winter from November to April. Cranberries, potatoes, carrots, apples, maple, timber, and whatever grows indoors | Cargo port, cranberries, potatoes and carrots, crab docks, crab shack, ski lodge |
+
+**The northern island** is the biggest, and wider than it is tall, as Luke asked. The town starts in the middle district, with one to buy on either side. Its pier is on the south coast, pointing
+towards the first island, which it lies north of on the sea chart. **Crab docks** only work there, but a **crab shack** can be built in any town that has crab shipped in. The **ski lodge** has to be
+beside a mountain, one to a town. It draws more visitors than anything else, but only while there is snow (`snowy` in `data.ts`, the opposite of `outdoor`), until the top level.
+Luke is happy with the name, with half a year of winter, and with what the lodge and the crab docks earn. Four busy towns, with 360 buildings between them, take about 5 ms a tick.
 
 **Hot springs** have to be beside the volcano, one to a town. They draw visitors like the beach resort does, and stay open all winter.
 
@@ -351,8 +358,8 @@ before. Everything happens there by the same rules. What makes an island differe
 - Ships wait out storms, unless the port is at the top level. One that finds no room at the other end waits for a day, then goes home with what it has.
 - Nothing is ever lost at sea. If a port is demolished, what was on its ship or quay goes to the warehouses, as far as there is room.
 
-Luke has tried the tropical island as a proof of concept, and it works well. Both islands felt a bit small, so they grew by about a fifth. Not tried yet: everything about the volcano and the mines, including the prices, which crops
-grow there, and what stone and copper are made into. Claude chose those, and sharing goals, achievements and market prices.
+Luke has tried the tropical island as a proof of concept, and it works well. Both islands felt a bit small, so they grew by about a fifth. Luke likes the volcano so far. Not tried yet: playing up north. Not settled: which crops grow on each
+island, what stone, copper and crab are made into, and all the prices except those of the islands. Claude chose those, and sharing goals, achievements and market prices.
 
 ## Money
 - **The town owns everything.** Sales come in and wages go out of one treasury. Each structure keeps a ledger. It
@@ -694,6 +701,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
 - A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
+- Version 18 added cranberries and crab.
 - Version 17 added what comes out of mines and what is made from it.
 - Version 16 added pineapples, coconuts and worlds with more than one town. A town on its own is saved as it always was.
 - Version 15 added tinned fish. The coast itself needed no migration, because it lies outside the map.
@@ -708,7 +716,8 @@ people arrive. A save names its island, or leaves it out for the first one, so o
   the frame blocks are numbered in. Every island has to fit inside it.
 - Districts are cut off at the edge of their island, so a small one can have a single district and nothing to sell.
 - An island can have landforms of its own (`wild`), instead of ones dealt from the town's seed, and can bring blueprints that are found elsewhere too (`brings`).
-- A gate has to be on the west coast for now, because that is where the bridge is drawn.
+- A gate is on the west coast, or on the south one if the island has a pier (`landsSouth`). Bridges can only be drawn on the west.
+- An island can have districts of its own size (`plot`), to fit more of them on it. Anything that divides land into districts has to go through `districtAt` and `districtLand`.
 - `test/islands.test.ts` plays whole towns on two small islands that aren't in the game.
 
 **Several towns in one world.** Each town is a whole `GameState`, and nearly all of the code only ever sees one. `Game.first` is the first town, which holds the others in
@@ -790,7 +799,7 @@ Settled with Luke. Ask before going against one.
 | Where do an island's native crops and materials grow? | Only there. They can be shipped, sold and used anywhere. Otherwise there would be no reason to keep farming an island after buying it. |
 | Which island comes first? | A tropical one. It tries out climate, a native crop, shipping and tourism together. |
 | How do people get to an island? | A bridge where the town gate was on the first one, so that older towns keep working. The others get a dock. |
-| What does an island cost? | Each has its own price, whichever is bought first. Coconut Cay is $150,000 and the volcano about $400,000. |
+| What does an island cost? | Each has its own price, whichever is bought first. Coconut Cay is $150,000, the volcano about $400,000 and the northern island about $750,000. |
 | Where can there be mines? | In any town, beside a mountain, for stone. Copper and gems are only on the volcano. |
 | What do islands share? | Money, level, blueprints and perks. People, trucks, rating and visitors belong to one island. |
 | What does a save slot hold? | A whole world, with all its islands. There are still three. |
@@ -833,13 +842,13 @@ and change, as the game works today. Only that one is drawn, but the rules run f
 2. **Groundwork.** Done: each town knows which island it is on, with its own size, districts and gate, and saves are in IndexedDB. See
    [Architecture](#architecture).
 3. **The tropical island,** with the world view and cargo ships. Done. Luke has tried it as a proof of concept.
-4. **More islands,** mining, and a choice of map for a new game. The volcano and mining are built, and Luke likes them so far. The other islands and the
-   choice of map aren't started.
+4. **More islands,** mining, and a choice of map for a new game. The volcano, mining and the northern island are built. The northern one is
+   waiting for Luke's playtesting. The other islands and the choice of map aren't started.
 
 **Each island has a character:** a climate, something native, something only it can have, and something it has to ship in.
 - **A climate** is mostly different odds for the weather. Crops already react to sun, rain, snow and night. The tropics have no winter.
 - **Crops the player already has** can still be grown at home, so nobody loses anything.
-- **Ideas so far:** tropical (coconuts, pineapples, a beach resort), northern (cranberries, crab, a ski lodge), desert (dates, salt, solar),
+- **Ideas so far:** tropical (coconuts, pineapples, a beach resort), northern (cranberries, crab, a ski lodge, built), desert (dates, salt, solar),
   volcanic (copper, gems, hot springs), a windy rock (oysters, pearls, a lighthouse).
 - **Mines** stand beside mountains, which is another reason not to flatten them, and never run out. Everything mined needs a use.
 

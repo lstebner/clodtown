@@ -1,6 +1,6 @@
 import type { Category, LandformKind, Shift, TransitKind } from './types';
 /** Global tuning. 1 tick = 1 game minute. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 export const DAY = 1440;
 export const TICKS_PER_SECOND = 10;
 /** What the three speed buttons multiply that by. The first is the normal speed. */

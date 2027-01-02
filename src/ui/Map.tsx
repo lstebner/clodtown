@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { oldTown, islandOf, districtLand, type GameState,
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, seasonAt, cellPos, isCamp, topLevel, COLS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, seaward, siteWait, index, landCost, wildAt, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, seasonAt, landsSouth, cellPos, isCamp, topLevel, COLS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, seaward, siteWait, index, landCost, wildAt, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
   rainbowNow,
 } from '../sim';
@@ -96,7 +96,7 @@ function Tract({ id }: { id: string }) {
 function Shore() {
   const s = useUi().game.state, { gate, cols, rows, pier } = islandOf(s), at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
   return <>
-    <div class={pier ? 'pier' : 'bridge'} style={pier ? at(gate.x - 1.3, gate.y + ROAD / 4, 1.3, ROAD / 2) : at(gate.x - SEA, gate.y, SEA, ROAD)} />
+    <div class={pier ? 'pier' : 'bridge'} style={landsSouth(s) ? at(gate.x + ROAD / 4, gate.y + ROAD, ROAD / 2, 1.3) : pier ? at(gate.x - 1.3, gate.y + ROAD / 4, 1.3, ROAD / 2) : at(gate.x - SEA, gate.y, SEA, ROAD)} />
     <div class="island" style={at(LAND.c0, LAND.r0, cols + ROAD, rows + ROAD)} />
     {index(s).structures.map((x) => { const w = defOf(x).coast && isBuilt(x) ? seaward(s, x.c, x.r) : null, long = defOf(x).line || defOf(x).port ? 1.25 : 0.65;
       return w && <div key={x.id} class="pier" style={w.c ? at(x.c + (w.c > 0 ? 1 + ROAD : -long), x.r + 0.5, long, 0.14) : at(x.c + 0.5, x.r + (w.r > 0 ? 1 + ROAD : -long), 0.14, long)} />; })}
@@ -353,7 +353,7 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
         <RoadNames />
         <Tiles />
         <Lines />
-        <div class="gate" style={{ top: `calc(var(--u) * ${islandOf(s).gate.y - origin.r + ROAD / 2})`, left: `calc(var(--u) * ${islandOf(s).gate.x - origin.c - 0.42})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
+        <div class="gate" style={{ top: `calc(var(--u) * ${islandOf(s).gate.y - origin.r + (landsSouth(s) ? ROAD + 0.2 : ROAD / 2)})`, left: `calc(var(--u) * ${islandOf(s).gate.x - origin.c - (landsSouth(s) ? -ROAD / 2 + 0.2 : 0.42)})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
         <div class="movers" ref={over} aria-hidden="true" />
         <div class="sky" aria-hidden="true">{rainbowNow(s) && <div class="arcs">{[0, 1].slice(0, rainbowNow(s)!.double ? 2 : 1).map((k) => <svg key={k} class={`arc ${k ? 'second' : ''}`} viewBox="0 0 200 104">{(k ? [...ARC].reverse() : ARC).map((c, i) => <path key={c} d={`M${6 + i * 4} 104a${94 - i * 4} ${94 - i * 4} 0 0 1 ${188 - i * 8} 0`} fill="none" stroke={c} stroke-width="4.200" />)}</svg>)}</div>}</div>
       </div>

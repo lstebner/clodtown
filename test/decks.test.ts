@@ -49,7 +49,11 @@ describe('speech bubbles', () => {
       const s = createState(1); if (all) s.unlocked = STRUCTURE_LIST.map((d) => d.id);
       for (const key of needs) {
         const a = answer(s, key);
-        expect(saying(s, key), key).toBeTruthy(); expect(a, key).toBeTruthy();
+        expect(saying(s, key), key).toBeTruthy();
+        // Nobody wishes for what only another island has, and nothing may let on that there is such a thing.
+        const places = STRUCTURE_LIST.filter((d) => d.venue && `want-${d.venue.tag}` === key), far = places.length > 0 && places.every((d) => (all ? d.climate : PLANS.some((p) => p.isle && p.unlock?.includes(d.id))));
+        if (far) { expect(a, key).toBeNull(); continue; }
+        expect(a, key).toBeTruthy();
         if (a && 'card' in a) { expect(STRUCTURES[a.card], key).toBeDefined(); expect(s.unlocked, key).toContain(a.card); }
         if (a && 'plan' in a) expect(PLANS.map((p) => p.id), key).toContain(a.plan);
       }

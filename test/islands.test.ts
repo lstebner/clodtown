@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DAY, DISTRICTS, Game, ISLANDS, WORLD, addressOf, cellPos, createState, districtAt, districtLand, districtState, index, inMap, islandOf, isOpen, landCost, oldTown, onCoast, seaward, statusOf, streetName, type GameState, type Island } from '../src/sim';
+import { landsSouth, DAY, DISTRICTS, Game, ISLANDS, WORLD, addressOf, cellPos, createState, districtAt, districtLand, districtState, index, inMap, islandOf, isOpen, landCost, oldTown, onCoast, seaward, statusOf, streetName, type GameState, type Island } from '../src/sim';
 import { botTurn } from '../scripts/bot';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
 import { foldBridge, foldCoast, foldWaves } from '../src/ui/paper-sea';
@@ -15,12 +15,13 @@ afterAll(() => { delete ISLANDS.small; delete ISLANDS.split; });
 const blocks = (s: GameState) => s.owned.map((own, i) => ({ own, ...cellPos(i) }));
 
 describe('every island', () => {
-  it('fits the frame that blocks are numbered in, and starts beside its own gate on the west coast', () => {
+  it('fits the frame that blocks are numbered in, and starts beside its own gate on the west or south coast', () => {
     for (const [id, q] of Object.entries(ISLANDS)) {
       expect(q.c0 >= WORLD.c0 && q.r0 >= WORLD.r0 && q.c0 + q.cols <= WORLD.c0 + WORLD.cols && q.r0 + q.rows <= WORLD.r0 + WORLD.rows, id).toBe(true);
       const s = createState(1, 'Here', 'fresh', id), first = blocks(s).filter((b) => b.own);
-      // The bridge comes in from the west, so for now that is where a gate has to be.
-      expect(q.gate.x, id).toBe(q.c0); expect(first.some((b) => b.c === q.gate.x && (b.r === q.gate.y || b.r === q.gate.y - 1)), id).toBe(true);
+      // A bridge only comes in from the west, and a pier from the west or the south.
+      const south = landsSouth(s); if (south) expect(q.pier, id).toBe(true); else expect(q.gate.x, id).toBe(q.c0);
+      expect(first.some((b) => (south ? b.r === q.gate.y - 1 && (b.c === q.gate.x || b.c === q.gate.x - 1) : b.c === q.gate.x && (b.r === q.gate.y || b.r === q.gate.y - 1))), id).toBe(true);
       for (const b of first) { expect(inMap(s, b.c, b.r), id).toBe(true); expect(isOpen(s, b.c, b.r), id).toBe(true); }
       expect(streetName(s, q.gate.y)).toBe('Main Street'); expect(addressOf(s, { c: q.c0, r: q.gate.y })).toMatch(/^2 /);
       expect(landCost(s), id).toBe(landCost(createState(1)));

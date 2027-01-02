@@ -2,17 +2,17 @@ export type Good =
   | 'strawberry' | 'corn' | 'pumpkin' | 'agave' | 'apple' | 'timber' | 'mushroom' | 'wool'
   | 'wheat' | 'potato' | 'carrot' | 'rice' | 'fish' | 'melon' | 'saffron' | 'grape' | 'coffee' | 'cocoa' | 'orange' | 'avocado' | 'banana' | 'peach' | 'almond' | 'maple' | 'olive'
   | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins'
-  | 'pineapple' | 'coconut'
+  | 'pineapple' | 'coconut' | 'cranberry' | 'crab'
   | 'stone' | 'gnome' | 'copper' | 'pots' | 'gem';
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'
   | 'coffee' | 'nightlife' | 'music' | 'rides' | 'fair'
-  | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza';
+  | 'swim' | 'skate' | 'golf' | 'baked' | 'records' | 'karts' | 'animals' | 'juice' | 'salad' | 'cats' | 'pizza' | 'seafood' | 'ski';
 export type Category = 'housing' | 'agriculture' | 'manufacturing' | 'food' | 'entertainment' | 'infrastructure';
 export type Weather = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow';
 /** What the weather is like all year. Mild has four seasons, and the tropics have one. A volcano has the same four, with a lot more mist. */
-export type Climate = 'mild' | 'tropical' | 'volcanic';
+export type Climate = 'mild' | 'tropical' | 'volcanic' | 'northern';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Shift = 'early' | 'late';
 /** What was here before the town. */

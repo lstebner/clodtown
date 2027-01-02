@@ -36,6 +36,8 @@ export const GOODS: Record<Good, { name: string; price: number; food?: boolean; 
   tins: { name: 'tinned fish', price: 21 },
   pineapple: { name: 'pineapples', price: 13, food: true, fruit: true },
   coconut: { name: 'coconuts', price: 12, food: true, fruit: true },
+  cranberry: { name: 'cranberries', price: 12, food: true, fruit: true },
+  crab: { name: 'crab', price: 18, food: true, after: 'crabber' },
   stone: { name: 'stone', price: 6, after: 'mine' },
   gnome: { name: 'garden gnomes', price: 18, after: 'mine' },
   copper: { name: 'copper', price: 12, after: 'smith' },
@@ -78,11 +80,12 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
   coffee: { plant: 0.6, rate: 0.44, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, rain or shine' },
   cocoa: { plant: 0.7, rate: 0.38, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, for the chocolatier' },
   pineapple: { plant: 0.6, rate: 0.36, min: 54, max: 80, night: 0.5, rain: 1.1, climate: 'tropical', note: 'Only grows in the tropics' },
+  cranberry: { plant: 0.5, rate: 0.36, min: 54, max: 80, night: 0.5, rain: 1.3, snow: 0.8, climate: 'northern', note: 'Only grows up north, in a bog' },
   coconut: { plant: 0.4, rate: 0.38, min: 60, max: 86, night: 0.6, rain: 1, climate: 'tropical', note: 'Only grows in the tropics' },
 };
 
 /** Crops from the first town that can be grown in other climates as well. Whatever is grown under a roof doesn't care either way. */
-const HARDY: Record<Exclude<Climate, 'mild'>, Good[]> = { tropical: ['corn', 'agave', 'rice', 'melon', 'orange', 'avocado', 'banana'], volcanic: ['potato', 'carrot', 'agave', 'saffron', 'grape', 'olive'] };
+const HARDY: Record<Exclude<Climate, 'mild'>, Good[]> = { tropical: ['corn', 'agave', 'rice', 'melon', 'orange', 'avocado', 'banana'], volcanic: ['potato', 'carrot', 'agave', 'saffron', 'grape', 'olive'], northern: ['potato', 'carrot', 'timber', 'apple', 'maple'] };
 export const growsIn = (g: Good, climate: Climate) => { const c = CROPS[g]!; return c.climate ? c.climate === climate : climate === 'mild' || !!c.indoor || HARDY[climate].includes(g); };
 
 export type LineKind = 'train' | 'plane' | 'ship';
@@ -100,6 +103,8 @@ export interface StructureDef {
   storage?: number; trucks?: number;
   /** Has to be on a block beside the sea. */
   coast?: boolean;
+  /** Only open while there is snow, until the top level. The opposite of `outdoor`. */
+  snowy?: boolean;
   /** Only works in this climate. */
   climate?: Climate;
   /** Has to be on a block beside one of these. A volcano is a kind of mountain. */
@@ -150,7 +155,7 @@ const list: StructureDef[] = [
   def({ id: 'villa', name: 'Garden Court', category: 'housing', blurb: 'Smart homes round a garden. High rent, and it lifts the area.', cost: 8500, build: 1100, beds: 10, rent: 30, aura: 4, upkeep: 25 }),
   def({ id: 'skyscraper', name: 'Skyscraper', category: 'housing', blurb: 'Forty-eight beds in the clouds.', cost: 16000, build: 2200, beds: 48, rent: 20, upkeep: 70 }),
 
-  def({ id: 'farm', name: 'Farm', category: 'agriculture', blurb: 'Grows one field crop at a time.', cost: 800, build: 300, jobs: 2, shifts: ['early'], crops: ['strawberry', 'corn', 'pumpkin', 'agave', 'wheat', 'potato', 'carrot', 'rice', 'melon', 'saffron', 'pineapple'], storage: 110, aura: 1 }),
+  def({ id: 'farm', name: 'Farm', category: 'agriculture', blurb: 'Grows one field crop at a time.', cost: 800, build: 300, jobs: 2, shifts: ['early'], crops: ['strawberry', 'corn', 'pumpkin', 'agave', 'wheat', 'potato', 'carrot', 'rice', 'melon', 'saffron', 'pineapple', 'cranberry'], storage: 110, aura: 1 }),
   def({ id: 'treefarm', name: 'Tree Farm', category: 'agriculture', blurb: 'Fruit, nuts, timber, even syrup.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['timber', 'apple', 'orange', 'avocado', 'banana', 'peach', 'almond', 'maple', 'olive', 'coconut'], storage: 110, aura: 2 }),
   def({ id: 'mushroom', name: 'Mushroom Farm', category: 'agriculture', blurb: 'Grows through night and storm.', cost: 1000, build: 360, jobs: 2, shifts: ['early'], crops: ['mushroom'], storage: 110 }),
   def({ id: 'pasture', name: 'Sheep Farm', category: 'agriculture', blurb: 'Sheep. Wool. More sheep.', cost: 1100, build: 360, jobs: 2, shifts: ['early'], crops: ['wool'], storage: 110, aura: 1 }),
@@ -162,6 +167,7 @@ const list: StructureDef[] = [
   def({ id: 'leather', name: 'Leather Works', category: 'manufacturing', blurb: 'Agave to leather. No cows involved.', cost: 1500, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'agave', inQty: 2, out: 'leather', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'compost', name: 'Compost Factory', category: 'manufacturing', blurb: 'Mushrooms to compost. Speeds up farms.', cost: 1300, build: 540, jobs: 2, shifts: ['early'], recipe: { in: 'mushroom', inQty: 2, out: 'compost', outQty: 2, work: 26 }, storage: 60, aura: -4 }),
   def({ id: 'textile', name: 'Clothing Factory', category: 'manufacturing', blurb: 'Wool to clothes.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'wool', inQty: 2, out: 'clothes', outQty: 2, work: 34 }, storage: 60, aura: -2 }),
+  def({ id: 'crabber', name: 'Crab Dock', category: 'agriculture', blurb: 'Pots go down empty and come up cross.', cost: 3200, build: 600, jobs: 3, shifts: ['early'], coast: true, climate: 'northern', boats: { good: 'crab', work: 420, min: 6, max: 9 }, storage: 110 }),
   def({ id: 'cannery', name: 'Cannery', category: 'manufacturing', blurb: 'Fish to tinned fish. Keep upwind.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'fish', inQty: 2, out: 'tins', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'mine', name: 'Mine', category: 'manufacturing', blurb: "Digs under a mountain all day. The mountain hasn't noticed.", cost: 2400, build: 720, jobs: 4, shifts: ['early'], beside: 'mountain', digs: [{ good: 'stone', work: 560, min: 15, max: 21 }, { good: 'copper', work: 560, min: 11, max: 15, climate: 'volcanic' }, { good: 'gem', work: 560, min: 3, max: 5, climate: 'volcanic' }], storage: 110, aura: -3 }),
   def({ id: 'gnomery', name: 'Gnome Works', category: 'manufacturing', blurb: 'Stone in, garden gnomes out. Every one is different, sort of.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'stone', inQty: 2, out: 'gnome', outQty: 2, work: 30 }, storage: 60, aura: -1 }),
@@ -172,12 +178,13 @@ const list: StructureDef[] = [
   def({ id: 'diner', name: 'Restaurant', category: 'food', blurb: 'Sit-down meals from any produce.', cost: 1200, build: 480, jobs: 4, wage: 32, venue: { tag: 'meals', price: 21, seats: 12, stay: 55, eat: 85, fun: 14, uses: FOODS }, storage: 40, upkeep: 10 }),
   def({ id: 'bakery', name: 'Bakery', category: 'food', blurb: 'Wheat in, warm bread out. The whole street smells of it.', cost: 1400, build: 480, jobs: 3, wage: 32, venue: { tag: 'baked', price: 14, seats: 10, stay: 20, eat: 55, fun: 14, uses: ['wheat'] }, storage: 48, upkeep: 8, aura: 2 }),
   def({ id: 'sweets', name: 'Dessert Shop', category: 'food', blurb: 'Turns fruit into something worse for you.', cost: 1000, build: 420, jobs: 2, venue: { tag: 'sweets', price: 16, seats: 8, stay: 30, eat: 35, fun: 26, uses: FRUIT }, storage: 36, aura: 1 }),
-  def({ id: 'juice', name: 'Juice Shop', category: 'food', blurb: 'Squeezed while you wait. Mind the pips.', cost: 900, build: 360, jobs: 2, wage: 28, venue: { tag: 'juice', price: 14, seats: 8, stay: 15, eat: 30, fun: 18, uses: ['orange', 'apple', 'peach', 'banana', 'strawberry', 'melon', 'carrot', 'pineapple', 'coconut'] }, storage: 36, aura: 1 }),
+  def({ id: 'juice', name: 'Juice Shop', category: 'food', blurb: 'Squeezed while you wait. Mind the pips.', cost: 900, build: 360, jobs: 2, wage: 28, venue: { tag: 'juice', price: 14, seats: 8, stay: 15, eat: 30, fun: 18, uses: ['orange', 'apple', 'peach', 'banana', 'strawberry', 'melon', 'carrot', 'pineapple', 'coconut', 'cranberry'] }, storage: 36, aura: 1 }),
   def({ id: 'salad', name: 'Salad Shop', category: 'food', blurb: 'Crunchy, colourful and gone by two.', cost: 1300, build: 450, jobs: 3, wage: 30, venue: { tag: 'salad', price: 18, seats: 12, stay: 30, eat: 70, fun: 10, uses: ['avocado', 'carrot', 'corn', 'apple', 'orange', 'mushroom', 'olive', 'almond', 'peach'] }, storage: 40, upkeep: 8, aura: 1 }),
   def({ id: 'pizza', name: 'Pizza Shop', category: 'food', blurb: 'Hot, cheesy and never cut evenly.', cost: 1700, build: 500, jobs: 3, wage: 32, venue: { tag: 'pizza', price: 19, seats: 14, stay: 35, eat: 75, fun: 22, uses: ['wheat', 'olive', 'mushroom'] }, storage: 44, upkeep: 10, aura: 1 }),
   def({ id: 'grocery', name: 'Grocery Store', category: 'food', blurb: 'Feeds a crowd at low prices.', cost: 1900, build: 660, jobs: 4, wage: 30, venue: { tag: 'groceries', price: 14, seats: 20, stay: 30, eat: 70, fun: 2, uses: FOODS, treats: TREATS }, storage: 80, upkeep: 14 }),
   def({ id: 'boutique', name: 'Boutique', category: 'food', blurb: 'Sells clothes and leather to people with money.', cost: 1500, build: 540, jobs: 2, wage: 32, venue: { tag: 'fashion', price: 44, seats: 8, stay: 40, eat: 0, fun: 34, uses: ['clothes', 'leather'] }, storage: 30, upkeep: 10, aura: 1 }),
   def({ id: 'cafe', name: 'Coffee House', category: 'food', blurb: 'Good coffee, bad poetry.', cost: 6000, build: 700, jobs: 4, wage: 30, venue: { tag: 'coffee', price: 24, seats: 26, stay: 35, eat: 35, fun: 30, uses: ['coffee'] }, storage: 90, upkeep: 20, aura: 1 }),
+  def({ id: 'crabshack', name: 'Crab Shack', category: 'food', blurb: 'Bibs are free. You will need one.', cost: 2600, build: 560, jobs: 3, wage: 32, venue: { tag: 'seafood', price: 27, seats: 16, stay: 40, eat: 80, fun: 26, uses: ['crab'] }, storage: 40, upkeep: 12, aura: 1 }),
   def({ id: 'catcafe', name: 'Cat Cafe', category: 'food', blurb: 'The coffee is fine. Nobody came for the coffee.', cost: 6500, build: 700, jobs: 3, wage: 30, venue: { tag: 'cats', price: 27, seats: 20, stay: 60, eat: 25, fun: 58, uses: ['coffee'] }, storage: 70, upkeep: 22, aura: 2 }),
   def({ id: 'chocolatier', name: 'Chocolatier', category: 'food', blurb: 'Tiny boxes, enormous prices.', cost: 7500, build: 800, jobs: 4, wage: 40, venue: { tag: 'sweets', price: 36, seats: 24, stay: 35, eat: 35, fun: 44, uses: ['cocoa'] }, storage: 90, upkeep: 24, aura: 2 }),
   def({ id: 'department', name: 'Department Store', category: 'food', blurb: 'Five floors of clothes and leather.', cost: 12000, build: 1400, jobs: 7, wage: 34, venue: { tag: 'fashion', price: 58, seats: 44, stay: 70, eat: 0, fun: 48, uses: ['clothes', 'leather'] }, storage: 140, upkeep: 45 }),
@@ -208,6 +215,7 @@ const list: StructureDef[] = [
 
   def({ id: 'resort', name: 'Beach Resort', category: 'entertainment', blurb: 'Huts on stilts, a hammock each, no clocks. One to a town.', cost: 28000, build: 2000, jobs: 8, wage: 38, shifts: ['late', 'early'], rooms: 40, roomPrice: 96, coast: true, climate: 'tropical', landmark: [1.3, 1.45, 1.7], only: true, upkeep: 90, aura: 4 }),
 
+  def({ id: 'skilodge', name: 'Ski Lodge', category: 'entertainment', blurb: 'Down the mountain, back up, cocoa, repeat. One to a town.', cost: 48000, build: 2400, jobs: 8, wage: 38, venue: { tag: 'ski', price: 46, seats: 80, stay: 150, eat: 0, fun: 96 }, climate: 'northern', beside: 'mountain', snowy: true, landmark: [1.4, 1.6, 1.9], only: true, lift: { label: 'Went down the big slope', value: 10 }, upkeep: 120, aura: 4 }),
   def({ id: 'springs', name: 'Hot Springs', category: 'entertainment', blurb: 'The volcano heats it for free. One to a town.', cost: 30000, build: 2000, jobs: 6, wage: 38, venue: { tag: 'swim', price: 36, seats: 60, stay: 110, eat: 0, fun: 92 }, climate: 'volcanic', beside: 'volcano', landmark: [1.3, 1.45, 1.7], only: true, lift: { label: 'Soaked in the hot springs', value: 10 }, upkeep: 90, aura: 4 }),
 
   def({ id: 'depot', name: 'Distribution Center', category: 'infrastructure', blurb: 'Three warehouses in one, with nine trucks.', cost: 9000, build: 1100, jobs: 18, wage: 34, storage: 1200, trucks: 9, upkeep: 40, aura: -3 }),
@@ -262,6 +270,8 @@ const SPECIAL: Record<string, Specialty> = {
   resort: { name: 'Paradise', text: 'Brings far more visitors to the island.' },
   mine: { name: 'Lucky strike', text: 'One load in five is twice the size.' },
   springs: { name: 'Bucket list', text: 'Brings far more visitors to the island.' },
+  skilodge: { name: 'Snow cannons', text: 'Open all year, snow or no snow.' },
+  crabber: { name: 'Storm boats', text: 'Goes out in any weather.' },
   dock: { name: 'Storm boats', text: 'Goes out fishing in any weather.' },
   dump: { name: 'Recycling plant', text: 'No smell at all, so neighbours stop minding.' },
 };
@@ -281,7 +291,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   games: 'arcade games', movies: 'a movie', sports: 'a game to watch', gambling: 'a night at the casino', nature: 'some greenery',
   coffee: 'decent coffee', nightlife: 'a drink with a view', music: 'live music', rides: 'a rollercoaster', fair: 'the fair',
   swim: 'a swim', skate: 'some skating', golf: 'a round of golf', baked: 'fresh bread', records: 'some new records', karts: 'a few laps', animals: 'the animals',
-  juice: 'a cold juice', salad: 'a good salad', cats: 'a cuddle with a cat', pizza: 'a slice of pizza',
+  juice: 'a cold juice', salad: 'a good salad', cats: 'a cuddle with a cat', pizza: 'a slice of pizza', seafood: 'some crab', ski: 'a day on the slopes',
 };
 export const ALL_TAGS = Object.keys(TAG_NAMES) as Tag[];
 
@@ -376,6 +386,7 @@ export const PLANS: PlanDef[] = [
   { id: 'roots', branch: 'crops', after: 'wheat', name: 'Root Cellar', text: 'Potatoes grow even in snow, and carrots are quick.', crop: ['potato', 'carrot'], level: 4 },
   { id: 'rice', branch: 'crops', after: 'roots', name: 'Rainy Season', text: 'It grows fastest in the rain.', crop: ['rice'], level: 6 },
 
+  { id: 'bog', branch: 'crops', name: 'Bog Standard', text: 'Cranberries. They only grow up north.', crop: ['cranberry'], isle: 'northern', free: true },
   { id: 'tropics', branch: 'crops', name: 'Island Time', text: 'Pineapples and coconuts. They only grow in the tropics.', crop: ['pineapple', 'coconut'], isle: 'tropical', free: true },
 
   { id: 'timber', branch: 'goods', name: 'Timber Trade', text: 'Your own lumber, which everything you build needs.', unlock: ['treefarm', 'mill'], level: 2, free: true },
@@ -383,6 +394,7 @@ export const PLANS: PlanDef[] = [
   { id: 'wool', branch: 'goods', name: 'Dyed in the Wool', text: 'Wool to clothes, and somewhere to sell them.', unlock: ['pasture', 'textile', 'boutique'] },
   { id: 'agave', branch: 'goods', after: 'wool', name: 'Desert Leather', text: 'Comes with agave seeds. Boutiques sell leather too.', unlock: ['leather'], crop: ['agave'] },
   { id: 'fishing', branch: 'goods', name: 'Gone Fishing', text: 'Boats for the coast, and a cannery for the catch.', unlock: ['dock', 'cannery'], level: 5 },
+  { id: 'crabs', branch: 'goods', name: 'In a Pinch', text: 'Crab boats for cold water, and somewhere to eat what they catch.', unlock: ['crabber', 'crabshack'], isle: 'northern', free: true },
   { id: 'port', branch: 'goods', name: 'Ship Shape', text: 'Goods for your other islands.', unlock: ['port'], isle: 'any', free: true },
   { id: 'mining', branch: 'goods', after: 'fishing', name: 'Can You Dig It', text: 'A mine beside a mountain, and something silly to carve.', unlock: ['mine', 'gnomery'], level: 8 },
   { id: 'copper', branch: 'goods', name: 'Heavy Metal', text: 'Copper from under a volcano, hammered into pots.', unlock: ['smith'], isle: 'volcanic', free: true },
@@ -439,6 +451,7 @@ export const PLANS: PlanDef[] = [
   { id: 'station', branch: 'tourism', name: 'All Aboard', text: 'Trains bring visitors and bigger orders.', unlock: ['station'], level: 10 },
   { id: 'cruise', branch: 'tourism', after: 'station', name: 'Ship Ahoy', text: 'A shipload of visitors at a time. One to a town.', unlock: ['cruise'], level: 15 },
   { id: 'resort', branch: 'tourism', name: 'Do Not Disturb', text: 'A resort on the beach, if the beach is tropical.', unlock: ['resort'], isle: 'tropical', free: true },
+  { id: 'ski', branch: 'tourism', name: 'All Downhill', text: 'A ski lodge, if you have a mountain and a long winter.', unlock: ['skilodge'], isle: 'northern', free: true },
   { id: 'springs', branch: 'tourism', name: 'In Hot Water', text: 'A long soak beside a volcano.', unlock: ['springs'], isle: 'volcanic', free: true },
   { id: 'airport', branch: 'tourism', after: 'station', name: 'Cleared for Landing', text: 'Flights full of big spenders. One to a town.', unlock: ['airport'], level: 20 },
 ];
@@ -529,7 +542,9 @@ export interface Island {
   districts: District[];
   /** Blocks developed at the start. Both ends are included. */
   start: { c0: number; c1: number; r0: number; r1: number };
-  /** Where people and goods arrive, at a corner on the coast. */
+  /** How big its districts are, if not the usual size. */
+  plot?: { cols: number; rows: number };
+  /** Where people and goods arrive, at a corner on the west or south coast. */
   gate: { x: number; y: number };
   climate: Climate;
   /** People arrive by boat here, rather than over a bridge. */
@@ -552,6 +567,12 @@ export const ISLANDS: Record<string, Island> = {
     c0: 0, r0: 0, cols: 10, rows: 6, districts: [{ id: 'home', name: 'Old Town', dc: 0, dr: 0, needs: [] }], start: { c0: 0, c1: 2, r0: 1, r1: 3 }, gate: { x: 0, y: 2 },
     climate: 'volcanic', pier: true, name: 'Ember Isle', about: "A real volcano! It hasn't gone off in ages. Probably fine.", price: 400000, brings: ['mining', 'roots'],
     wild: [{ kind: 'volcano', name: 'Grumbling Greta', cells: [[4, 2], [5, 2], [4, 3], [5, 3]].map(([c, r]) => (r - WORLD.r0) * WORLD.cols + c - WORLD.c0) }],
+  },
+  // The biggest. Its pier points south, towards the first island, and the town starts in the middle with a district to buy on either side.
+  northern: {
+    c0: 0, r0: 0, cols: 18, rows: 8, plot: { cols: 6, rows: 8 }, start: { c0: 8, c1: 10, r0: 5, r1: 7 }, gate: { x: 9, y: 8 },
+    districts: [{ id: 'home', name: 'Old Town', dc: 1, dr: 0, needs: [] }, { id: 'west', name: 'West End', dc: 0, dr: 0, needs: ['home'] }, { id: 'east', name: 'East End', dc: 2, dr: 0, needs: ['home'] }],
+    climate: 'northern', pier: true, name: 'Winterwick', about: 'Enormous, and winter lasts half the year. Bring spare socks.', price: 750000, brings: ['roots'],
   },
 };
 

@@ -55,7 +55,13 @@ const inFrame = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < 
 /** The land a town is on. */
 export const islandOf = (s: GameState): Island => ISLANDS[s.island ?? 'home'];
 /** The season a town is having. It is always summer in the tropics, whatever the calendar says. */
-export const seasonAt = (s: GameState, t = s.time): Season => (islandOf(s).climate === 'tropical' ? 'summer' : seasonOf(t));
+export const seasonAt = (s: GameState, t = s.time): Season => {
+  const { climate } = islandOf(s);
+  if (climate === 'tropical') return 'summer';
+  // Up north winter takes half the year, from November to April, and the others share the rest.
+  if (climate === 'northern') { const m = monthIndex(t); return m < 4 || m > 9 ? 'winter' : m === 4 ? 'spring' : m < 8 ? 'summer' : 'autumn'; }
+  return seasonOf(t);
+};
 /** Crops a building could grow on this island, whether or not the town knows them yet. */
 export const cropsFor = (s: GameState, d: StructureDef) => d.crops?.filter((g) => growsIn(g, islandOf(s).climate)) ?? [];
 /** Whether an island has the climate for a building. Blueprints are shared, so a town can know one that it has no use for. */
@@ -73,10 +79,13 @@ export function seaward(s: GameState, c: number, r: number): { c: number; r: num
   return r === r0 + rows - 1 ? { c: 0, r: 1 } : c === c0 ? { c: -1, r: 0 } : c === c0 + cols - 1 ? { c: 1, r: 0 } : r === r0 ? { c: 0, r: -1 } : null;
 }
 export const onCoast = (s: GameState, c: number, r: number) => !!seaward(s, c, r);
-export const districtAt = (s: GameState, c: number, r: number) => (inMap(s, c, r) ? islandOf(s).districts.find((d) => d.dc === Math.floor(c / COLS) && d.dr === Math.floor(r / ROWS)) : undefined);
+const PLOT = { cols: COLS, rows: ROWS }, plotOf = (s: GameState) => islandOf(s).plot ?? PLOT;
+/** Whether people come ashore on the south coast, rather than the west. */
+export const landsSouth = (s: GameState) => { const q = islandOf(s); return q.gate.y === q.r0 + q.rows; };
+export const districtAt = (s: GameState, c: number, r: number) => (inMap(s, c, r) ? islandOf(s).districts.find((d) => d.dc === Math.floor(c / plotOf(s).cols) && d.dr === Math.floor(r / plotOf(s).rows)) : undefined);
 /** The part of a district that is land. The far ends are not included. */
 export function districtLand(s: GameState, d: District) {
-  const q = islandOf(s), c0 = Math.max(q.c0, d.dc * COLS), r0 = Math.max(q.r0, d.dr * ROWS), c1 = Math.min(q.c0 + q.cols, (d.dc + 1) * COLS), r1 = Math.min(q.r0 + q.rows, (d.dr + 1) * ROWS);
+  const q = islandOf(s), { cols, rows } = plotOf(s), c0 = Math.max(q.c0, d.dc * cols), r0 = Math.max(q.r0, d.dr * rows), c1 = Math.min(q.c0 + q.cols, (d.dc + 1) * cols), r1 = Math.min(q.r0 + q.rows, (d.dr + 1) * rows);
   return { c0, c1, r0, r1, cols: c1 - c0, rows: r1 - r0, x: (c0 + c1) / 2, y: (r0 + r1) / 2 };
 }
 /** The district a town starts in. */
@@ -330,8 +339,9 @@ export const isShut = (x: Structure) => !!x.begun && !!x.workLeft && !defOf(x).b
 export const isUsable = (x: Structure) => x.buildLeft <= 0 && x.repairLeft <= 0 && x.fire === 0 && !x.ruined && !isShut(x);
 const scale = (x: Structure) => LEVEL_SIZE[x.level - 1];
 /** Open-air places close for the winter, until they are given a roof. */
-export const offSeason = (s: GameState, x: Structure) => !!defOf(x).outdoor && !isTop(x) && seasonAt(s) === 'winter';
-export function daysToSpring(t: number) { let n = 0; while (seasonOf(t + n * DAY) !== 'spring') n++; return n; }
+export const offSeason = (s: GameState, x: Structure, t = s.time) => { const d = defOf(x); return (!!d.outdoor || !!d.snowy) && !isTop(x) && (seasonAt(s, t) === 'winter') === !!d.outdoor; };
+/** Days until a place that is out of season opens again. */
+export function daysShut(s: GameState, x: Structure) { let n = 0; while (offSeason(s, x, s.time + n * DAY)) n++; return n; }
 export const topLevel = (x: Structure) => defOf(x).levels ?? MAX_LEVEL;
 /** Whether it has gained its specialty. Big housing can still grow after that. */
 export const isTop = (x: Structure) => x.level >= MAX_LEVEL;

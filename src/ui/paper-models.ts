@@ -12,11 +12,13 @@ export const TURBINES = [[-1.7, -2, 5.4], [1.7, -1.5, 4.8], [-1.9, 1, 4], [1.6, 
 export const foldRotor = (m: Model) => { for (let i = 0; i < 3; i++) { const a = HALF + (i * Math.PI * 2) / 3; m.box(Math.cos(a) * 0.75, Math.sin(a) * 0.75 - 0.12, 0, 1.4, 0.24, 0.05, C.white, { rz: a, plain: true }).box(Math.cos(a) * 1.32, Math.sin(a) * 1.32 - 0.12, 0.01, 0.2, 0.24, 0.05, C.red, { rz: a, plain: true }); } m.ball(0, 0, 0.04, 0.17, C.yellow); };
 /** The middle of the go-kart track: how far it reaches each way from its centre, which is at z. */
 export const KART = { x: 2.05, d: 1.35, z: 0.75 };
+/** The slope at the ski lodge: where its middle is, where it starts and ends, and how high it starts. */
+export const SLOPE = { x: 1.7, from: -2.5, to: 2.3, high: 2.7 };
 /** The pools at the hot springs: where each one is, and how wide. */
 export const SPRINGS = [[-1.55, 1.05, 1.15], [1.6, 0.35, 0.95], [1.45, 2.3, 0.72]] as const;
 type Recipe = (m: Model, level: number, variant: number) => void;
 /** Places where people stay in sight. */
-export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo', 'springs'];
+export const OPEN_AIR = ['park', 'lake', 'camp', 'fairground', 'pool', 'skatepark', 'putt', 'karts', 'golf', 'zoo', 'springs', 'skilodge'];
 const pick = <T,>(v: number, ...a: T[]) => a[v % a.length];
 
 // ---- parts that several buildings share
@@ -139,6 +141,13 @@ const RECIPES: Record<string, Recipe> = {
     m.box(0, Y + 0.3, -2.8, w, h - 0.3, 0.06, C.glass, { glow: 0.5 });
     if (lv > 1) for (const x of [-1.5, 1.5]) m.cyl(x, Y + h + 0.7, -0.1, 0.12, 0.5, 0.35, '#fff2c4', { glow: lv > 2 ? 1 : 0.4, seg: 8 });
     if (lv > 2) m.cut('star', 0, Y + h + 1.3, -0.1, 0.8);
+  },
+  crabber(m, lv) {
+    m.walls(-0.9, Y, -1.1, 3.8, 1.9, 3, C.red).gable(-0.9, Y + 1.9, -1.1, 4.2, 1.5, 3.4, C.red, C.slate, true).door(-1.9, Y, 0.4, C.white, 1.2, 1.4).win(-0.1, Y + 1.1, 0.4, 0.95, 0.8, 0, { lit: true }).sign('crabber', -0.9, Y + 1.85, 0.62, 0.9, { most: 3 }).cut('crab', -0.9, Y + 3.4, -0.2, 1.1 + lv * 0.15);
+    // Pots, stacked as high as anybody dares.
+    for (let i = 0; i < 4 + lv * 3; i++) trap(m, 1.55 + (i % 2) * 1.05, Y + Math.floor(i / 4) * 0.46, -2.2 + (Math.floor(i / 2) % 2) * 0.95); for (let i = 0; i < 1 + lv; i++) trap(m, -2.5 + i * 1.05, Y, 2.1);
+    for (const [i, x] of [1.4, 1.9, 2.4].entries()) m.cyl(x, Y, 1.6 + (i % 2) * 0.3, 0.17, 0.17, 0.5, pick(i, C.orange, C.white, C.yellow), { seg: 8 }).cyl(x, Y + 0.5, 1.6 + (i % 2) * 0.3, 0.05, 0.05, 0.45, C.dark, { seg: 6 });
+    if (lv > 2) m.cut('star', 0.9, Y + 3.2, -0.4, 0.75);
   },
   dock(m, lv) {
     m.walls(-0.9, Y, -1.1, 3.8, 2, 3, C.teal).gable(-0.9, Y + 2, -1.1, 4.2, 1.3, 3.4, C.teal, C.navy, true).door(-1.9, Y, 0.4, C.navy, 1.3, 1.5).win(-0.1, Y + 1.15, 0.4, 0.95, 0.8, 0, { lit: true }).sign('dock', -0.9, Y + 1.95, 0.62, 0.9, { most: 3 });
@@ -369,6 +378,11 @@ const RECIPES: Record<string, Recipe> = {
     m.cyl(2.3, Y, 2.3, 0.5, 0.5, 0.12, C.plum).cyl(2.3, Y + 0.1, 2.3, 0.14, 0.14, 1.1, C.kraft, { seg: 8 }).cyl(2.3, Y + 1.2, 2.3, 0.55, 0.55, 0.12, C.plum).cut('cat2', 2.3, Y + 1.3, 2.3, 0.95);
     parasol(m, -2, 2.35, C.plum); if (lv > 2) { parasol(m, -0.5, 2.5, C.pink); m.cut('cat', 0.9, Y, 2.7, 0.9); }
   },
+  crabshack(m, lv) {
+    const s = shop(m, 'crabshack', '#dfe9ea', C.red, { w: 4.8, h: 2.3, awning: C.red }); if (lv > 1) tower(m, 0, -1, 4, 2.8, 1, 1.4, '#cddcde', C.red, 3, s.roof);
+    m.cut('crab', 0, s.roof + (lv > 1 ? 1.75 : 0), -0.6, 1.7 + lv * 0.2); parasol(m, -1.8, 2.45, C.red); if (lv > 2) parasol(m, 0.9, 2.45, C.white);
+    for (let i = 0; i < 1 + lv; i++) trap(m, 2.35, Y + i * 0.46, 2.2 - (i % 2) * 0.08);
+  },
   jeweler(m, lv) {
     const s = shop(m, 'jeweler', C.white, C.navy, { w: 4.4, h: 2.6, awning: C.navy }); if (lv > 1) tower(m, 0, -1, 3.6, 2.8, lv - 1, 1.5, C.white, C.navy, 3, s.roof);
     const y = s.roof + (lv > 1 ? (lv - 1) * 1.5 + 0.38 : 0); m.box(0, y, -0.7, 1.5, 0.3, 0.7, C.yellow).cut('gem', 0, y + 0.25, -0.7, 1.7 + lv * 0.15, { glow: 0.5 });
@@ -512,6 +526,26 @@ const RECIPES: Record<string, Recipe> = {
     for (const [i, x] of [1.25, 1.95].entries()) m.box(x, Y + 0.2, 2.3, 0.45, 0.08, 1.05, C.white).box(x, Y + 0.3, 1.9, 0.45, 0.3, 0.08, pick(i, C.teal, C.orange));
     m.palm(2.5, 0.4, 3.6).palm(-2.7, -2.6, 3.2).palm(-2.6, 2.6, 2.6).cut('flowers', 0.6, Y, 2.7, 0.6); if (lv > 2) { m.palm(1, -2.75, 3.4).bulbs(-0.9, Y + 1.75, 0.15, 3.2, 8); bunting(m, Y + 2, 2.6, 5); }
   },
+  // A chalet beside a run of its own, with a chair lift up the far side. `v` is 1 when the snow has gone. Guests go down it: see drawPeople.
+  skilodge(m, lv, v) {
+    const { x, from, to, high } = SLOPE, deep = to - from, tilt = Math.atan2(high, deep), long = Math.hypot(high, deep), snow = v ? '#9cc97c' : '#f7fbff';
+    m.box(0, Y, 0, 6.1, 0.05, 6, v ? '#a9d08a' : '#e6eef2', { plain: true });
+    // The run is a stack of steps under one smooth sheet of snow.
+    for (let i = 0; i < 6; i++) m.box(x, Y, from + (i + 0.5) * (deep / 6), 2.1, high * (1 - (i + 0.5) / 6) - 0.12, deep / 6, i % 2 ? '#b9c6cf' : '#aebcc6', { plain: true });
+    m.box(x, Y + high / 2 - 0.08, (from + to) / 2, 2.3, 0.16, long, snow, { rx: tilt }).box(x, Y + high - 0.1, from - 0.25, 2.3, 0.16, 0.6, snow);
+    for (let i = 0; i < 4; i++) { const t = 0.2 + i * 0.2; m.box(x + (i % 2 ? 0.55 : -0.55), Y + high * (1 - t), from + deep * t, 0.04, 0.55, 0.04, C.dark, { plain: true }).shape([[0, 0], [0.34, -0.11], [0, -0.22]], x + (i % 2 ? 0.55 : -0.55), Y + high * (1 - t) + 0.56, from + deep * t, 0.03, i % 2 ? '#2f7fc4' : C.red); }
+    // The lift.
+    const lift = x + 1.3; for (const [z, h] of [[to - 0.3, 2.1], [from + 0.3, high + 1.3]] as const) m.cyl(lift, Y, z, 0.08, 0.12, h, C.metal, { seg: 7 }).box(lift, Y + h, z, 0.55, 0.12, 0.2, C.red);
+    const a = to - 0.3, b = from + 0.3, ya = Y + 2.1, yb = Y + high + 1.3, run = Math.hypot(a - b, yb - ya), up = Math.atan2(yb - ya, a - b); m.box(lift, (ya + yb) / 2 + 0.02, (a + b) / 2, 0.04, 0.04, run, C.dark, { rx: up, plain: true });
+    for (let i = 0; i < 2 + lv; i++) { const t = (i + 0.7) / (2.4 + lv), z = a + (b - a) * t, y = ya + (yb - ya) * t; m.box(lift, y - 0.5, z, 0.04, 0.5, 0.04, C.dark, { plain: true }).box(lift, y - 0.58, z, 0.46, 0.07, 0.3, pick(i, C.orange, C.teal, C.yellow)).box(lift, y - 0.55, z - 0.14, 0.46, 0.3, 0.05, pick(i, C.orange, C.teal, C.yellow)); }
+    // The chalet has the steepest roof in town, so that the snow slides off.
+    const w = 2.9, h = 1.3 + lv * 0.35, cx = -1.35; m.walls(cx, Y, -1.1, w, h, 2.9, C.wood).gable(cx, Y + h, -1.1, w + 0.8, 1.9, 3.4, C.wood, C.dark).door(cx, Y, 0.36, C.red, 0.8, 1.1).sign('skilodge', cx, Y + h - 0.05, 0.7, 0.8, { most: 2.9 });
+    for (const q of [-0.95, 0.95]) m.win(cx + q, Y + 0.75, 0.36, 0.62, 0.62, 0, { lit: true }); if (lv > 1) for (const q of [-0.5, 0.5]) m.win(cx + q, Y + h + 0.62, 0.38, 0.5, 0.5, 0, { lit: true });
+    m.box(cx + 0.85, Y + h + 0.5, -1.9, 0.5, 1.9, 0.5, C.brick).cut('smoke', cx + 0.85, Y + h + 2.4, -1.9, 0.95, { sway: 0.14 });
+    // Skis, left outside by people who have gone in for cocoa.
+    for (let i = 0; i < 3 + lv; i++) m.box(-2.75 + i * 0.3, Y, 1.35, 0.1, 1.15 + (i % 3) * 0.12, 0.05, pick(i, C.red, C.yellow, C.teal, C.orange), { rx: -0.14 }); m.box(-2.2, Y + 0.6, 1.25, 1.5, 0.07, 0.07, C.wood);
+    m.tree(-2.7, 2.6, 2.3, 'pine').tree(-0.3, 2.75, 1.7, 'pine'); if (lv > 2) m.bulbs(cx, Y + h + 0.05, 0.75, 3.4, 8).cut('star', cx, Y + h + 2.1, 0.5, 0.75);
+  },
   // Pools in the rock, each one hotter than the last. Guests sit in them: see drawPeople.
   springs(m, lv) {
     m.box(0, Y, 0, 6.1, 0.05, 6, '#8b8590', { plain: true });
@@ -566,6 +600,11 @@ const RECIPES: Record<string, Recipe> = {
 export const hasRecipe = (def: string) => partsOf(def).every((d) => d in RECIPES);
 /** Something enormous that stands on the roof of a two-in-one place, to show what its other half is. Each is about 1.6 wide. */
 /** Standing up and facing the street: crust, sauce, cheese, then olives and mushrooms. */
+/** A crab pot: a frame with a net over it and a hole somebody will regret. */
+function trap(m: Model, x: number, y: number, z: number) {
+  m.box(x, y, z, 0.9, 0.4, 0.8, '#c9b98c', { plain: true }); for (const q of [-1, 0, 1]) m.box(x + q * 0.42, y, z, 0.07, 0.43, 0.84, '#7a5a3c', { plain: true }); for (const q of [-1, 1]) m.box(x, y + 0.36, z + q * 0.39, 0.92, 0.07, 0.06, '#7a5a3c', { plain: true });
+  m.cyl(x + 0.2, y + 0.2, z + 0.41, 0.11, 0.11, 0.03, '#3a2c20', { rx: HALF, seg: 8 });
+}
 function pizza(m: Model, x: number, y: number, z: number, r: number) {
   const disc = (dx: number, dy: number, dz: number, k: number, deep: number, c: string) => m.cyl(x + dx * r, y + dy * r, z + dz, r * k, r * k, deep, c, { rx: HALF, seg: k > 0.5 ? 22 : 10 });
   disc(0, 0, 0, 1, 0.24, '#d1914a'); disc(0, 0, 0.22, 0.86, 0.06, '#cf4630'); disc(0, 0, 0.26, 0.79, 0.06, '#ffdf7d');

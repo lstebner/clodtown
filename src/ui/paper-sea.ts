@@ -1,5 +1,5 @@
 /** Folds everything beyond the edge of the map: the beach, the sea, the bridge to the mainland, piers, boats and ships. */
-import { districtAt, isDeveloped, islandOf, type GameState } from '../sim';
+import { landsSouth, districtAt, isDeveloped, islandOf, type GameState } from '../sim';
 import { MARK, Model, PAPER as C, dice } from './paper-kit';
 import { PITCH } from './paper-size';
 import { PIER, pierEnd } from './theme';
@@ -29,12 +29,12 @@ export function foldCoast(m: Model, s: GameState, wild: (open: boolean) => strin
   m.box(x, -1.35, z, w + 2.4, 0.3, d + 2.4, C.kraft).box(x, -1.05, z, w + 1.6, 0.2, d + 1.6, C.white).box(x, -0.86, z, w, SEA.y + 0.86, d, '#a9cbe2', { glow: MARK.water, plain: true });
   lay(m, coast(s, 7.6, 3.4, 5), SEA.y - 0.06, SEA.y + 0.035, '#e6f5fb', MARK.water);
   lay(m, coast(s, 3.5, 2, 11), SEA.y, SEA.y + 0.07, '#ffffff');
-  // The sand round a volcano is black.
-  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, islandOf(s).climate === 'volcanic' ? '#77717c' : C.sand);
+  // The sand round a volcano is black, and up north there are only pebbles.
+  lay(m, coast(s, 2.3, 2, 11), SEA.y, -0.15, { volcanic: '#77717c', northern: '#b4bcc2', mild: C.sand, tropical: C.sand }[islandOf(s).climate]);
   // Where the forest runs down to the beach, its edge is ragged. Along a road there is only sand.
   for (const [n, at] of [[cols, (i: number) => [c0 + i, r0, 0, -1]], [cols, (i: number) => [c0 + i, r0 + rows - 1, 0, 1]], [rows, (i: number) => [c0, r0 + i, -1, 0]], [rows, (i: number) => [c0 + cols - 1, r0 + i, 1, 0]]] as [number, (i: number) => number[]][]) for (let i = 0; i < n; i++) {
     const [c, r, a, b] = at(i), roll = dice((c + 40) * 91 + (r + 40) * 53 + a * 7 + b), px = (c + 0.5 + a / 2) * PITCH, pz = (r + 0.5 + b / 2) * PITCH, along = (u: number, out: number): Spot => [px + a * out - b * u, pz + b * out + a * u];
-    if (c === c0 && a < 0 && (r === gate.y || r === gate.y - 1)) { /* the bridge lands here */ }
+    if (landsSouth(s) ? b > 0 && (c === gate.x || c === gate.x - 1) : c === c0 && a < 0 && (r === gate.y || r === gate.y - 1)) { /* the bridge lands here */ }
     else if (roll() < 0.55) { const [rx, rz] = along((roll() - 0.5) * 7, 2.1 + roll() * 0.8), big = roll(); m.cyl(rx, -0.3, rz, 0.2 + big * 0.25, 0.4 + big * 0.35, 0.4 + big * 0.4, big < 0.5 ? '#b5afa6' : '#a19c98', { seg: 5 }); }
     if (isDeveloped(s, c, r)) continue;
     const green = wild(s.districts.includes(districtAt(s, c, r)?.id ?? ''));
@@ -48,7 +48,7 @@ export function foldCoast(m: Model, s: GameState, wild: (open: boolean) => strin
 
 /** Strips of waves cut like stage scenery. There are two sets, which slide past each other. */
 export function foldWaves(m: Model, s: GameState, set: number) {
-  const { x0, x1, z0, z1 } = box(s), e = SEA.wide * PITCH, roll = dice(31 + set * 17), gate = islandOf(s).gate.y * PITCH;
+  const { x0, x1, z0, z1 } = box(s), e = SEA.wide * PITCH, roll = dice(31 + set * 17), south = landsSouth(s), gate = islandOf(s).gate[south ? 'x' : 'y'] * PITCH;
   const strip = (x: number, z: number, n: number) => {
     const w = 1.15, pts: Spot[] = [[-n * w * 0.5, -0.12]];
     for (let i = 0; i < n; i++) for (let k = i ? 1 : 0; k <= 5; k++) { const t = k / 5; pts.push([(i - n / 2 + t) * w, 0.08 + Math.sin(t * Math.PI) * 0.42]); }
@@ -59,7 +59,7 @@ export function foldWaves(m: Model, s: GameState, set: number) {
   const count = Math.round((74 * (x1 - x0 + z1 - z0 + e * 4)) / 500);
   for (let i = 0; i < count; i++) {
     const t = roll(), side = Math.floor(roll() * 4), out = 11 + roll() * (e - 13), n = 3 + Math.floor(roll() * 4), x = side < 2 ? x0 - e + 4 + t * (x1 - x0 + e * 2 - 8) : side === 2 ? x0 - out : x1 + out, z = side === 0 ? z0 - out : side === 1 ? z1 + out : z0 + t * (z1 - z0);
-    if (x < x0 && Math.abs(z - gate) < 2.2) continue;
+    if (south ? z > z1 && Math.abs(x - gate) < 6 : x < x0 && Math.abs(z - gate) < 2.2) continue;
     strip(Math.max(x0 - e + 4, Math.min(x1 + e - 4, x)), z, n);
   }
 }
@@ -87,13 +87,17 @@ export function foldBridge(m: Model, s: GameState) {
 
 /** Where an island without a bridge is reached from: a wooden pier, a ferry tied up at the end of it, and the same arch with the town's name on. */
 export function foldLanding(m: Model, s: GameState) {
-  const { x0 } = box(s), z = islandOf(s).gate.y * PITCH, near = x0 - 1, far = x0 - 15, plank = (x: number, w: number, d: number, i: number) => m.box(x, -0.13, z, w, 0.13, d, i % 2 ? C.wood : C.kraft);
-  for (let x = near, i = 0; x > far; x -= 0.5, i++) plank(x, 0.46, x < far + 2.6 ? 5 : 2.3, i);
-  for (let x = near - 1; x > far; x -= 2) for (const q of [-1, 1]) m.cyl(x, -0.95, z + q * 1.2, 0.13, 0.13, 1.35, C.wood, { seg: 7 });
-  for (const q of [-1, 1]) m.cyl(far + 0.3, -0.95, z + q * 2.4, 0.15, 0.15, 1.5, C.wood, { seg: 7 }).cyl(far + 2.3, 0, z + q * 2.2, 0.05, 0.08, 1.8, C.navy, { seg: 6 }).ball(far + 2.3, 1.85, z + q * 2.2, 0.18, '#fff2c4', 1.3);
-  m.box(far + 1.3, 0, z + 1.7, 0.7, 0.55, 0.6, C.kraft).box(far + 1.2, 0, z - 1.8, 0.6, 0.4, 0.5, C.teal).box(far + 1.9, 0, z - 1.7, 0.5, 0.6, 0.5, C.red);
-  for (const q of [-1, 1]) m.box(x0 - 3.2, -0.55, z + q * 2.1, 0.5, 5.2, 0.5, C.white);
-  m.box(x0 - 3.2, 4.2, z, 0.4, 0.3, 5.4, C.wood);
+  // Everything is measured out from the shore, and along it from the middle of the pier, so that it can stand on the west coast or the south.
+  const { x0, z1 } = box(s), south = landsSouth(s), { gate } = islandOf(s), at = gate[south ? 'x' : 'y'] * PITCH, far = 15, head = south ? 1.5 : 2.5;
+  const spot = (out: number, along: number): Spot => (south ? [at + along, z1 + out] : [x0 - out, at + along]);
+  const block = (out: number, along: number, y: number, w: number, h: number, d: number, c: string) => { const [x, z] = spot(out, along); m.box(x, y, z, south ? d : w, h, south ? w : d, c); };
+  const post = (out: number, along: number, y: number, top: number, foot: number, h: number, c: string, seg = 7) => { const [x, z] = spot(out, along); m.cyl(x, y, z, top, foot, h, c, { seg }); };
+  for (let out = 1, i = 0; out < far; out += 0.5, i++) block(out, 0, -0.13, 0.46, 0.13, out > far - 2.6 ? head * 2 : 2.3, i % 2 ? C.wood : C.kraft);
+  for (let out = 2; out < far; out += 2) for (const q of [-1, 1]) post(out, q * 1.2, -0.95, 0.13, 0.13, 1.35, C.wood);
+  for (const q of [-1, 1]) { const k = q * (head - 0.3); post(far - 0.3, q * (head - 0.1), -0.95, 0.15, 0.15, 1.5, C.wood); post(far - 2.3, k, 0, 0.05, 0.08, 1.8, C.navy, 6); const [x, z] = spot(far - 2.3, k); m.ball(x, 1.85, z, 0.18, '#fff2c4', 1.3); }
+  const k = head - 0.8; block(far - 1.3, k, 0, 0.7, 0.55, 0.6, C.kraft); block(far - 1.2, -k - 0.1, 0, 0.6, 0.4, 0.5, C.teal); block(far - 1.9, -k, 0, 0.5, 0.6, 0.5, C.red);
+  for (const q of [-1, 1]) block(3.2, q * 2.1, -0.55, 0.5, 5.2, 0.5, C.white);
+  block(3.2, 0, 4.2, 0.4, 0.3, 5.4, C.wood);
 }
 /** The ferry at the end of that pier, about six long, with its bow towards +z. */
 export function foldFerry(m: Model) {

@@ -27,7 +27,7 @@ function now(s: GameState): Now {
   let fair = false, sights = 1;
   for (const x of ix.structures) {
     const d = defOf(x);
-    if (d.landmark) sights *= landmarkDraw(x);
+    if (d.landmark && !offSeason(s, x)) sights *= landmarkDraw(x);
     if (d.campaigns) { if (!campaignWait(s, x)) on.add(x.campaign!); } else if (d.rooms) { if (isUsable(x)) inns.push(x); } else if (d.fair && isUsable(x)) fair = fairOn(s.time);
   }
   const ads = CAMPAIGNS.filter((c) => on.has(c.id));
@@ -73,7 +73,7 @@ export const visitorsNow = (s: GameState) => index(s).people.reduce((n, p) => n 
 export function wishable(s: GameState): Tag[] {
   // Blueprints are shared by every island, but nobody hopes for hot springs where there is no volcano.
   // In winter nobody comes hoping for somewhere that is closed until spring.
-  const winter = seasonAt(s) === 'winter', ok = (d: StructureDef) => !d.fair && (!d.outdoor || !winter || index(s).venues.some((x) => x.def === d.id && isUsable(x) && !offSeason(s, x)));
+  const winter = seasonAt(s) === 'winter', ok = (d: StructureDef) => !d.fair && (!(d.outdoor || d.snowy) || winter !== !!d.outdoor || index(s).venues.some((x) => x.def === d.id && isUsable(x) && !offSeason(s, x)));
   return [...new Set(s.unlocked.map((d) => STRUCTURES[d]).filter((d) => d.venue && worksHere(s, d) && ok(d)).flatMap((d) => tagsOf(d.venue!)))];
 }
 /** Someone new in town, swayed by whatever advertising, fairs and hotels there are. Those with a cabin `aboard` a ship never want a room. */
@@ -194,6 +194,7 @@ export function announceFair(s: GameState, emit: Emit) {
 export function announceSeason(s: GameState) {
   const winter = seasonAt(s) === 'winter';
   if (winter === (seasonAt(s, s.time - DAY) === 'winter')) return;
+  for (const x of index(s).structures) if (defOf(x).snowy && isBuilt(x) && !isTop(x)) log(s, winter ? `The snow is here, and ${x.name} is open!` : `The snow has melted. ${x.name} is closed until next winter.`, winter ? 'good' : 'meh');
   const n = index(s).structures.filter((x) => defOf(x).outdoor && isBuilt(x) && !isTop(x)).length, many = n === 1 ? 'An outdoor place has' : `${n} outdoor places have`;
   if (n) log(s, winter ? `${many} closed for the winter.` : `${many} opened again for the spring.`, winter ? 'meh' : 'good');
 }

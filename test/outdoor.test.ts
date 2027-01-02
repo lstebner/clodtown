@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, Game, STRUCTURE_LIST, cellPos, createState, daysToSpring, defOf, doorOf, expectedVisitors, happinessTarget, homesAndJobs, index, minuteOf, priceAt, seasonOf, statusOf, type Structure } from '../src/sim';
+import { DAY, Game, STRUCTURE_LIST, cellPos, createState, daysShut, defOf, doorOf, expectedVisitors, happinessTarget, homesAndJobs, index, minuteOf, priceAt, seasonOf, statusOf, type Structure } from '../src/sim';
 import { venueOpen } from '../src/sim/people';
 import { wishable } from '../src/sim/travel';
 
@@ -29,7 +29,7 @@ describe('open-air places', () => {
   it('are the ones it would be too cold for', () => {
     expect([...OUTDOOR].sort()).toEqual(['golf', 'karts', 'pool', 'putt', 'skatepark', 'zoo']);
     expect([seasonOf(SUMMER * DAY), seasonOf(WINTER * DAY)]).toEqual(['summer', 'winter']);
-    expect([daysToSpring(WINTER * DAY), daysToSpring(47 * DAY)]).toEqual([12, 1]);
+    expect([WINTER, 47].map((day) => { const g = town(day); return daysShut(g.state, put(g, 'pool')); })).toEqual([12, 1]);
   });
   it('open in summer and close all winter, until they have a roof', () => {
     for (const def of OUTDOOR) for (const [day, level, open] of [[SUMMER, 1, true], [WINTER, 1, false], [WINTER, 2, false], [WINTER, 3, true]] as const) {

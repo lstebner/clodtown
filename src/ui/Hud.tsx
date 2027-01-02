@@ -1,6 +1,6 @@
 /** What floats over the town: the sign, what people are saying, money, time and the buttons for everything else. */
 import { useEffect, useRef } from 'preact/hooks';
-import { islandOf, districtLand, type District, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideShows, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState, type GuidePart } from '../sim';
+import { seasonAt, islandOf, districtLand, type District, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideShows, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState, type GuidePart } from '../sim';
 import { WEATHER, nightness } from './theme';
 import { DECKS, answer, deckOf, leadsTo, saying } from './decks';
 import { isCalm, isPhone, isShort, send, set, ui, useUi, type Board } from './store';
@@ -65,7 +65,7 @@ function Dial() {
     {w === 'fog' && <path d="M10 25h28M18 33h34M8 41h30" stroke="#fffdf5" stroke-width="5" stroke-linecap="round" />}
     {w !== 'clear' && w !== 'fog' && <path d="M14 34a8 8 0 0 1 3-15 11 11 0 0 1 21-1 8 8 0 0 1 4 16z" fill={w === 'storm' ? '#5d6878' : '#fffdf5'} />}
     {(w === 'rain' || w === 'storm') && <path d="M20 37l-3 7M29 37l-3 7M38 37l-3 7" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" />}{w === 'storm' && <path d="M31 30l-6 9h5l-2 8 8-11h-5l3-6z" fill="#ffd24a" />}{w === 'snow' && <path d="M19 41h.1M28 45h.1M37 41h.1M33 38h.1" stroke="#fff" stroke-width="5" stroke-linecap="round" />}
-    <ellipse cx="30" cy="60" rx="34" ry="14" fill={`color-mix(in srgb, ${calendar(s.time).season === 'winter' ? '#e8f1f3' : '#62a846'}, #16264a ${Math.round(n * 45)}%)`} /></svg>;
+    <ellipse cx="30" cy="60" rx="34" ry="14" fill={`color-mix(in srgb, ${seasonAt(s) === 'winter' ? '#e8f1f3' : '#62a846'}, #16264a ${Math.round(n * 45)}%)`} /></svg>;
 }
 /** Money and the time. */
 export function Puck() {

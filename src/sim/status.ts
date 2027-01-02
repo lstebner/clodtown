@@ -11,7 +11,7 @@ import { cargoOf, cratesAt, shipWait } from './world';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
 import { cornerName, lineOf, transitWord } from './transit';
 import { landmarkDraw, powerPay, waterSupply } from './utilities';
-import { bedsOf, islandOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings, huntOf } from './util';
+import { bedsOf, islandOf, clockText, daysShut, defOf, offSeason, index, isBuilt, isShut, isDepot, isUsable, maxJobs, seatsOf, stockTotal, storageOf, roadAt, servings, huntOf } from './util';
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
@@ -54,7 +54,7 @@ export function statusOf(s: GameState, x: Structure): Status {
   if (x.repairLeft) return st('warn', 'repairs', `Closed for fire repairs, about ${Math.ceil(x.repairLeft / buildSpeed(s) / 60)} hours left`);
   if (isShut(x) && crews(s).waiting.includes(x)) return st('build', 'needs crew', `Closed partway through its upgrade, ${workDone(x)}% done. ${crewNews(s)}`);
   if (isShut(x)) return st('build', `upgrade ${workDone(x)}%`, `Closed for its upgrade, ${workDone(x)}% done`);
-  if (offSeason(s, x)) { const n = daysToSpring(s.time); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}.`); }
+  if (offSeason(s, x)) { const n = daysShut(s, x); if (d.snowy) return st('idle', 'no snow', `Closed until it snows again, in about ${n === 1 ? 'a day' : `${n} days`}.`); return st('idle', 'winter break', `Closed for the winter. Opens in ${n === 1 ? '1 day' : `${n} days`}.`); }
   const staff = ix.staff.get(x.id)?.length ?? 0, duty = ix.onDuty.get(x.id)?.length ?? 0;
   if (isCamp(x)) { const n = ix.homes.get(x.id)?.length ?? 0; return x.upgrading ? st('build', x.lumberDue ? 'needs lumber' : x.begun ? `building ${workDone(x)}%` : 'needs crew', upgradeNews(s, x)) : st('warn', `${n} camping`, `${n} of ${bedsOf(x)} tents taken. They need homes.`); }
   if (d.beds) { const n = ix.homes.get(x.id)?.length ?? 0; return st(n ? 'good' : 'idle', x.begun ? `upgrade ${workDone(x)}%` : `${n}/${bedsOf(x)} beds`, `${n} of ${bedsOf(x)} beds taken`); }
@@ -79,7 +79,7 @@ export function statusOf(s: GameState, x: Structure): Status {
     const what = GOODS[d.boats.good].name, pc = `${Math.floor(x.progress)}%`;
     if (dockFull(x)) return st('warn', 'full', `No room for another catch. ${whyNoTruck(s)}`);
     if (stormBound(s, x)) return st('idle', 'boats in', 'Too rough out there. The boats are staying in until the storm passes.');
-    return duty ? st('good', `fishing ${pc}`, `Boats are out after ${what}, ${pc}`) : st('idle', 'boats in', 'Boats are tied up until the morning shift');
+    return duty ? st('good', `${d.boats.good === 'fish' ? 'fishing' : 'crabbing'} ${pc}`, `Boats are out after ${what}, ${pc}`) : st('idle', 'boats in', 'Boats are tied up until the morning shift');
   }
   if (d.digs) {
     const what = GOODS[huntOf(x)!.good].name, pc = `${Math.floor(x.progress)}%`;

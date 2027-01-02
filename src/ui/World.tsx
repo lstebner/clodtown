@@ -8,15 +8,20 @@ import { Icon } from './icons';
 import { Close, Pay, money } from './bits';
 
 /** The middle of each island on the chart, in hundredths of it: on a wide screen, and on a phone. */
-const SPOT: Record<string, { wide: [number, number]; tall: [number, number] }> = { home: { wide: [33, 47], tall: [50, 27] }, tropical: { wide: [77, 73], tall: [26, 80] }, volcanic: { wide: [80, 26], tall: [74, 79] } };
-/** How far along the line between two islands there is open water, going from the one that is listed first. */
-const SEA: Record<string, { wide: [number, number]; tall: [number, number] }> = { 'home-tropical': { wide: [0.58, 0.76], tall: [0.56, 0.72] }, 'home-volcanic': { wide: [0.58, 0.76], tall: [0.56, 0.72] }, 'tropical-volcanic': { wide: [0.3, 0.62], tall: [0.46, 0.54] } };
+const SPOT: Record<string, { wide: Spot; tall: Spot }> = { northern: { wide: [31, 20], tall: [50, 13] }, home: { wide: [31, 69], tall: [50, 50] }, volcanic: { wide: [79, 30], tall: [74, 87] }, tropical: { wide: [77, 74], tall: [25, 87] } };
+/** Ways across: a point that the line bends towards, to keep clear of whatever lies between, and how far along there is open water. */
+const LANES: Record<string, { wide: Lane; tall: Lane }> = {
+  'home-northern': { wide: [0.3, 0.7, [-15, 44]], tall: [0.3, 0.7, [-30, 31]] }, 'home-tropical': { wide: [0.5, 0.72], tall: [0.64, 0.66] }, 'home-volcanic': { wide: [0.5, 0.68], tall: [0.64, 0.66] },
+  'northern-volcanic': { wide: [0.52, 0.66], tall: [0.4, 0.66, [103, 42]] }, 'northern-tropical': { wide: [0.45, 0.66, [62, 40]], tall: [0.4, 0.66, [-3, 42]] }, 'volcanic-tropical': { wide: [0.48, 0.54], tall: [0.46, 0.54] },
+};
+type Spot = [number, number];
+type Lane = [from: number, to: number, bend?: Spot];
 const ROOF: Record<Category, string> = { housing: '#e58a4e', agriculture: '#c9b458', manufacturing: '#a98046', food: '#e2606f', entertainment: '#9b7bd0', infrastructure: '#5f8fb8' };
 const CELL = 10, EDGE = 9;
 
 /** An island seen from above, with a block of card for each building. Anything nobody has bought is all trees. */
 function Chart({ isle, s }: { isle: Island; s?: GameState }) {
-  const { c0, r0, cols, rows } = isle, w = cols * CELL + EDGE * 2, h = rows * CELL + EDGE * 2, hot = isle.climate === 'tropical', ash = isle.climate === 'volcanic', out: JSX.Element[] = [], grid = s && index(s).grid, x0 = EDGE - c0 * CELL, y0 = EDGE - r0 * CELL;
+  const { c0, r0, cols, rows } = isle, w = cols * CELL + EDGE * 2, h = rows * CELL + EDGE * 2, hot = isle.climate === 'tropical', ash = isle.climate === 'volcanic', cold = isle.climate === 'northern', out: JSX.Element[] = [], grid = s && index(s).grid, x0 = EDGE - c0 * CELL, y0 = EDGE - r0 * CELL;
   s?.owned.forEach((own, i) => { const { c, r } = cellPos(i); if (own) out.push(<rect key={`o${i}`} x={x0 + c * CELL} y={y0 + r * CELL} width={CELL} height={CELL} fill="#f2e6c8" />); });
   for (let r = r0; r < r0 + rows; r++) for (let c = c0; c < c0 + cols; c++) {
     const x = x0 + c * CELL + CELL / 2, y = y0 + r * CELL + CELL / 2, at = grid?.get(cell(c, r)), k = (c * 7 + r * 13 + 400) % 5;
@@ -28,6 +33,7 @@ function Chart({ isle, s }: { isle: Island; s?: GameState }) {
     const far = s ? !s.districts.includes(districtAt(s, c, r)?.id ?? '') : false;
     // A couple of trees to each block: palms in the tropics, and round ones or pines anywhere else.
     if (ash && k > 2) { out.push(<path key={`r${c},${r}`} d={`M${x - 2.5} ${y + 2}l1.500-3.500 2.500-.500 2 4z`} fill="#6f6975" />); continue; }
+    if (cold && k) { for (const [dx, dy] of [[-2 + k * 0.5, -0.6], [2.2 - k * 0.3, 2.6]]) out.push(<path key={`t${c},${r},${dx}`} d={`M${x + dx - 2} ${y + dy + 1.6}l2-5.400 2 5.400z`} fill={far ? '#47786a' : '#5b9180'} />); continue; }
     for (const [dx, dy] of [[-2 + k * 0.5, -1.6], [2.2 - k * 0.3, 2]]) out.push(hot ? <path key={`t${c},${r},${dx}`} d={`M${x + dx} ${y + dy}m-3 0q3-3 3 0q0-4 3 0q-3-1-3 0q0 1-.4 2.600h-.700q.5-2 .400-2.600q-.5-1-2.300 0z`} fill="#2f8a57" stroke="#2f8a57" stroke-width="0.5" /> : <circle key={`t${c},${r},${dx}`} cx={x + dx} cy={y + dy} r={2.3 + (k % 3) * 0.25} fill={far ? '#5f9152' : '#79ac5c'} />);
   }
   for (const q of s?.wild ?? isle.wild ?? []) if (q.kind === 'volcano') {
@@ -36,7 +42,7 @@ function Chart({ isle, s }: { isle: Island; s?: GameState }) {
   }
   return <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} style={{ '--w': String(w) }}>
     <rect width={w} height={h} rx="13" fill="#fff" opacity="0.3" /><rect x="2.500" y="2.500" width={w - 5} height={h - 5} rx="11" fill="#fff" opacity="0.45" />
-    <rect x="5" y="6.200" width={w - 10} height={h - 10} rx="8.500" fill="#1d5f86" opacity="0.3" /><rect x="5" y="5" width={w - 10} height={h - 10} rx="8.500" fill={ash ? '#8a8490' : '#f4dfa9'} /><rect x="7.800" y="7.800" width={w - 15.6} height={h - 15.6} rx="6" fill={hot ? '#a9d27c' : ash ? '#a9b287' : '#a5cb7a'} />
+    <rect x="5" y="6.200" width={w - 10} height={h - 10} rx="8.500" fill="#1d5f86" opacity="0.3" /><rect x="5" y="5" width={w - 10} height={h - 10} rx="8.500" fill={ash ? '#8a8490' : cold ? '#c3cace' : '#f4dfa9'} /><rect x="7.800" y="7.800" width={w - 15.6} height={h - 15.6} rx="6" fill={hot ? '#a9d27c' : ash ? '#a9b287' : cold ? '#dbe7e4' : '#a5cb7a'} />
     {out}</svg>;
 }
 
@@ -45,16 +51,18 @@ export function World({ close }: { close: () => void }) {
   useUi();
   const g = ui.game, s = g.state, tall = isPhone(), sale = islandsForSale(g.first), [eye, setEye] = useState<string | null>(null), on = sale.find((q) => q.id === eye), [name, setName] = useState('');
   const spot = (id: string) => SPOT[id]?.[tall ? 'tall' : 'wide'] ?? [50, 50], place = ([x, y]: [number, number]) => ({ left: `${x}%`, top: `${y}%` }), of = (q: GameState) => q.island ?? 'home';
+  const lane = (a: string, b: string): Lane => { const way = tall ? 'tall' : 'wide', q = LANES[`${a}-${b}`]?.[way], back = LANES[`${b}-${a}`]?.[way]; return q ?? (back ? [1 - back[1], 1 - back[0], back[2]] : [0.4, 0.6]); };
   const ships = g.towns.flatMap((q, i) => { const v = portOf(q)?.ship; if (!v || v.leg === 'port' || !g.towns[v.to]) return [];
-    const a = spot(of(q)), b = spot(of(g.towns[v.to])), lane = SEA[`${of(q)}-${of(g.towns[v.to])}`], [from, to] = (lane ?? SEA[`${of(g.towns[v.to])}-${of(q)}`] ?? { wide: [0.4, 0.6], tall: [0.4, 0.6] })[tall ? 'tall' : 'wide'].map((k) => (lane ? k : 1 - k)), t = Math.min(1, Math.max(0, (q.time - v.since) / Math.max(1, v.due - v.since))), near = Math.min(from, to), far = Math.max(from, to), k = near + (far - near) * (v.leg === 'there' ? 1 : v.leg === 'out' ? t : 1 - t);
-    return [{ i, at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as [number, number], left: (b[0] < a[0]) === (v.leg === 'out'), full: cargoOf(v) > 0 }]; });
+    const a = spot(of(q)), b = spot(of(g.towns[v.to])), [from, to, bend = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]] = lane(of(q), of(g.towns[v.to])), t = Math.min(1, Math.max(0, (q.time - v.since) / Math.max(1, v.due - v.since))), k = from + (to - from) * (v.leg === 'there' ? 1 : v.leg === 'out' ? t : 1 - t);
+    const at = [0, 1].map((n) => (1 - k) ** 2 * a[n] + 2 * k * (1 - k) * bend[n] + k * k * b[n]) as Spot;
+    return [{ i, at, left: (b[0] < a[0]) === (v.leg === 'out'), full: cargoOf(v) > 0 }]; });
   return <><header><Icon of="boat" size={28} /><h2>Islands</h2><Close go={close} /></header>
     <div class={`chart-sea ${tall ? 'tall' : ''}`}>
-      <svg class="routes" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">{g.towns.slice(1).map((q) => { const [a, b] = [spot('home'), spot(of(q))]; return <path key={of(q)} d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} vector-effect="non-scaling-stroke" />; })}</svg>
+      <svg class="routes" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">{g.towns.slice(1).map((q) => { const [a, b] = [spot('home'), spot(of(q))]; return <path key={of(q)} d={`M${a.join(' ')}Q${(lane('home', of(q))[2] ?? a).join(' ')} ${b.join(' ')}`} vector-effect="non-scaling-stroke" />; })}</svg>
       {g.towns.map((q, i) => { const fire = index(q).structures.some((x) => x.fire > 0), here = i === g.at;
         return <button key={of(q)} class={`isle ${here ? 'here' : ''}`} style={place(spot(of(q)))} aria-current={here ? 'true' : undefined} onClick={() => sailTo(i)}><Chart isle={islandOf(q)} s={q} />
           <span class="plate"><b>{q.town}</b><small><span>Pop. {residents(q).toLocaleString('en-US')}</span><span><Icon of="star" size={12} /> {Math.round(q.rating)}</span>{fire && <em>On fire!</em>}</small></span></button>; })}
-      {sale.map((q) => <button key={q.id} class={`isle sale ${eye === q.id ? 'on' : ''}`} style={place(spot(q.id))} aria-expanded={eye === q.id} onClick={() => { setEye(q.id); setName(q.name ?? ''); }}><Chart isle={ISLANDS[q.id]} /><span class="plate"><b>{q.name}</b><small>For sale, {money(q.price!)}</small></span></button>)}
+      {sale.map((q) => <button key={q.id} class={`isle sale ${eye === q.id ? 'on' : ''}`} style={{ ...place(spot(q.id)), '--wide': String(ISLANDS[q.id].cols * CELL + EDGE * 2) }} aria-expanded={eye === q.id} onClick={() => { setEye(q.id); setName(q.name ?? ''); }}><Chart isle={ISLANDS[q.id]} /><span class="plate"><b>{q.name}</b><small>For sale, {money(q.price!)}</small></span></button>)}
       {ships.map((q) => <svg key={q.i} class="little-ship" aria-hidden="true" viewBox="0 0 44 24" style={{ ...place(q.at), '--way': q.left ? '-1' : '1' }}><path d="M2 14h40l-6 8H7z" fill="#22304f" />{q.full && <><path d="M16 8h7v6h-7z" fill="#e2606f" /><path d="M24 8h7v6h-7z" fill="#ffc629" /></>}<path d="M6 4h8v10H6z" fill="#fffdf5" /></svg>)}
     </div>
     {on && <form class="offer" onSubmit={(e) => { e.preventDefault(); }}><p><b>{on.name}.</b> {on.about}</p>
