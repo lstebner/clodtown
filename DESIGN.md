@@ -55,7 +55,7 @@ name is on a highway sign. The original look, CSS boxes with a little ASCII art,
   and runs trucks: the Warehouse and the Distribution Center.
 - **Resident:** lives here, and may have a job. **Visitor:** comes for the day, or for a night or two if there is a hotel.
 - **The gate:** the road out of town, on the west side. Visitors, exports and bought lumber use it, though visitors and
-  exports may also go by train, and visitors by plane.
+  exports may also go by train, and visitors by plane or ship.
 - **Looks** (`appeal` in code): how pleasant a block is, from what surrounds it. A structure's effect on its
   neighbours is its **aura**.
 - **Slots:** the positions a workplace is hiring for. The player can lower them.
@@ -105,8 +105,11 @@ and land.
     developed like any other, at the usual price. It happens at once, without a building crew.
   - They never block the way. Every other block can be reached without clearing one, and a district can't be bought while the
     only road to it ends at a landform.
-- The player can look around the whole map from the start, including land the town doesn't have the rights to. Forest
-  carries on a little past the edge.
+- The player can look around the whole map from the start, including land the town doesn't have the rights to.
+- **The town is on an island.** The map ends in a beach on every side, then water. The only road in is a bridge, where the town gate was,
+  and everything that used to come through the gate comes over it. Older towns kept all their land.
+- **Some places have to be by the sea,** on a block at the edge of the map (`coast` in `data.ts`, `onCoast` in `util.ts`). While one is being
+  placed, only blocks that will do are marked. Old Town's west side is on the coast, so a new town never has to buy land for it. Everything else can go there too.
 - A trip goes along one road, turns onto another, and turns once more to arrive. If the town's shape rules that out, it
   takes the shortest way round, with as few turns as possible.
 - Every road has its own name, drawn when the town is founded. The road through the gate is always Main Street.
@@ -182,7 +185,7 @@ building new, and everyone stays.
 **Visitors** arrive through the day with a list of wants. They leave when it is done, or when money or time runs out.
 A want the town can't meet lowers their happiness and becomes a hint. How they feel on leaving feeds the rating.
 How many come by road depends on the rating, the number of open venues, the season, the weather, perks, advertising and
-fairs. There is a limit to how many can be in town at once. It grows with districts, hotel rooms, stations and an airport.
+fairs. There is a limit to how many can be in town at once. It grows with districts, hotel rooms, stations, an airport and a cruise terminal.
 The noticeboard shows the limit and where people come from.
 
 **Tourism.** Each way does something of its own:
@@ -197,7 +200,9 @@ The noticeboard shows the limit and where people come from.
 - **Train stations** bring a group on a timetable, who go home by train too. Exports leave from the nearest station or
   the gate, and other towns may order by the trainload.
 - **The airport** brings fewer people with much more money. Storms ground every flight. A town can only have one.
-- Trains and flights bring more people when the rating is good and the place is well staffed.
+- **The cruise terminal** brings one big group a day, with a bit more to spend than most. They sleep on board, so they never want a hotel. The ship stays out at
+  sea in a storm. A town can only have one.
+- Trains, flights and ships bring more people when the rating is good and the place is well staffed.
 
 **Friends** are made when residents visit the same place at the same time.
 
@@ -267,6 +272,10 @@ growing and what is in the barn. A new farm starts with a crop the town isn't gr
 
 **Factories** turn one good into another. **Shops** sell from their shelves and close when sold out.
 **Lakes** hold the fish that people catch there.
+
+**Fishing docks** send boats out while their staff are on shift, and land a catch each time the work adds up to a trip. They need nothing
+delivered, and no season is bad for fishing. Boats stay in during a storm, until the top level, and wait when there is no room for the catch. A **cannery** puts fish in tins,
+which are only for selling: no shop in town stocks them, and nobody invents dishes from them.
 
 **Trucks** belong to depots, so goods don't move without one.
 - Shops, factories and farms ask for goods when low. Trucks collect from the best nearby place that has them,
@@ -537,8 +546,8 @@ one tick must count them live.
 | `people.ts` | Residents and visitors: choices, jobs, happiness, arrivals, critics |
 | `transit.ts` | Bus and subway lines: laying them, who rides, fares, and moving the buses and trains |
 | `utilities.ts` | Power sold to the county, clean water, and what a monument draws |
-| `travel.ts` | Hotels, advertising, fairs, trains and flights, and the visitor limit |
-| `production.ts` | Farms, factories, building crews, fires |
+| `travel.ts` | Hotels, advertising, fairs, trains, flights and ships, and the visitor limit |
+| `production.ts` | Farms, factories, fishing boats, building crews, fires |
 | `logistics.ts` | Truck jobs, all vehicles, lumber, exports, finishing an upgrade |
 | `plans.ts` | The blueprint tree: what is open, what is still a secret, and choosing |
 | `cards.ts` | What is in each pack, and what taking a card does |
@@ -575,6 +584,7 @@ one tick must count them live.
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
 | `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
 | `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
+| `paper-sea.ts` | The coast: beach, water, waves, the bridge, piers, fishing boats and the cruise ship |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
 | `Plans.tsx` | The blueprints, in a folder for each kind |
@@ -592,8 +602,9 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - Everything is made in code. There are no model or image files. Each building is one mesh of card and one of cut-outs,
   folded once for each type, level and variant, then shared.
 - The ground is folded again only when land or buildings change, one district at a time. Forest on a block always looks
-  the same, apart from beside a road, where trees are left out or kept short enough not to hide it. That includes the
-  forest past the edge of the map, which is folded again when a road reaches the edge.
+  the same, apart from beside a road, where trees are left out or kept short enough not to hide it.
+- The sea is three blocks wide (`SEA`), which is as far as boats, the ship and the bridge may go. A pier belongs to the building on its
+  block, and pressing a pier, a boat or the ship picks that building.
 - Mountains fold down with the buildings while placing, so they don't hide the blocks behind them.
 - Street lamps are worked out in the shader, not real lights, so a big town costs no more at night.
 - Recipes ask the model for their wall and roof colours (`wall` and `trim` in `paper-kit.ts`), which is where paint replaces
@@ -605,7 +616,9 @@ are eased between ticks. A test runs a full six-district city and checks that th
   them. They come round less often on a device that can't keep up.
 - People, trees and the Rainbow Cow are flat, so the camera can only turn and tilt so far. She is drawn from the side, the front and
   behind, shows whichever suits the way she is heading, and turns over like a page in between. Her side is the same drawing as the logo (`Cow.tsx`).
-- Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
+- Where a train, plane or ship is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved. Fishing boats
+  follow one fixed route, as far as the next catch has got (`boatsAt`). Called in early, they still go round by it, because a straight line home would
+  cut through the pier. A test checks that they miss it and each other.
   Planes come and go over the street, to stay clear of the buildings next door.
 
 **An app of its own.** The web version can be installed, and plays with no connection after the first visit.
@@ -626,6 +639,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
 - A new optional field needs no version change. Anything else needs a new version and a migration in `game.ts`. Old
   saves must keep working.
 - A migration must not take anything from the player, flood them with cards (blueprints they missed out on are fine), or undo choices they made.
+- Version 15 added tinned fish. The coast itself needed no migration, because it lies outside the map.
 - Towns from before there were lakes and mountains only get them in districts they haven't bought, so they lose no land.
 - When a save from another version is loaded, the original is kept as a backup.
 - To enlarge the map, change `WORLD` and add to `DISTRICTS`, then move old towns' owned blocks as the version 4
@@ -695,9 +709,14 @@ Settled with Luke. Ask before going against one.
 | Does every building come from the tree? | Every one we wrote. Two-in-one places sit outside it, and only come from residents. |
 | How does the game start? | On a title screen, like a console game, with a town playing behind it. Up to three towns, a seed for anyone who wants one, and save files to take away or bring in. |
 | Names from the older modtown project? | Not brought over. Other ideas from it were. |
+| Will there be more than one town in a world? | Yes, on islands, which cost a lot. See [Islands](#islands). Nothing in one town reaches another: each needs its own fire station, trucks and so on. |
+| Where do an island's native crops and materials grow? | Only there. They can be shipped, sold and used anywhere. Otherwise there would be no reason to keep farming an island after buying it. |
+| Which island comes first? | A tropical one. It tries out climate, a native crop, shipping and tourism together. |
+| How do people get to an island? | A bridge where the town gate was on the first one, so that older towns keep working. The others get a dock. |
+| What do islands share? | Money, level, blueprints and perks. People, trucks, rating and visitors belong to one island. |
+| What does a save slot hold? | A whole world, with all its islands. There are still three. |
 
-**Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, an overworld of
-several towns (the three saved towns know nothing of each other), and the game's name: whether Farmhand: Sprawling Acres stays, or it goes back to
+**Still open. Don't decide these alone:** what else compost is for, paying to recruit residents, and the game's name: whether Farmhand: Sprawling Acres stays, or it goes back to
 ModTown, or becomes Clodtown like its repository.
 
 ## Known limits
@@ -719,6 +738,38 @@ In this order, agreed with Luke:
 4. **New places.** Done: public pool, skate park, putt-putt, bakery, record store, go-karts, golf, zoo, statues, a monument,
    solar and wind farms, water works. Outdoor attractions close in winter. Since then: juice, salad and pizza shops, a cat
    cafe, and oranges, avocados, bananas, peaches, almonds, maple syrup and olives for tree farms. More can be added a few at a time.
+
+5. **Islands.** Next. See below.
+
+### Islands
+Agreed with Luke as a direction. The coast is built, and the rest isn't.
+
+The player will be able to buy islands, each with a town of its own. They are very expensive, which
+also gives rich towns something to spend on. Small ones have no districts. A world view shows them all, and picking one opens it to watch
+and change, as the game works today. Only that one is drawn, but the rules run for all of them.
+
+**In this order:**
+1. **The coast.** Done: water around the map, a bridge, fishing docks, a cannery and a cruise terminal. See [Land and roads](#land-and-roads). Prices
+   and catches come from bot towns, and are waiting for Luke's playtesting.
+2. **Groundwork.** Map size, districts and the gate are fixed for the whole game today (`WORLD`, `DISTRICTS`, `GATE`), and each island needs its
+   own. Saves have to move to IndexedDB, because a browser keeps only about 5 MB the way they are kept now.
+3. **The tropical island,** with the world view and cargo ships. Luke playtests it before there are more.
+4. **More islands,** mining, and a choice of map for a new game.
+
+**Each island has a character:** a climate, something native, something only it can have, and something it has to ship in.
+- **A climate** is mostly different odds for the weather. Crops already react to sun, rain, snow and night. The tropics have no winter.
+- **Crops the player already has** can still be grown at home, so nobody loses anything.
+- **Ideas so far:** tropical (coconuts, pineapples, a beach resort), northern (cranberries, crab, a ski lodge), desert (dates, salt, solar),
+  volcanic (copper, gems, hot springs), a windy rock (oysters, pearls, a lighthouse).
+- **Mines** would stand beside mountains, which is another reason not to flatten them, and never run out. Everything mined needs a use, such as a jeweller.
+
+**Maps for a new game:** one big town with a few small islands offshore, a few continents, or many small islands. The first island always needs room
+for what the guide asks for.
+
+**Much larger worlds** are something Luke wants later. Speed is what limits them: with no drawing at all, a full six-district town took about 2 to 3 ms
+a tick on Luke's computer, so two can't keep up with top speed at night, while one of 60 buildings took under half a millisecond. Until
+that changes, keep the land in a world close to what one full map has now. To leave the way open, islands should share as little as possible and
+deal with each other only through shipments and whatever they share, so that those not on the screen could run in the background (web workers).
 
 **Buses and the subway:** done, see [Buses and the subway](#buses-and-the-subway). Prices, fares and how picky people are
 come from bot towns, and are waiting for Luke's playtesting.

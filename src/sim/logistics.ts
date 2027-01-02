@@ -35,7 +35,7 @@ export const stopSale = (s: GameState, g: Good) => { s.jobs = s.jobs.filter((j) 
 
 /** What a structure sends away. */
 export function outputOf(x: Structure): Good | null {
-  return x.farm ? x.farm.crop : defOf(x).recipe?.out ?? defOf(x).haul ?? null;
+  return x.farm ? x.farm.crop : defOf(x).recipe?.out ?? defOf(x).boats?.good ?? defOf(x).haul ?? null;
 }
 /** What a structure wants delivered. Shops also want whatever goes into the inventions they sell. */
 export function inputsOf(s: GameState, x: Structure): Good[] {

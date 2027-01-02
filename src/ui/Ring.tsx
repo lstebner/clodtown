@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import {
   CAMPAIGNS, COMBOS, CROPS, DAY, GOODS, LEVEL_PRICE, LEVEL_RENT, LEVEL_SIZE, MAX_LEVEL, PAINTS,
   addressOf, appealAt, auraOf, bedsAt, bedsOf, bookedAt, campOptions, campaignCost, clockText, comboOf, defOf, index, isBuilt, isCamp, isDepot, isTop, isUsable, lineWait, maxJobs, nextFair, priceAt, refundOf, rentOf, repairCost, ridersOf, roomRate, roomsOf, salvage, specialtyOf, statusOf, timesOf, topLevel, upgradeNews, upgradeQuote, upgradeTime,
-  type Good, type Structure,
+  type Good, type LineKind, type Structure,
 } from '../sim';
 import { PAINT, paintable, shirt } from './theme';
 import { GoodPic } from './goods';
@@ -71,7 +71,7 @@ function Grow({ x }: { x: Structure }) {
   return <>
     <h3>What level {x.level + 1} adds</h3>
     <ul class="gains">
-      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${d.only ? 'flight' : 'train'}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
+      <li>{d.beds ? `${bedsAt(x, x.level + 1)} beds instead of ${bedsOf(x)}` : d.crops ? 'Bigger harvests and a bigger barn' : d.boats ? 'Another boat, and bigger catches' : d.recipe ? 'Faster work and more storage' : d.rooms ? `${roomsOf({ ...x, level: x.level + 1 })} rooms instead of ${roomsOf(x)}` : d.campaigns ? 'Bigger campaigns' : d.line ? `More people on every ${LINES[d.line.by].one}` : d.venue ? 'Room for more guests' : d.power ? `${x.level === 1 ? 'Half' : 'A third'} as much power again` : d.water ? `Clean water for ${Math.round(d.water * LEVEL_SIZE[x.level])} residents` : d.landmark ? `${Math.round((d.landmark[x.level] - 1) * 100)}% more visitors, instead of ${Math.round((d.landmark[x.level - 1] - 1) * 100)}%` : d.auraUp ? `Looks +${auraOf({ ...x, level: x.level + 1 })} instead of +${auraOf(x)}` : 'More capacity'}</li>
       {d.beds ? x.level < MAX_LEVEL && <li>{Math.round(LEVEL_RENT * 100)}% more rent</li> : d.venue && !d.venue.free ? <li>Prices up {Math.round(LEVEL_PRICE * 100)}%</li> : d.venue ? <li>Happier guests</li> : d.rooms ? <li>Rooms cost {Math.round(LEVEL_PRICE * 100)}% more a night</li> : null}
       {x.level + 1 === MAX_LEVEL ? <li><b>{special.name}.</b> {special.text}</li> : x.level < MAX_LEVEL && <li>Level {MAX_LEVEL} then adds <b>{special.name.toLowerCase()}</b></li>}
     </ul>
@@ -92,6 +92,7 @@ function Paints({ x }: { x: Structure }) {
     {same > 0 ? <button onClick={() => send({ type: 'paintAll', id: x.id })}>{same === 1 ? `Paint the other ${defOf(x).name} to match` : `Paint the other ${same} of this type to match`}</button> : <p class="hint">Paint's on the house. Go wild!</p>}
   </>;
 }
+const LINES: Record<LineKind, { one: string; many: string }> = { train: { one: 'train', many: 'Trains' }, plane: { one: 'flight', many: 'Flights' }, ship: { one: 'ship', many: 'Ships' } };
 /** What becomes of anything stored in a place about to be demolished. */
 function goodsNews(x: Structure) {
   const { moved, lost } = salvage(st(), x);
@@ -124,7 +125,7 @@ function Look({ x }: { x: Structure }) {
     {homes.length > 0 && <div class="tokens">{homes.map((p) => <Token key={p.id} p={p} small />)}</div>}
     {stock.length > 0 && <div class="goods" aria-label="In stock">{stock.map(([g, n]) => <span key={g}><GoodPic of={g} size={22} />{Math.floor(n)} {GOODS[g].name}</span>)}</div>}
     {fair && <p><b>{fair.days ? `Next: ${fair.fair.name}.` : `${fair.fair.name}.`}</b> {fair.fair.text}</p>}
-    {isBuilt(x) && d.line && <Section title={d.only ? 'Flights' : 'Trains'}>
+    {isBuilt(x) && d.line && <Section title={LINES[d.line.by].many}>
       {timesOf(x).map((t) => <Row key={t} label={clockText(t)}>{lineWait(s, x) ? 'Not running' : `about ${plural(ridersOf(s, x), 'visitor')}`}</Row>)}
     </Section>}
     {isBuilt(x) && isTop(x) && <p><b>{special.name}.</b> {special.text}</p>}

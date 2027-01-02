@@ -52,6 +52,7 @@ function Town() {
       <Row label="By road">{Math.round(expectedVisitors(s))}</Row>
       {v.trains > 0 && <Row label="By train">{v.trains}</Row>}
       {v.flights > 0 && <Row label="By plane">{v.flights}</Row>}
+      {v.ships > 0 && <Row label="By ship">{v.ships}</Row>}
       {v.rooms > 0 && <Row label="Hotel rooms taken">{v.booked} of {v.rooms}</Row>}
       {v.ads.map((c) => <Row key={c.id} label={c.name}>+{Math.round((c.draw - 1) * 100)}%</Row>)}
       {classicPull(s) > 1 && <Row label="Town classics">+{Math.round((classicPull(s) - 1) * 100)}%</Row>}

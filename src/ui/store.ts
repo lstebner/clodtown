@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { cameBackTo, comeBackTo, fillAgain, openBeside } from './app';
 import { deckOf, openDecks, wanted, type DeckId } from './decks';
 import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
-import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
+import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, siteWait, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
 
 /** Screens that open over the map while the town carries on behind them. */
 export type Board = 'town' | 'people' | 'trade' | 'bank';
@@ -127,6 +127,8 @@ export function pickLot(c: number, r: number) {
   const s = ui.game.state;
   if (!s.owned[cell(c, r)]) return set({ selection: { kind: 'lot', c, r }, placing: null });
   if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, ...(ui.hand ? { hand: ui.hand, raised: ui.raised } : deal()) });
+  const wrong = siteWait(ui.placing, c, r);
+  if (wrong) return toast(wrong, 'bad');
   // A finger is easy to misplace, so the first tap only marks the block.
   if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
   if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });

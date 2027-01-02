@@ -5,14 +5,14 @@ export * from './data';
 export * from './flavours';
 export { HALVES } from './mixes';
 export { aName, classicPull, inStock, ingredientsOf, inventions, isCreative, isFan, quality, specialsAt, theName } from './ideas';
-export { Game, createState, buildWait, quote, landCost, clearCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
+export { Game, createState, buildWait, siteWait, quote, landCost, clearCost, canBuyLand, districtCost, districtState, districtWait, upgradeQuote, campOptions, refundOf, refundShare, type Quote } from './game';
 export { seedFrom } from './seed';
 export { ACHIEVEMENT, ACHIEVEMENTS, FEAT_GROUPS, feats, featsWon, hasFeat, type Achievement, type Feat, type FeatGroup } from './achievements';
 export { statusOf, upgradeNews, activityOf, vehicleText, type Status, type Tone } from './status';
 export { landmarkDraw, powerPay, powerShare, waterOf, waterSupply } from './utilities';
 export { happinessTarget, priceAt, comboOf, lakeActivity, wageOf, homesAndJobs, expectedVisitors } from './people';
 export { salvage, exportPrice, saleQuote, saleLeft, outputOf, lumberGap, upgradeTime, lumberPrice, lumberRoom } from './logistics';
-export { buildSpeed, crews, repairCost } from './production';
+export { buildSpeed, crews, repairCost, stormBound } from './production';
 export { canBorrow, creditGain, creditLimit, interestDue, interestOn, interestRate, isBehind, owed } from './bank';
 export { levelProgress, xpFor, xpOf, xpParts } from './level';
 export { isKnown, mysteries, nearestPlan, openPlans, plansLeft, plansToChoose, planState, planTitle, planWait, type Mystery } from './plans';
@@ -21,7 +21,7 @@ export { cornerName, crowds, footfall, headway, inService, joinPrice, legTrip, l
 export { cashText, notables, type Notable } from './cards';
 export { ratingParts, activeGoals, metric, startEvent, offerOrder, milestoneAt } from './town';
 export {
-  addressOf, rainbowNow, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, isBuilt, isShut, isUsable, isDaytime, along,
+  addressOf, rainbowNow, avenueName, clockText, streetName, sunOf, appealAt, auraOf, bedsAt, bedsOf, rentOf, topLevel, isTop, calendar, cell, cellPos, districtAt, isDepot, isOpen, isDeveloped, hasStreet, hasAvenue, roadOpen, townBounds, clamp, dayOf, defOf, doorOf, index, inMap, isBuilt, isShut, onCoast, seaward, isUsable, isDaytime, along,
   daysToSpring, offSeason, maxJobs, mod, modText, modWith, perkTotals, trucksOf, minuteOf, neighbours, seasonOf, stockTotal, storageOf,
 } from './util';
 export { viewAt, wildAt } from './wild';

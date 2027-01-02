@@ -1,7 +1,7 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, guideShows, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
+import { WORLD, cornerName, crowds, siteWait, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, guideShows, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
 import { busyness, districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, Lens, PaperScene } from './paper-scene';
@@ -143,6 +143,7 @@ function Tags({ hover }: { hover: Hit }) {
   s.owned.forEach((own, i) => {
     const { c, r } = cellPos(i);
     if (!seen(c, r) || !isOpen(s, c, r) || index(s).grid.has(i) || (!own && !canBuyLand(s, c, r) && !wildAt(s, c, r))) return;
+    if (own && ui.placing && siteWait(ui.placing, c, r)) return;
     const wild = wildAt(s, c, r), looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (!ui.placing ? 'Build here' : extras ? `looks ${looks > 0 ? '+' : ''}${looks}` : '+') : `$${(wild ? clearCost(s, c, r) : landCost(s)).toLocaleString('en-US')}`;
     out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : land && !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : 0.3, (r + 0.5) * PITCH + 1])}
       aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `${wild?.name ?? 'Forest'} at ${addressOf(s, { c, r })}, ${text} to ${wild ? 'clear' : 'develop'}`} onClick={() => pickLot(c, r)}>{wild && <b>{wild.name}</b>}<span>{text}</span></button>);

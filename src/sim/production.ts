@@ -76,6 +76,21 @@ function updateFactory(s: GameState, x: Structure) {
   x.stock[r.out] = (x.stock[r.out] ?? 0) + r.outQty;
 }
 
+/** Boats tied up because of the weather. */
+export const stormBound = (s: GameState, x: Structure) => s.weather === 'storm' && !isTop(x);
+/** Too little room left at a dock for another catch. */
+export const dockFull = (x: Structure) => { const b = defOf(x).boats!; return storageOf(x) - (x.stock[b.good] ?? 0) < b.min * yieldScale(x) * 0.5; };
+function updateDock(s: GameState, x: Structure, emit: Emit) {
+  const b = defOf(x).boats!;
+  if (stormBound(s, x)) return;
+  x.progress = Math.min(100, x.progress + (labour(s, x) / b.work) * 100);
+  // A full boat waits beside a full dock rather than throw anything back.
+  if (x.progress < 100 || dockFull(x)) return;
+  const n = Math.min(storageOf(x) - (x.stock[b.good] ?? 0), Math.round(randInt(s, b.min, b.max) * yieldScale(x)));
+  x.progress = 0; x.stock[b.good] = (x.stock[b.good] ?? 0) + n;
+  emit({ type: 'pop', at: doorOf(x), text: `+${n} ${GOODS[b.good].name}` });
+}
+
 export const repairCost = (x: Structure) => Math.round(defOf(x).cost * (REPAIR + REPAIR_STEP * (x.level - 1)));
 
 export function buildSpeed(s: GameState): number {
@@ -145,6 +160,7 @@ export function updateStructures(s: GameState, emit: Emit) {
     if (!isUsable(x)) continue;
     if (x.farm) updateFarm(s, x, emit);
     else if (defOf(x).recipe) updateFactory(s, x);
+    else if (defOf(x).boats) updateDock(s, x, emit);
     sellPower(s, x);
     if (s.unlocked.includes('dump') && defOf(x).beds && s.time % 60 === 0) x.trash = clamp(x.trash + 0.6 * mod(s, 'litter'), 0, 100);
     if (!s.unlocked.includes('dump')) x.trash = Math.min(x.trash, 40);

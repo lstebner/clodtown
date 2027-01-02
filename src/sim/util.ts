@@ -52,6 +52,13 @@ export const isDaytime = (t: number) => { const sun = sunOf(t), m = minuteOf(t);
 export const cell = (c: number, r: number) => (r - WORLD.r0) * WORLD.cols + c - WORLD.c0;
 export const cellPos = (i: number) => ({ c: (i % WORLD.cols) + WORLD.c0, r: Math.floor(i / WORLD.cols) + WORLD.r0 });
 export const inMap = (c: number, r: number) => c >= WORLD.c0 && r >= WORLD.r0 && c < WORLD.c0 + WORLD.cols && r < WORLD.r0 + WORLD.rows;
+/** Which way the sea is from a block on the coast, as a step of one block, or null inland. A corner looks south first, then west. */
+export function seaward(c: number, r: number): { c: number; r: number } | null {
+  if (!inMap(c, r)) return null;
+  const { c0, r0, cols, rows } = WORLD;
+  return r === r0 + rows - 1 ? { c: 0, r: 1 } : c === c0 ? { c: -1, r: 0 } : c === c0 + cols - 1 ? { c: 1, r: 0 } : r === r0 ? { c: 0, r: -1 } : null;
+}
+export const onCoast = (c: number, r: number) => !!seaward(c, r);
 export const districtAt = (c: number, r: number) => DISTRICTS.find((d) => d.dc === Math.floor(c / COLS) && d.dr === Math.floor(r / ROWS));
 /** Whether the town has the rights to a block, developed or not. */
 export const isOpen = (s: GameState, c: number, r: number) => inMap(c, r) && s.districts.includes(districtAt(c, r)?.id ?? '');

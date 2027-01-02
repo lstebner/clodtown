@@ -1,5 +1,5 @@
 import { CAMPAIGN_TOWN, DAY, DAYS_PER_MONTH, GATE, LEVEL_PRICE, LEVEL_SIZE, MAX_VISITORS, VISITORS_PER_DISTRICT, COMBO_BONUS } from './config';
-import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type StructureDef } from './data';
+import { CAMPAIGN, CAMPAIGNS, FAIRS, STRUCTURES, type CampaignDef, type LineKind, type StructureDef } from './data';
 import { comboOf, makePerson } from './people';
 import { landmarkDraw } from './utilities';
 import type { Emit, GameState, Person, Point, Structure, Tag } from './types';
@@ -75,8 +75,8 @@ export function wishable(s: GameState): Tag[] {
   const winter = seasonOf(s.time) === 'winter', ok = (d: StructureDef) => !d.fair && (!d.outdoor || !winter || index(s).venues.some((x) => x.def === d.id && isUsable(x) && !offSeason(s, x)));
   return [...new Set(s.unlocked.map((d) => STRUCTURES[d]).filter((d) => d.venue && ok(d)).flatMap((d) => tagsOf(d.venue!)))];
 }
-/** Someone new in town, swayed by whatever advertising, fairs and hotels there are. */
-export function newVisitor(s: GameState, wallet = 1): Person {
+/** Someone new in town, swayed by whatever advertising, fairs and hotels there are. Those with a cabin `aboard` a ship never want a room. */
+export function newVisitor(s: GameState, wallet = 1, aboard = false): Person {
   const p = makePerson(s, 'visitor'), ads = campaignsOn(s);
   p.wallet = Math.round(p.wallet * ads.reduce((n, c) => n * (c.wallet ?? 1), wallet));
   for (const c of ads) if (c.wants && rand(s) < 0.5) {
@@ -85,7 +85,7 @@ export function newVisitor(s: GameState, wallet = 1): Person {
     if (tags.length) { const t = pick(s, tags); p.wants = [t, ...p.wants.filter((q) => q !== t)]; }
   }
   if (fairHere(s) && rand(s) < 0.5) p.wants.unshift('fair');
-  if (now(s).inns.length && rand(s) < 0.5) {
+  if (!aboard && now(s).inns.length && rand(s) < 0.5) {
     p.nights = randInt(s, 1, 2);
     p.wallet += Math.round(p.nights * randInt(s, 45, 95) * mod(s, 'wallet') * wallet);
   }
@@ -146,14 +146,15 @@ export function wakeGuest(s: GameState, p: Person) {
   think(s, p, pick(s, [`Slept like a log at ${x.name}.`, `Breakfast at ${x.name}, then out again.`, 'Another day here! What next?']), 'good');
 }
 
-// ---- trains and planes
+// ---- trains, planes and ships
 /** When they come in, in minutes of the day. The top level adds the last one. */
 export const timesOf = (x: Structure) => { const t = defOf(x).line!.times; return isTop(x) ? t : t.slice(0, -1); };
+const STORM: Record<LineKind, string | null> = { train: null, plane: 'Flights are grounded by the storm.', ship: 'Too rough for the ship. It will wait out the storm at sea.' };
 /** Why nothing is coming in, or null if it is running. */
 export function lineWait(s: GameState, x: Structure): string | null {
   if (!isUsable(x)) return 'Closed for now.';
   if (!staffed(s, x)) return 'It needs staff before anything can stop here.';
-  return defOf(x).only && s.weather === 'storm' ? 'Flights are grounded by the storm.' : null;
+  return s.weather === 'storm' ? STORM[defOf(x).line!.by] : null;
 }
 /** Visitors on each arrival. Short of staff, it can't handle as many. */
 export const ridersOf = (s: GameState, x: Structure) => Math.round(defOf(x).line!.people * (0.4 + 0.6 * Math.min(1, (index(s).staff.get(x.id)?.length ?? 0) / defOf(x).jobs)) * sizeOf(x) * (0.5 + s.rating / 100) * mod(s, 'arrivals') * pull(s));
@@ -167,7 +168,7 @@ export function updateTravel(s: GameState, emit: Emit) {
     if (!line || !timesOf(x).includes(m) || lineWait(s, x)) continue;
     const n = Math.min(ridersOf(s, x), visitorLimit(s) - visitorsNow(s));
     for (let i = 0; i < n; i++) {
-      const p = newVisitor(s, line.wallet);
+      const p = newVisitor(s, line.wallet, line.by === 'ship');
       p.via = x.id; p.pos = doorOf(x); p.until = s.time + 1 + i;
     }
     if (n <= 0) continue;
@@ -197,7 +198,7 @@ export function announceSeason(s: GameState) {
 }
 /** Where visitors come from, for the noticeboard. Per day, if today stays as it is. */
 export function visitorNews(s: GameState) {
-  const by = (def: string) => index(s).structures.reduce((n, x) => n + (x.def === def && !lineWait(s, x) ? ridersOf(s, x) * timesOf(x).length : 0), 0);
+  const by = (kind: LineKind) => index(s).structures.reduce((n, x) => n + (defOf(x).line?.by === kind && !lineWait(s, x) ? ridersOf(s, x) * timesOf(x).length : 0), 0);
   const { inns } = now(s);
-  return { trains: by('station'), flights: by('airport'), now: visitorsNow(s), limit: visitorLimit(s), rooms: inns.reduce((n, x) => n + roomsOf(x), 0), booked: inns.reduce((n, x) => n + bookedAt(s, x), 0), ads: campaignsOn(s), fair: fairHere(s) };
+  return { trains: by('train'), flights: by('plane'), ships: by('ship'), now: visitorsNow(s), limit: visitorLimit(s), rooms: inns.reduce((n, x) => n + roomsOf(x), 0), booked: inns.reduce((n, x) => n + bookedAt(s, x), 0), ads: campaignsOn(s), fair: fairHere(s) };
 }

@@ -138,6 +138,15 @@ const RECIPES: Record<string, Recipe> = {
     if (lv > 1) for (const x of [-1.5, 1.5]) m.cyl(x, Y + h + 0.7, -0.1, 0.12, 0.5, 0.35, '#fff2c4', { glow: lv > 2 ? 1 : 0.4, seg: 8 });
     if (lv > 2) m.cut('star', 0, Y + h + 1.3, -0.1, 0.8);
   },
+  dock(m, lv) {
+    m.walls(-0.9, Y, -1.1, 3.8, 2, 3, C.teal).gable(-0.9, Y + 2, -1.1, 4.2, 1.3, 3.4, C.teal, C.navy, true).door(-1.9, Y, 0.4, C.navy, 1.3, 1.5).win(-0.1, Y + 1.15, 0.4, 0.95, 0.8, 0, { lit: true }).sign('dock', -0.9, Y + 1.95, 0.62, 0.9, { most: 3 });
+    m.cut('fish', -0.9, Y + 3.35, -0.2, 0.9 + lv * 0.2);
+    // Nets hung up to dry.
+    for (const x of [1.45, 2.9]) m.box(x, Y, -1.9, 0.1, 1.9, 0.1, C.wood); m.box(2.17, Y + 1.8, -1.9, 1.6, 0.09, 0.09, C.wood); for (let i = 0; i < 5; i++) m.box(1.62 + i * 0.28, Y + 0.45, -1.88, 0.05, 1.35, 0.04, '#d9cba6', { plain: true }).box(2.17, Y + 0.5 + i * 0.28, -1.88, 1.35, 0.05, 0.04, '#d9cba6', { plain: true });
+    crates(m, 1.5, -0.5, 1 + lv); for (let i = 0; i < 1 + lv; i++) m.box(1.5 + (i % 2) * 0.95, Y + (i > 1 ? 0.42 : 0), 1.5, 0.82, 0.38, 0.62, C.white).box(1.5 + (i % 2) * 0.95, Y + 0.36 + (i > 1 ? 0.42 : 0), 1.5, 0.66, 0.06, 0.46, '#8fb9cc', { plain: true });
+    for (const [i, x] of [-2.5, -2, -1.5].entries()) m.ball(x, Y + 0.26, 1.7 + (i % 2) * 0.3, 0.27, pick(i, C.red, C.white, C.orange)); m.cyl(-0.4, Y, 2, 0.42, 0.42, 0.16, C.kraft, { seg: 12 }).cyl(-0.4, Y + 0.16, 2, 0.32, 0.32, 0.12, '#b98f5c', { seg: 12 });
+    if (lv > 1) m.box(-3, Y, -2.7, 0.1, 4.2 + lv * 0.5, 0.1, C.white).shape([[0, 0], [1, -0.3], [0, -0.6]], -2.95, Y + 4.1 + lv * 0.5, -2.7, 0.05, C.red);
+  },
   vineyard(m, lv) { m.walls(-1.5, Y, -2.2, 2.6, 1.6, 1.6, C.cream).gable(-1.5, Y + 1.6, -2.2, 3, 0.8, 2, C.cream, C.brick, true).door(-1.5, Y, -1.4, C.plum, 0.7, 1.15).win(-2.4, Y + 0.95, -1.4, 0.5, 0.6).win(-0.6, Y + 0.95, -1.4, 0.5, 0.6); for (let i = 0; i < lv + 1; i++) m.cyl(0.7 + i * 0.65, Y, -2.2, 0.27, 0.27, 0.75, C.wood, { seg: 10 }); for (let i = 1; i < lv; i++) m.cut('tree', -2.9 + i * 0.1, Y, -2.6, 2 + i); },
 
   // ---- factories
@@ -145,6 +154,12 @@ const RECIPES: Record<string, Recipe> = {
   leather(m, lv) { works(m, 'leather', C.peach, '#9c6a48', lv); for (const x of [1, 2.2]) m.box(x, Y, 2.3, 0.08, 1.3, 0.08, C.dark).box(x + 0.3, Y + 0.35, 2.3, 0.75, 0.85, 0.05, '#9c6a48'); },
   compost(m, lv) { works(m, 'compost', C.sage, '#7d8a5a', lv, { stacks: 0 }); for (let i = 0; i < 2 + lv; i++) m.cyl(0.5 + (i % 3) * 1, Y, 2 + (i > 2 ? 0.7 : 0), 0.05, 0.65, 0.75, '#7a5a40', { seg: 7 }); },
   textile(m, lv) { works(m, 'textile', C.brick, C.slate, lv); bunting(m, 1.9, 2.4, 5); for (const x of [-2.6, 2.6]) m.box(x, Y, 2.4, 0.1, 1.9, 0.1, C.white); },
+  cannery(m, lv) {
+    works(m, 'cannery', C.glass, C.teal, lv);
+    // A tin as big as a shed, so nobody has to ask what they make.
+    m.cyl(-1.7, Y, 2.15, 0.62, 0.62, 1.15, C.metal, { seg: 16 }).cyl(-1.7, Y + 0.22, 2.15, 0.65, 0.65, 0.7, C.red, { seg: 16 }).cyl(-1.7, Y + 1.15, 2.15, 0.56, 0.56, 0.06, '#e3eaee', { seg: 16 }).cut('fish', -1.7, Y + 0.33, 2.84, 0.5);
+    for (let i = 0; i < 3 + lv; i++) m.cyl(0.9 + (i % 3) * 0.72 + (i > 2 ? 0.36 : 0), Y + (i > 2 ? 0.42 : 0), 2.25, 0.3, 0.3, 0.42, pick(i, C.metal, C.yellow, C.red), { seg: 12 });
+  },
   winery(m, lv) { m.walls(-0.4, Y, -0.9, 4.8, 2.6, 3.8, C.cream).gable(-0.4, Y + 2.6, -0.9, 5.3, 1.5, 4.2, C.cream, C.plum, true).door(-0.4, Y, 1, C.plum, 1.3, 1.6).sign('winery', -0.4, Y + 1.75, 1.12, 0.8, { most: 3 }); for (const x of [-2.1, 1.3]) m.win(x, Y + 1.2, 1, 0.8, 1); for (let i = 0; i < lv + 1; i++) m.cyl(2.5, Y, -2.3 + i * 1.15, 0.5, 0.5, 2.4, C.metal).dome(2.5, Y + 2.4, -2.3 + i * 1.15, 0.5, C.metal, 0.6); for (let i = 0; i < 3; i++) m.cyl(-2.4 + i * 0.75, Y, 2.3, 0.3, 0.3, 0.8, C.wood, { seg: 10 }); },
 
   // ---- food and shops
@@ -432,6 +447,18 @@ const RECIPES: Record<string, Recipe> = {
     m.walls(-1.6, Y, 0.95, 2.9, 1.8, 1.9, C.brick).gable(-1.6, Y + 1.8, 0.95, 3.3, 1, 2.3, C.brick, C.slate).door(-1.6, Y, 1.9, C.green, 0.8, 1.3).sign('station', -1.6, Y + 1.5, 2.06, 0.75, { most: 2.6 }); for (const x of [-2.55, -0.65]) m.win(x, Y + 0.95, 1.9, 0.6, 0.8, 0, { lit: true });
     m.walls(0.5, Y, 1, 0.9, 2.7 + lv * 0.4, 0.9, C.brick).gable(0.5, Y + 2.7 + lv * 0.4, 1, 1.2, 0.8, 1.2, C.brick, C.slate).cyl(0.5, Y + 2.2 + lv * 0.4, 1.46, 0.32, 0.32, 0.06, C.white, { rx: HALF, glow: 0.6, seg: 14 });
     m.box(2, Y, 1.4, 1.2, 0.1, 0.4, C.wood).box(2, Y + 0.1, 1.24, 1.2, 0.35, 0.07, C.wood); m.tree(2.7, 2.4, 2.1); if (lv > 2) m.cut('flowers', 1.3, Y, 2.5, 0.7).bulbs(1.4, Y + 1.72, -0.2, 3.2, 8);
+  },
+  // All decks and railings, like something that might cast off at any moment.
+  cruise(m, lv) {
+    const floors = 1 + lv, fh = 1.15;
+    for (let i = 0; i < floors; i++) { const w = 5.8 - i * 0.75, d = 3.6 - i * 0.35, y = Y + i * (fh + 0.12); m.walls(0, y, -0.9, w, fh, d, C.white).box(0, y + fh, -0.9, w + 0.35, 0.12, d + 0.35, m.trim(C.navy)).facade(0, -0.9, w, d, y + 0.62, i ? 5 - Math.min(2, i) : 0, 0.66, 0.56, { lit: true, sides: 3 }); }
+    const top = Y + floors * (fh + 0.12);
+    m.door(0, Y, 0.9, C.navy, 1.5, 1).win(-1.9, Y + 0.62, 0.9, 1.3, 0.62, 0, { lit: true }).win(1.9, Y + 0.62, 0.9, 1.3, 0.62, 0, { lit: true }).sign('cruise', 0, Y + fh - 0.02, 1.12, 0.95, { most: 4 });
+    m.cyl(0.9, top, -1.3, 0.42, 0.52, 1.1, C.red, { seg: 12 }).cyl(0.9, top + 0.72, -1.3, 0.45, 0.46, 0.2, C.white, { seg: 12 }).cyl(0.9, top + 1.1, -1.3, 0.38, 0.42, 0.14, C.dark, { seg: 12 }).box(-1, top, -1, 0.09, 1.9, 0.09, C.white).shape([[0, 0], [1, -0.28], [0, -0.56]], -0.95, top + 1.85, -1, 0.05, C.yellow);
+    // An anchor on the lawn, and a heap of luggage.
+    m.box(-2.1, Y + 0.25, 2.1, 0.16, 1.3, 0.16, C.navy).box(-2.1, Y + 1.2, 2.1, 0.75, 0.14, 0.14, C.navy).ball(-2.1, Y + 1.65, 2.1, 0.17, C.navy).box(-2.45, Y + 0.28, 2.1, 0.75, 0.16, 0.16, C.navy, { rz: -0.55 }).box(-1.75, Y + 0.28, 2.1, 0.75, 0.16, 0.16, C.navy, { rz: 0.55 });
+    for (const [i, [x, h]] of ([[1.2, 0.5], [1.75, 0.7], [2.3, 0.42]] as const).entries()) m.box(x, Y, 2.1, 0.46, h, 0.3, pick(i, C.red, C.teal, C.yellow)).box(x, Y + h, 2.1, 0.2, 0.1, 0.06, C.dark, { plain: true });
+    if (lv > 1) bunting(m, top + 0.55, 0.3, 4.2);
   },
   // Planes land from the right along z = 1.9, in front of the terminal where they can be seen.
   airport(m, lv) {

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, BANK, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
+import { ALL_GOODS, BANK, onCoast, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
 import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
@@ -491,10 +491,12 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   s.cash = 1e8; s.level = 40; s.unlocked = STRUCTURE_LIST.map((d) => d.id); s.crops = ALL_GOODS.slice(); s.rev++;
   s.districts = DISTRICTS.map((d) => d.id); s.owned = s.owned.map(() => true); s.rev++;
   // A quarter of the blocks are big housing; the rest cycle through everything else.
-  const rest = STRUCTURE_LIST.filter((d) => !d.beds); let next = 0;
+  const rest = STRUCTURE_LIST.filter((d) => !d.beds), shore: string[] = []; let next = 0;
+  // Whatever needs the sea waits for the next block that has some.
+  const turn = (c: number, r: number): string => { if (onCoast(c, r) && shore.length) return shore.shift()!; const d = rest[next++ % rest.length]; if (!d.coast || onCoast(c, r)) return d.id; shore.push(d.id); return turn(c, r); };
   s.owned.forEach((_, i) => {
     const { c, r } = cellPos(i);
-    g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : rest[next++ % rest.length].id, c, r });
+    g.dispatch({ type: 'build', def: i % 4 === 0 ? (i % 8 ? 'highrise' : 'skyscraper') : turn(c, r), c, r });
   });
   const used = new Set(index(s).structures.map((x) => x.def)); expect(rest.filter((d) => d.id !== 'camp' && !used.has(d.id)).map((d) => d.id)).toEqual([]);
   for (const x of index(s).structures) { x.lumberDue = 0; x.buildLeft = 0; }
@@ -504,7 +506,7 @@ it('runs a full six-district city, with every structure in use, fast enough for 
   for (let k = 0; k < 6; k++) { for (const p of index(s).people) if (p.kind === 'visitor') { p.happiness = 90; g.dispatch({ type: 'invite', person: p.id }); } g.step(300); }
   const t0 = performance.now(); g.step(DAY); const ms = (performance.now() - t0) / DAY;
   console.log(`full city: ${index(s).people.length} people, ${index(s).structures.length} structures, ${ms.toFixed(2)} ms a tick`);
-  // A few blocks stay empty, because there can only be one airport.
+  // A few blocks stay empty, because there can only be one airport and one cruise terminal.
   expect(index(s).structures.length).toBeGreaterThan(345);
   // Top speed at night is 240 ticks a second.
   expect(ms).toBeLessThan(2.5);

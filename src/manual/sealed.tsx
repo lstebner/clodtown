@@ -4,9 +4,9 @@ import type { ComponentChildren } from 'preact';
 import { H, Pic, Seal, Steps, Table, Tip, cap, gameTime, list, money, more, num, word, type PageDef } from './kit';
 import { allBroken, breakAll, sealAll, useSeals, type Known } from './seals';
 
-const S = STRUCTURES, has = (...defs: string[]) => (k: Known) => defs.some((d) => k.defs.has(d));
+export const S = STRUCTURES, has = (...defs: string[]) => (k: Known) => defs.some((d) => k.defs.has(d));
 /** Part of a page, for towns that have found one of `needs`. Breaking the page's own seal opens all of it. */
-function Secret({ page, needs, children }: { page: string; needs: string[]; children: ComponentChildren }) {
+export function Secret({ page, needs, children }: { page: string; needs: string[]; children: ComponentChildren }) {
   const { known, isBroken } = useSeals();
   return isBroken(page) || needs.some((d) => known.defs.has(d) || known.transit.has(d as 'bus')) ? <>{children}</> : <Seal id={page} small>There's more here, for later.</Seal>;
 }
@@ -48,11 +48,19 @@ const Arrivals = () => <>
     <H>Planes</H>
     <div class="aside"><Pic def="airport" /><p>About {S.airport.line!.people} people a flight, at {clock(S.airport.line!.times.slice(0, -1))}, each with <b>{S.airport.line!.wallet} times</b> as much to spend. Nothing flies in a storm. A town can only have one.</p></div>
   </Secret>
-  <Secret page="arrivals" needs={['station', 'airport']}><p>More people come this way when your rating is high, and when there's plenty of staff to meet them.</p></Secret>
-  <Secret page="arrivals" needs={['fairground']}>
-    <H>Fairs</H>
+  <Secret page="arrivals" needs={['cruise']}>
+    <H>Ships</H>
+    <div class="aside"><Pic def="cruise" /><p>One ship a day, at {clock(S.cruise.line!.times.slice(0, -1))}, with about {S.cruise.line!.people} people and {S.cruise.line!.wallet} times as much to spend. They sleep on board, so they won't want a hotel. It stays out at sea in a storm. A town can only have one.</p></div>
+  </Secret>
+  <Secret page="arrivals" needs={['station', 'airport', 'cruise']}><p>More people come this way when your rating is high, and when there's plenty of staff to meet them.</p></Secret>
+</>;
+const Fairs = () => <>
+  <Secret page="fairs" needs={['fairground']}>
     <p>The {S.fairground.name} is an empty field, until the middle month of each season. Then a fair comes for {DAYS_PER_MONTH} days. It needs no staff, and closes for storms.</p>
     <Table cls="small wide" head={['Fair', 'Season', 'Ticket', 'Visitors to town']} rows={(['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [FAIRS[q].name, cap(q), money(FAIRS[q].price), `+${more(FAIRS[q].draw)}`])} />
+    <Table cls="small" rows={(['spring', 'summer', 'autumn', 'winter'] as const).map((q) => [FAIRS[q].name, FAIRS[q].text])} />
+    <H>Getting ready</H>
+    <ul class="dots"><li>Half of everyone who comes that month has the fair at the top of their list.</li><li>A busier town eats more, so fill the shelves before it opens.</li><li>It's the best month of the season to have a hotel.</li></ul>
   </Secret>
 </>;
 
@@ -149,7 +157,8 @@ const Pairs = () => <>
 export const SEALED: PageDef[] = [
   { id: 'sealed', part: 'sealed', title: 'The sealed section', body: Stop },
   { id: 'stay', part: 'sealed', title: 'Hotels and adverts', body: Stay, when: has('motel', 'hotel', 'agency') },
-  { id: 'arrivals', part: 'sealed', title: 'Trains, planes and fairs', body: Arrivals, when: has('station', 'airport', 'fairground') },
+  { id: 'arrivals', part: 'sealed', title: 'Trains, planes and ships', body: Arrivals, when: has('station', 'airport', 'cruise') },
+  { id: 'fairs', part: 'sealed', title: 'Fairs', body: Fairs, when: has('fairground') },
   { id: 'lines', part: 'sealed', title: 'Buses and the subway', body: Lines, when: (k) => k.transit.size > 0 },
   { id: 'riders', part: 'sealed', title: 'Running a line', body: Riders, when: (k) => k.transit.size > 0 },
   { id: 'power', part: 'sealed', title: 'Useful extras', body: Power, when: has('solar', 'wind', 'water', 'pool', 'statue', 'monument') },

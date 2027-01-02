@@ -1,5 +1,5 @@
 /** Everything about how things look that isn't CSS. Change freely: no game rules live here. */
-import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, lineWait, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
+import { activeGoals, COLS, DISTRICTS, ROWS, avenueName, clamp, defOf, districtCost, districtState, districtWait, hasAvenue, hasStreet, index, isUsable, lineWait, seaward, stormBound, timesOf, minuteOf, streetName, sunOf, partsOf, STRUCTURES, type Point, type TransitKind, type Category, type Paint, type PaintPart, type GameState, type Good, type LandformKind, type LineKind, type SceneKind, type Structure, type Tone, type Weather } from '../sim';
 
 export const CATEGORY: Record<Category, { label: string; color: string }> = {
   housing: { label: 'Housing', color: '#f3bfa6' },
@@ -112,6 +112,21 @@ export const ART: Record<string, string> = {
  |WINE|_|__
  |(O)(O)(O)|
  |_________|`,
+  dock: art`
+     |\   ><>
+  ___|_\__
+ |_FISH__|=
+ ~~||~~||~~`,
+  cannery: art`
+  (~)  ____
+  _||_/TINS\
+ |(=)(=)(=)|
+ |_________|`,
+  cruise: art`
+    __|||_
+  _|o o o|__
+  \_______/
+ ~~~~~~~~~~~`,
   cafe: art`
     ) ) )
   .-------._
@@ -372,7 +387,7 @@ export const FLAMES = ['  ( ) (  )\n (  ) )( )\n )(^)(^^)(\n(^^^)(^^^^)', '  ) (
 
 export const GOOD_COLOR: Record<Good, string> = {
   strawberry: '#e23b50', corn: '#f4cf3d', pumpkin: '#ee7d1a', agave: '#5da58a', apple: '#c8283c', orange: '#ff9f1f', avocado: '#5c7d33', banana: '#f2d22e', peach: '#f79a72', almond: '#c08a55', maple: '#c4621d', olive: '#8a9440', timber: '#8a5a33',
-  mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', clothes: '#4d7fd6',
+  mushroom: '#c9b299', fish: '#7fb4cf', wheat: '#d9b44a', potato: '#a9825a', carrot: '#f08a24', rice: '#e9e4c9', melon: '#6db04a', saffron: '#d9480f', grape: '#7b3f98', coffee: '#6f4326', cocoa: '#4a2a18', wine: '#8e1b3f', wool: '#f3efe6', lumber: '#d59b5b', leather: '#8d4f2c', compost: '#4d3b2c', tins: '#9db4c2', clothes: '#4d7fd6',
 };
 export const SCENE: Record<SceneKind, string> = {
   busker: '♪ \\o/ ♪', cow: '        (__)\n /------(oo)\n/ |    |(..)\n* ||--||', balloon: '  .-"-.\n /|||||\\\n \\|||||/\n  \\|||/\n   [_]',
@@ -425,17 +440,62 @@ export function isLit(s: GameState, x: Structure, tone: Tone) {
   return d.beds ? !!index(s).homes.get(x.id)?.some((p) => p.at === x.id && p.doing !== 'sleep') : tone === 'good' && !x.farm && !d.venue?.free;
 }
 
-/** Where a train or plane is on its way in or out, in tenths of a block from the middle of its station or airport. Null when there is none. */
-export interface LineSpot { kind: 'train' | 'plane'; x: number; y: number; z: number; /** Which way it faces, and how far its nose is up. */ turn: number; pitch: number }
+/** A spot on the water, `out` from the middle of a block on the coast and `side` along the shore, in tenths of a block. `turn` faces out to sea. */
+export function offshore(at: { c: number; r: number }, out: number, side: number) {
+  const w = seaward(at.c, at.r) ?? { c: 0, r: 1 };
+  return { x: w.c * out + w.r * side, z: w.r * out - w.c * side, turn: Math.atan2(w.c, w.r) };
+}
+const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
+/** How far out a dock's pier ends, in a T that is `PIER.wide` across. */
+export const pierEnd = (level: number) => 12.4 + level * 1.2;
+export const PIER = { walk: 1.2, wide: 3.4, deep: 1.3 };
+/** Where each boat ties up, along the shore and out from the end of the pier: at either end of the T, then in front. `past` is where it stops backing out, and `a` its place in the circle where they fish. */
+const MOORINGS = [{ side: 2.6, out: -0.9, past: 2.6, a: -Math.PI / 6 }, { side: -2.6, out: -0.9, past: 2.6, a: (-5 * Math.PI) / 6 }, { side: 0, out: 1.9, past: 4.2, a: Math.PI / 2 }];
+/** How far along its trip a dock's boats should be, from 0 to 1. At both ends they are tied up, which is where they wait when nobody is working or there is a storm. */
+export const boatTrip = (s: GameState, x: Structure) => { const p = x.progress / 100; return index(s).onDuty.get(x.id)?.length && isUsable(x) && !stormBound(s, x) ? p : p < 0.5 ? 0 : 1; };
+/**
+ * Where a dock's boats are at some point of the trip, and which way they point. There is one for each level. They come in bow first and back out
+ * again, and only turn once they are clear of the pier.
+ */
+export function boatsAt(x: Structure, trip: number) {
+  const sea = offshore(x, 1, 0).turn, end = pierEnd(x.level), go = (t: number) => { const k = ease(Math.min(t, 1 - t) / 0.22); return { k, away: clamp((k - 0.35) / 0.65, 0, 1) }; };
+  // How far out and along the shore. Once round, and back where it started, so that they never cross each other.
+  const at = (m: (typeof MOORINGS)[number], t: number) => {
+    const { k, away } = go(t), a = m.a + ease((t - 0.12) / 0.76) * Math.PI * 2, home = end + m.out, past = end + m.past;
+    return { out: home + (past - home) * clamp(k / 0.35, 0, 1) + (23 + Math.sin(a) * 3.2 - past) * away, side: m.side + (Math.cos(a) * 3.2 - m.side) * away };
+  };
+  const { k, away } = go(trip), turned = ease((away - 0.25) / 0.35), lap = Math.PI * 2;
+  return MOORINGS.slice(0, x.level).map((m) => {
+    const q = at(m, trip), a = at(m, trip - 0.002), b = at(m, trip + 0.002);
+    // How far to swing round from pointing at the town. It is half a turn on the way out, always the same way, and hardly any on the way back.
+    const way = Math.atan2(b.side - a.side, b.out - a.out) - Math.PI, swing = trip < 0.5 ? ((way % lap) + lap) % lap : Math.atan2(Math.sin(way), Math.cos(way));
+    return { ...offshore(x, q.out, q.side), turn: sea + Math.PI + swing * turned, out: k > 0 };
+  });
+}
+export const boatSpots = (s: GameState, x: Structure) => boatsAt(x, boatTrip(s, x));
+/** The ship's place beside its pier, and where it turns round. */
+const BERTH = { out: 17, side: -0.35, turn: 25, far: 28 };
+function shipSpot(x: Structure, t: number): LineSpot {
+  const at = (out: number, turn: number, up = 1): LineSpot => { const q = offshore(x, out, BERTH.side); return { kind: 'ship', x: q.x, y: 0, z: q.z, turn: q.turn + turn, pitch: 0, up }; };
+  // It comes in bow first. On its way out it backs off, turns round and sails away.
+  if (t < 0) return at(BERTH.far + (BERTH.out - BERTH.far) * (1 - (t / 60) ** 2), Math.PI, ease((t + 60) / 9));
+  if (t < 240) return at(BERTH.out, Math.PI);
+  const q = (t - 240) / 60;
+  return q < 0.45 ? at(BERTH.out + (BERTH.turn - BERTH.out) * ease(q / 0.45), Math.PI) : at(BERTH.turn + (BERTH.far - BERTH.turn) * ease((q - 0.7) / 0.3), Math.PI * (1 - ease((q - 0.45) / 0.3)), ease((1 - q) / 0.15));
+}
+
+/** Where a train, plane or ship is on its way in or out, in tenths of a block from the middle of the place it stops at. Null when there is none. */
+export interface LineSpot { /** How much of a ship has folded up out of the sea. */ up?: number; kind: LineKind; x: number; y: number; z: number; /** Which way it faces, and how far its nose is up. */ turn: number; pitch: number }
 const RUNWAY = 1.9, STREET = 5;
 /** Planes come and go over the street, clear of the buildings, and swing across to the runway. */
 const lane = (x: number) => { const k = clamp((Math.abs(x - 0.9) - 2.5) / 9, 0, 1); return RUNWAY + (STREET - RUNWAY) * k * k * (3 - 2 * k); };
 const flying = (x: number, y: number, pitch: number): LineSpot => ({ kind: 'plane', x, y: 0.2 + y, z: lane(x), turn: Math.atan2(-0.2, lane(x - 0.2) - lane(x)), pitch });
 export function lineSpot(s: GameState, x: Structure, now: number): LineSpot | null {
-  const plane = !!defOf(x).only, before = plane ? 55 : 12, after = plane ? 85 : 42;
+  const by = defOf(x).line!.by, plane = by === 'plane', [before, after] = { train: [12, 42], plane: [55, 85], ship: [60, 300] }[by];
   if (lineWait(s, x)) return null;
   const t = timesOf(x).map((q) => now - q).find((q) => q > -before && q < after);
   if (t === undefined) return null;
+  if (by === 'ship') return shipSpot(x, t);
   if (!plane) {
     const k = t < 0 ? 1 - (t / before) ** 2 : t < 30 ? 1 : 1 - ((t - 30) / 12) ** 2;
     return { kind: 'train', x: -1.75 + k * 3.4, y: 0.16, z: -1.9, turn: Math.PI / 2, pitch: 0 };

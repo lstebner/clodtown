@@ -65,7 +65,7 @@ const Credits = () => <>
 const FEATS: [IconName, string, string][] = [['home', `${STRUCTURE_LIST.filter((d) => d.id !== 'camp').length} buildings`, 'to fold, paint and name'], ['map', `${DISTRICTS.length} districts`, 'of forest to clear'], ['people', `${CARDS.filter((c) => c.person).length} notable people`, 'to talk into moving in'], ['heart', `${COMBOS.length} combos`, "and we're not telling"]];
 const Back = () => <div class="backcover">
   <h2>A whole town. Some assembly required.</h2>
-  <p>Four tents and a bit of forest. That's all you get. The rest is up to you, and to a few hundred small people with opinions.</p>
+  <p>Four tents, some forest and a lot of sea. That's all you get. The rest is up to you, and to a few hundred small people with opinions.</p>
   <div class="strip-of"><Screen of="land" alt="" /><Screen of="ring" alt="" /><Screen of="town" alt="" /></div>
   <ul>{FEATS.map(([i, t, d]) => <li key={t}><Icon of={i} size={26} /><b>{t}</b><span>{d}</span></li>)}</ul>
   <dl class="box"><div><dt>Players</dt><dd>1</dd></div><div><dt>Save slots</dt><dd>{SLOTS.length}</dd></div><div><dt>Seeds</dt><dd>Lots</dd></div><div><dt>Game overs</dt><dd>0</dd></div></dl>

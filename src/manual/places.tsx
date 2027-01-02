@@ -11,7 +11,7 @@ function facts(d: StructureDef): string[] {
     d.beds && `${d.beds} beds`, d.rent && `${money(d.rent)} rent each`, d.rooms && `${d.rooms} rooms at ${money(d.roomPrice!)}`,
     v && (v.free ? 'Free' : d.fair ? 'Prices change with the fair' : `${money(v.price)} a visit`), v && `${v.seats} ${v.uses ? 'customers' : 'guests'} at once`,
     d.trucks && d.storage && `${d.trucks} trucks`, d.storage && !v && `Holds ${num(d.storage)}`, d.power && `Up to ${money(d.power.rate)} an hour`, d.water && `Serves ${d.water} people`, d.landmark && `+${Math.round((d.landmark[0] - 1) * 100)}% visitors`,
-    d.jobs > 0 && `${d.jobs} jobs${both ? '' : ', early shift'}`, d.outdoor && 'Shut in winter', d.only && 'One to a town',
+    d.jobs > 0 && `${d.jobs} jobs${both ? '' : ', early shift'}`, d.outdoor && 'Shut in winter', d.coast && 'By the sea', d.only && 'One to a town',
   ].filter((q): q is string => !!q);
 }
 const sum = (n: number) => (n > 0 ? `+${n}` : `${n}`);

@@ -1,7 +1,7 @@
 export type Good =
   | 'strawberry' | 'corn' | 'pumpkin' | 'agave' | 'apple' | 'timber' | 'mushroom' | 'wool'
   | 'wheat' | 'potato' | 'carrot' | 'rice' | 'fish' | 'melon' | 'saffron' | 'grape' | 'coffee' | 'cocoa' | 'orange' | 'avocado' | 'banana' | 'peach' | 'almond' | 'maple' | 'olive'
-  | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine';
+  | 'lumber' | 'leather' | 'compost' | 'clothes' | 'wine' | 'tins';
 export type Tag =
   | 'produce' | 'meals' | 'sweets' | 'groceries' | 'fashion'
   | 'games' | 'movies' | 'sports' | 'gambling' | 'nature'

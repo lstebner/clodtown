@@ -1,8 +1,9 @@
 /** Putting things up, making them bigger, and the land they stand on. */
-import { BIKE_FROM, CREWS, CREWS_PER_COMPANY, DEVELOP, DISTRICTS, DISTRICT_PRICES, LANDFORMS, LEVEL_AURA, LEVEL_PRICE, LEVEL_PULL, LEVEL_RENT, LEVEL_SIZE, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, PAINTS, QUICK_BUILDS, REFUND, REFUND_STEP, STRUCTURES, UPGRADE_COST, UPGRADE_TIME } from '../sim';
+import { BIKE_FROM, CREWS, CREWS_PER_COMPANY, DEVELOP, DISTRICTS, DISTRICT_PRICES, LANDFORMS, LEVEL_AURA, LEVEL_PRICE, LEVEL_PULL, LEVEL_RENT, LEVEL_SIZE, LUMBER_PRICE, LUMBER_SHARE, MAX_LEVEL, PAINTS, QUICK_BUILDS, REFUND, REFUND_STEP, ROWS, STRUCTURES, UPGRADE_COST, UPGRADE_TIME } from '../sim';
 import { PAINT } from '../ui/theme';
 import { Icon, type IconName } from '../ui/icons';
 import { H, Note, Pic, Screen, See, Steps, Table, Tip, list, money, pct, word, type PageDef } from './kit';
+import { S, Secret } from './sealed';
 
 const house = STRUCTURES.apartment, wood = Math.round((house.cost * LUMBER_SHARE) / LUMBER_PRICE);
 
@@ -101,6 +102,19 @@ const Wild = () => <>
   <p>People walk, and hop on a bike for anything further than {BIKE_FROM} blocks. Trucks brake for the <b>Rainbow Cow</b>. Nobody knows who made that rule, but everyone keeps it. Except fire engines.</p>
 </>;
 
+const Coast = () => <>
+  <p>Your town is on an island. There's one road in, over the bridge, and it comes out on Main Street.</p>
+  <Screen cls="slim" of="coast" alt="The bridge, the beach and a road along the shore" />
+  <H>Sea views</H>
+  <p>Most buildings don't mind where you put them. A few need a block right at the edge of the map, with nothing but beach in front of it. When you're holding one of those cards, only the blocks that will do light up.</p>
+  <Secret page="coast" needs={['dock']}>
+    <H>Gone fishing</H>
+    <div class="aside"><Pic def="dock" /><p>Boats from a {S.dock.name} bring in <b>{S.dock.boats!.min} to {S.dock.boats!.max} fish</b> a trip, in any season. More hands on deck means more trips, and each level adds a boat. They stay in during storms, and wait if there's nowhere to put the catch.</p></div>
+    <p>Shops and restaurants sell fish as it is. A {S.cannery.name} puts it in tins, which other towns pay a lot more for.</p>
+  </Secret>
+  <Tip><p>Old Town only has {word(ROWS)} blocks by the sea. Think twice before you put a warehouse there!</p></Tip>
+</>;
+
 export const BUILD: PageDef[] = [
   { id: 'placing', part: 'build', title: 'Putting up a building', body: Placing },
   { id: 'crews', part: 'build', title: 'Lumber and crews', body: Crews },
@@ -109,4 +123,5 @@ export const BUILD: PageDef[] = [
   { id: 'neighbours', part: 'build', title: 'Good neighbours', body: Neighbours },
   { id: 'land', part: 'build', title: 'Land', body: Land },
   { id: 'wild', part: 'build', title: 'Lakes and mountains', body: Wild },
+  { id: 'coast', part: 'build', title: 'By the sea', body: Coast },
 ];

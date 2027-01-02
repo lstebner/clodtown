@@ -123,7 +123,7 @@ const bare = (name: string) => name.replace(/^\S+['’]s /, '');
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const plainly = (g: Good) => (g === 'cocoa' ? 'chocolate' : GOODS[g].name), list = (w: string[]) => (w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`);
 /** Whether the town has this coming in, so that a place could keep selling it. */
-const around = (s: GameState, g: Good) => index(s).structures.some((x) => isBuilt(x) && (x.farm?.crop === g || defOf(x).recipe?.out === g || ((isDepot(x) || defOf(x).haul === g) && (x.stock[g] ?? 0) >= SMALL_LOAD)));
+const around = (s: GameState, g: Good) => index(s).structures.some((x) => isBuilt(x) && (x.farm?.crop === g || defOf(x).recipe?.out === g || defOf(x).boats?.good === g || ((isDepot(x) || defOf(x).haul === g) && (x.stock[g] ?? 0) >= SMALL_LOAD)));
 const accepts = (f: FormDef, goods: Good[]) => goods.some((g) => f.main.includes(g)) && goods.every((g) => f.main.includes(g) || f.plus.includes(g));
 const ancestor = (made: Invention[], d: Invention): number => { const up = d.from === undefined ? undefined : made.find((q) => q.id === d.from); return up ? ancestor(made, up) : d.id; };
 /** Whether there are already enough variations on something. */

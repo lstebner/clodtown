@@ -1,4 +1,4 @@
-import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, guideSteps, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
+import { TRANSIT, onCoast, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, guideSteps, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -100,10 +100,13 @@ export function botTurn(g: Game, upgrades = true) {
   order.splice(12, 0, 'bakery', 'skatepark', 'putt', 'pool', 'records', 'karts');
   order.splice(30, 0, 'statue', 'solar', 'water', 'wind');
   order.push('golf', 'zoo', 'monument');
+  order.splice(16, 0, 'dock', 'cannery'); order.splice(34, 0, 'cruise');
   order.unshift(...s.unlocked.filter((d) => STRUCTURES[d].parts && !n(d)));
+  // Anything that needs the sea waits until there is a block beside it, and a cannery waits for somebody to fish.
+  const shore = s.owned.some((own, i) => own && !ix.grid.has(i) && onCoast(cellPos(i).c, cellPos(i).r));
   let want: string | undefined;
   if (n('warehouse') && beds - residents < 2 && residents < jobs + 2) want = s.unlocked.includes('skyscraper') && s.cash > 25000 ? 'skyscraper' : s.unlocked.includes('highrise') && residents > 30 ? 'highrise' : 'apartment';
-  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
+  else if (residents >= jobs * 0.55) want = order.find((d) => s.unlocked.includes(d) && !buildWait(s, d) && (!STRUCTURES[d].coast || shore) && (d !== 'cannery' || n('dock') > 0) && n(d) < (d === 'farm' || (d === 'treefarm' && s.crops.includes('orange')) ? 2 : 1) * s.districts.length)
     ?? ['stand', 'arcade', 'farm', 'park', 'diner', 'warehouse'].sort((a, b) => n(a) - n(b))[0];
   // Deliveries are piling up: more trucks come first.
   const waiting = s.jobs.filter((j) => j.vehicle === null).length;
@@ -115,7 +118,11 @@ export function botTurn(g: Game, upgrades = true) {
   // Fill districts in the order they were bought.
   const rank = ([c, r]: [number, number]) => s.districts.indexOf(districtAt(c, r)!.id);
   free.sort((a, b) => rank(a) - rank(b));
-  if (free.length) { const [c, r] = ugly ? free[free.length - 1] : free[0]; g.dispatch({ type: 'build', def: want, c, r }); }
+  const sea = free.filter(([c, r]) => onCoast(c, r)), inland = free.filter(([c, r]) => !onCoast(c, r));
+  // The last block by the sea is kept for a dock, until there is one.
+  const rest = sea.length === 1 && inland.length && !n('dock') ? inland : free;
+  const spot = STRUCTURES[want].coast ? sea[0] : ugly ? rest.at(-1) : rest[0];
+  if (spot) { const [c, r] = spot; g.dispatch({ type: 'build', def: want, c, r }); }
   else {
     // Every block costs the same, so finish one district before starting on the next.
     const land = s.owned.flatMap((_, i) => { const { c, r } = cellPos(i); return canBuyLand(s, c, r) ? [[c, r] as [number, number]] : []; }).sort((a, b) => rank(a) - rank(b))[0];

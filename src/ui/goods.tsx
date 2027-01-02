@@ -40,6 +40,7 @@ const ART: Record<Good, JSX.Element> = {
   compost: <>{p('M9 13h22l4 21c0 4-30 4-30 0z', '#8a6b4a')}{p('M8 9h24l-2 6H10z', '#6d5238')}{p('M20 31c-8-4-8-10-5-13 5 2 7 7 5 13z', '#57b365')}{p('M20 31c0-8 4-12 10-12 0 7-4 12-10 12z', '#8fd07f')}</>,
   clothes: <>{p('M14 5l-11 6 4 10 5-2v17h16V19l5 2 4-10-11-6c-2 5-10 5-12 0z', '#d9588f')}{p('M12 23h16v4H12z', '#ffd6e6')}</>,
   wine: <>{p('M16 3h8v10c5 3 6 6 6 10v12c0 3-20 3-20 0V23c0-4 1-7 6-10z', '#5b2342')}{p('M16 3h8v5h-8z', '#d8a83c')}{p('M10 22h20v9H10z', '#f8ecd2')}{o(20, 26.5, 2.8, '#a02c50')}</>,
+  tins: <>{p('M4 15v14c0 4 32 4 32 0V15z', '#8fa3b3')}{p('M4 19v8c0 4 32 4 32 0v-8c0 4-32 4-32 0z', '#e0533f')}{e(20, 15, 16, 5, '#dfe7ec')}{e(20, 15, 12.5, 3.3, '#b9c7d1')}{l('M20 14.5c4-1 7-4 9-8', '#8fa3b3', 2)}{e(30.5, 5.500, 3, 2.200, '#dfe7ec', -40)}{p('M12 25.500c3-4 9-4 12 0l4-2.500v5.500l-4-2.500c-3 4-9 4-12-.500z', '#fff3dc')}</>,
 };
 export const GoodPic = ({ of, size = 24 }: { of: Good; size?: number }) => <svg class="good" aria-hidden="true" width={size} height={size} viewBox="0 0 40 40">{ART[of]}</svg>;
 

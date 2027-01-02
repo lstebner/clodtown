@@ -15,7 +15,7 @@ export const VESSEL: Record<string, Vessel> = {
 /** Each ingredient as it looks once it has been mashed, stirred or dyed into something. */
 const MIXED: Partial<Record<Good, string>> = {
   strawberry: '#ee5470', corn: '#f6cf45', pumpkin: '#f0862e', agave: '#63b59c', apple: '#a9cf4a', orange: '#ffa832', avocado: '#b9cf63', banana: '#f8dd6a', peach: '#ffae84', almond: '#dcb483', maple: '#c8722c', olive: '#98a150', mushroom: '#b98a68', wool: '#f3ead8', wheat: '#dfb25c', potato: '#d9b579', carrot: '#f59a3a', rice: '#f4eeda', fish: '#6fb3d6',
-  melon: '#ff8a78', saffron: '#f2b01e', grape: '#8a55b8', coffee: '#8b5a38', cocoa: '#6a3f2a', wine: '#a3244c', clothes: '#5b90b8', leather: '#a8693a',
+  melon: '#ff8a78', saffron: '#f2b01e', grape: '#8a55b8', coffee: '#8b5a38', cocoa: '#6a3f2a', wine: '#a3244c', clothes: '#5b90b8', leather: '#a8693a', tins: '#8fb6c9',
 };
 /** Two colours, the strongest first. Something made from a single thing gets cream to go with it. */
 export function mixOf(goods: Good[]): [string, string] { const [a, b] = goods.map((g) => MIXED[g] ?? '#d9b579'); return [a, b ?? '#fff3dc']; }

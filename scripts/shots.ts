@@ -72,6 +72,8 @@ async function main() {
   const spot = (ok: (c: number, r: number) => boolean) => { let best = { c: 0, r: 0 }, near = Infinity; for (let i = 0; i < g.state.owned.length; i++) { const { c, r } = cellPos(i), d = Math.hypot(c - 5, r - 3); if (ok(c, r) && d < near) { near = d; best = { c, r }; } } return best; };
   const land = async (file: string, at: { c: number; r: number }) => { await put(p, {}, 300); await p.evaluate(({ c, r }: { c: number; r: number }) => { const w = window as Page; w.paper.goal = w.paper.fit(c - 2.2, r - 1.2, c + 3.2, r + 2.2); w.paper.wake(4000); }, at); await p.waitForTimeout(4000); await put(p, { selection: { kind: 'lot', ...at } }, 1500); await shoot(p, file, { x: 190, y: 160, width: 900, height: 430 }, {}, 0, 1000); };
   if (want('land')) await land('land', spot((c, r) => canBuyLand(g.state, c, r)));
+  // The shore by the bridge, before anything that lives on it has been found.
+  if (want('coast')) { await put(p, {}, 300); await p.evaluate(() => { const w = window as Page; w.paper.goal = w.paper.fit(-2.4, 1.6, 2, 4.4); w.paper.wake(4000); }); await p.waitForTimeout(4000); await shoot(p, 'coast', { x: 200, y: 170, width: 860, height: 400 }, {}, 0); }
   if (want('wild')) await land('wild', spot((c, r) => wildAt(g.state, c, r)?.kind === 'mountain'));
   for (const b of ['town', 'people', 'trade', 'bank']) if (want(b)) { await put(p, { board: b }); await shoot(p, b, '.board', {}, 6, 900); }
   // Very early on, when everything with a name on it is there to be chosen.

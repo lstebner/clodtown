@@ -33,6 +33,7 @@ export const GOODS: Record<Good, { name: string; price: number; food?: boolean; 
   compost: { name: 'compost', price: 15 },
   clothes: { name: 'clothes', price: 25 },
   wine: { name: 'wine', price: 30 },
+  tins: { name: 'tinned fish', price: 21 },
 };
 export const ALL_GOODS = Object.keys(GOODS) as Good[];
 /** Colours for walls and roofs. Only looks, so they are free and can be changed at any time. */
@@ -40,7 +41,7 @@ export const PAINTS: Paint[] = ['white', 'cream', 'yellow', 'orange', 'brick', '
 const FOODS = ALL_GOODS.filter((g) => GOODS[g].food);
 const FRUIT = ALL_GOODS.filter((g) => GOODS[g].fruit);
 /** A jar or two on the shelf, so that people get to taste them. */
-const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron', 'maple'];
+const TREATS: Good[] = ['agave', 'grape', 'coffee', 'cocoa', 'saffron', 'maple', 'tins'];
 
 export interface CropDef { plant: number; rate: number; min: number; max: number; night: number; indoor?: boolean; /** Growth in rain and in snow, if unlike most crops. */ rain?: number; snow?: number; note: string }
 /** plant and rate are 0.01-1, as in the design doc. night multiplies growth after dark. */
@@ -71,6 +72,7 @@ export const CROPS: Partial<Record<Good, CropDef>> = {
   cocoa: { plant: 0.7, rate: 0.38, min: 65, max: 95, night: 0.6, indoor: true, note: 'Under glass, for the chocolatier' },
 };
 
+export type LineKind = 'train' | 'plane' | 'ship';
 export interface StructureDef {
   id: string; name: string; category: Category; blurb: string;
   cost: number; build: number; upkeep: number; aura: number; jobs: number; shifts: Shift[];
@@ -83,12 +85,16 @@ export interface StructureDef {
   recipe?: { in: Good; inQty: number; out: Good; outQty: number; work: number };
   venue?: { tag: Tag; /** A two-in-one place is for a second kind of outing too. */ also?: Tag; price: number; seats: number; stay: number; eat: number; fun: number; uses?: Good[]; /** Sold as well, but only in small amounts. */ treats?: Good[]; free?: boolean };
   storage?: number; trucks?: number;
+  /** Has to be on a block beside the sea. */
+  coast?: boolean;
+  /** Sends boats out for something. `work` is the labour one trip takes, and `min` to `max` is what it brings back. */
+  boats?: { good: Good; work: number; min: number; max: number };
   /** Something guests bring in themselves, such as fish from a lake. */
   haul?: Good;
   /** Rooms where visitors stay the night, and what one costs. */
   rooms?: number; roomPrice?: number;
-  /** Brings visitors in on a timetable. `people` is for one arrival at a rating of 50, `room` is how many more visitors the town can hold, and `wallet` multiplies their money. */
-  line?: { times: number[]; people: number; room: number; wallet: number };
+  /** Brings visitors in on a timetable. `people` is for one arrival at a rating of 50, `room` is how many more visitors the town can hold, and `wallet` multiplies their money. Those who come by ship sleep aboard. */
+  line?: { by: LineKind; times: number[]; people: number; room: number; wallet: number };
   /** Runs advertising. */
   campaigns?: boolean;
   /** Hosts a different fair each season, and is an open field the rest of the time. */
@@ -129,11 +135,13 @@ const list: StructureDef[] = [
   def({ id: 'pasture', name: 'Sheep Farm', category: 'agriculture', blurb: 'Sheep. Wool. More sheep.', cost: 1100, build: 360, jobs: 2, shifts: ['early'], crops: ['wool'], storage: 110, aura: 1 }),
   def({ id: 'greenhouse', name: 'Greenhouse', category: 'agriculture', blurb: 'Exotic crops under glass, whatever the weather.', cost: 6500, build: 800, jobs: 4, wage: 36, shifts: ['early'], crops: ['coffee', 'cocoa'], storage: 200, upkeep: 20, aura: 1 }),
   def({ id: 'vineyard', name: 'Vineyard', category: 'agriculture', blurb: 'Rows of grapes. Lovely to live beside.', cost: 5500, build: 700, jobs: 3, wage: 32, shifts: ['early'], crops: ['grape'], storage: 200, upkeep: 10, aura: 4 }),
+  def({ id: 'dock', name: 'Fishing Dock', category: 'agriculture', blurb: 'Boats go out empty and come back smelly.', cost: 1800, build: 480, jobs: 3, shifts: ['early'], coast: true, boats: { good: 'fish', work: 380, min: 7, max: 11 }, storage: 110 }),
 
   def({ id: 'mill', name: 'Lumber Mill', category: 'manufacturing', blurb: 'Timber to lumber, which everything you build needs.', cost: 1500, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'timber', inQty: 2, out: 'lumber', outQty: 2, work: 26 }, storage: 60, aura: -3 }),
   def({ id: 'leather', name: 'Leather Works', category: 'manufacturing', blurb: 'Agave to leather. No cows involved.', cost: 1500, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'agave', inQty: 2, out: 'leather', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'compost', name: 'Compost Factory', category: 'manufacturing', blurb: 'Mushrooms to compost. Speeds up farms.', cost: 1300, build: 540, jobs: 2, shifts: ['early'], recipe: { in: 'mushroom', inQty: 2, out: 'compost', outQty: 2, work: 26 }, storage: 60, aura: -4 }),
   def({ id: 'textile', name: 'Clothing Factory', category: 'manufacturing', blurb: 'Wool to clothes.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'wool', inQty: 2, out: 'clothes', outQty: 2, work: 34 }, storage: 60, aura: -2 }),
+  def({ id: 'cannery', name: 'Cannery', category: 'manufacturing', blurb: 'Fish to tinned fish. Keep upwind.', cost: 1700, build: 600, jobs: 3, shifts: ['early'], recipe: { in: 'fish', inQty: 2, out: 'tins', outQty: 2, work: 30 }, storage: 60, aura: -3 }),
   def({ id: 'winery', name: 'Winery', category: 'manufacturing', blurb: 'Grapes to wine. Exports well.', cost: 7000, build: 900, jobs: 4, wage: 44, shifts: ['early'], recipe: { in: 'grape', inQty: 2, out: 'wine', outQty: 2, work: 28 }, storage: 140, upkeep: 16 }),
 
   def({ id: 'stand', name: "Farmer's Stand", category: 'food', blurb: 'Fresh produce, cheap and cheerful.', cost: 450, build: 150, jobs: 2, wage: 28, venue: { tag: 'produce', price: 11, seats: 6, stay: 20, eat: 50, fun: 4, uses: FOODS }, storage: 36, aura: 1 }),
@@ -177,8 +185,9 @@ const list: StructureDef[] = [
   def({ id: 'warehouse', name: 'Warehouse', category: 'infrastructure', blurb: 'Trucks and shelves. Nothing moves without one.', cost: 1000, build: 360, jobs: 6, wage: 32, storage: 320, trucks: 3, aura: -1 }),
   def({ id: 'builders', name: 'Construction Co', category: 'infrastructure', blurb: 'More building sites at once, and faster work on all of them.', cost: 1400, build: 480, jobs: 4, wage: 44, shifts: ['early'], aura: -2 }),
   def({ id: 'agency', name: 'Advertising Agency', category: 'infrastructure', blurb: 'Tells the world about your town, for a daily fee.', cost: 3000, build: 600, jobs: 3, wage: 46, shifts: ['early'], campaigns: true, upkeep: 14 }),
-  def({ id: 'station', name: 'Train Station', category: 'infrastructure', blurb: 'Trains full of visitors, exports from the platform, and bigger orders.', cost: 14000, build: 1500, jobs: 6, wage: 40, line: { times: [540, 720, 900, 1050], people: 10, room: 60, wallet: 1 }, upkeep: 60, aura: -1 }),
-  def({ id: 'airport', name: 'Airport', category: 'infrastructure', blurb: 'Visitors from far away, with money to spend. One to a town.', cost: 60000, build: 3400, jobs: 14, wage: 48, line: { times: [600, 840, 1020], people: 24, room: 100, wallet: 2.5 }, only: true, upkeep: 260, aura: -5 }),
+  def({ id: 'station', name: 'Train Station', category: 'infrastructure', blurb: 'Trains full of visitors, exports from the platform, and bigger orders.', cost: 14000, build: 1500, jobs: 6, wage: 40, line: { by: 'train', times: [540, 720, 900, 1050], people: 10, room: 60, wallet: 1 }, upkeep: 60, aura: -1 }),
+  def({ id: 'cruise', name: 'Cruise Terminal', category: 'infrastructure', blurb: 'One enormous ship, full of people in sun hats. One to a town.', cost: 32000, build: 2400, jobs: 8, wage: 44, coast: true, line: { by: 'ship', times: [570, 930], people: 40, room: 80, wallet: 1.6 }, only: true, upkeep: 140, aura: -1 }),
+  def({ id: 'airport', name: 'Airport', category: 'infrastructure', blurb: 'Visitors from far away, with money to spend. One to a town.', cost: 60000, build: 3400, jobs: 14, wage: 48, line: { by: 'plane', times: [600, 840, 1020], people: 24, room: 100, wallet: 2.5 }, only: true, upkeep: 260, aura: -5 }),
   def({ id: 'solar', name: 'Solar Farm', category: 'infrastructure', blurb: 'Sells power to the county. It likes a clear day.', cost: 6000, build: 700, power: { from: 'sun', rate: 34 }, upkeep: 8 }),
   def({ id: 'wind', name: 'Wind Farm', category: 'infrastructure', blurb: 'Sells power to the county. The worse the weather, the better.', cost: 10000, build: 1000, power: { from: 'wind', rate: 15 }, upkeep: 20, aura: -2 }),
   def({ id: 'water', name: 'Water Works', category: 'infrastructure', blurb: 'Clean water, which people only notice when they have it.', cost: 9000, build: 1100, jobs: 4, wage: 44, water: 150, upkeep: 50, aura: -2 }),
@@ -218,6 +227,8 @@ const SPECIAL: Record<string, Specialty> = {
   agency: { name: 'Prime time', text: 'Can run a TV spot, the biggest campaign there is.' },
   station: { name: 'Express line', text: 'One more train every day.' },
   airport: { name: 'Second runway', text: 'One more flight every day.' },
+  cruise: { name: 'Second sailing', text: 'One more ship every day.' },
+  dock: { name: 'Storm boats', text: 'Goes out fishing in any weather.' },
   dump: { name: 'Recycling plant', text: 'No smell at all, so neighbours stop minding.' },
 };
 /** What a structure gains at the top level. */
@@ -273,6 +284,8 @@ export const COMBOS: Combo[] = [
   { id: 'crunch', a: 'sports', b: 'salad', name: 'Healthy Habits' },
   { id: 'birds', a: 'park', b: 'catcafe', name: 'Bird Watching' },
   { id: 'slices', a: 'arcade', b: 'pizza', name: 'Pizza Party' },
+  { id: 'tinned', a: 'dock', b: 'cannery', name: 'Fresh off the Boat' },
+  { id: 'dutyfree', a: 'cruise', b: 'boutique', name: 'Duty Free' },
 ];
 
 export interface Fair { name: string; text: string; price: number; eat: number; fun: number; /** How many times more visitors come to town. */ draw: number }
@@ -331,6 +344,7 @@ export const PLANS: PlanDef[] = [
   { id: 'fungi', branch: 'goods', name: 'Fun with Fungi', text: 'Compost speeds up crops.', unlock: ['mushroom', 'compost'] },
   { id: 'wool', branch: 'goods', name: 'Dyed in the Wool', text: 'Wool to clothes, and somewhere to sell them.', unlock: ['pasture', 'textile', 'boutique'] },
   { id: 'agave', branch: 'goods', after: 'wool', name: 'Desert Leather', text: 'Comes with agave seeds. Boutiques sell leather too.', unlock: ['leather'], crop: ['agave'] },
+  { id: 'fishing', branch: 'goods', name: 'Gone Fishing', text: 'Boats for the coast, and a cannery for the catch.', unlock: ['dock', 'cannery'], level: 5 },
   { id: 'department', branch: 'goods', after: 'agave', name: 'Five Floors Up', text: 'Sells clothes and leather to a crowd.', unlock: ['department'], level: 14 },
 
   { id: 'stand', branch: 'shops', name: 'Fresh Today', text: 'Sells what your farms grow.', unlock: ['stand'], free: true },
@@ -380,6 +394,7 @@ export const PLANS: PlanDef[] = [
   { id: 'agency', branch: 'tourism', name: 'Spread the Word', text: 'Pay for campaigns, from flyers to a TV spot.', unlock: ['agency'], level: 6 },
   { id: 'fair', branch: 'tourism', name: 'All the Fun', text: 'A different fair every season.', unlock: ['fairground'], level: 7 },
   { id: 'station', branch: 'tourism', name: 'All Aboard', text: 'Trains bring visitors and bigger orders.', unlock: ['station'], level: 10 },
+  { id: 'cruise', branch: 'tourism', after: 'station', name: 'Ship Ahoy', text: 'A shipload of visitors at a time. One to a town.', unlock: ['cruise'], level: 15 },
   { id: 'airport', branch: 'tourism', after: 'station', name: 'Cleared for Landing', text: 'Flights full of big spenders. One to a town.', unlock: ['airport'], level: 20 },
 ];
 export const PLAN: Record<string, PlanDef> = Object.fromEntries(PLANS.map((p) => [p.id, p]));

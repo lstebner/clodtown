@@ -244,8 +244,11 @@ figure.plot { margin: 0 0 14px; --s1: #007a52; --s2: #d0691e; } .plot figcaption
 .tag.stop { font-weight: 800; } .tag.corner { padding: 0; width: 24px; height: 24px; place-content: center; border-radius: 50%; margin-top: 12px; font-weight: 800; cursor: pointer; } .tag.corner.small { width: 14px; height: 14px; margin-top: 7px; } .tag.corner.open { background: var(--gold) !important; color: var(--ink); width: auto; height: auto; border-radius: 10px; padding: 5px 11px 3px; margin-top: -8px; }
 
 /* the classic map */
-.viewport { position: absolute; inset: 0; display: grid; padding: 160px 240px 160px 300px; overflow: auto; user-select: none; --night: #131a40; --grass: #8cc474; --wild: #6cab62; background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); }
-.map { position: relative; margin: auto; isolation: isolate; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); }
+.viewport { position: absolute; inset: 0; display: grid; padding: 160px 240px 160px 300px; overflow: auto; user-select: none; --night: #131a40; --grass: #8cc474; --wild: #6cab62; --sea: #69b4d3; background: color-mix(in srgb, var(--sea), var(--night) calc(var(--n) * .7)); }
+.map { position: relative; margin: auto; isolation: isolate; overflow: hidden; }
+.island { position: absolute; border-radius: calc(var(--u) * .06); background: color-mix(in srgb, var(--wild), var(--night) calc(var(--n) * .7)); box-shadow: 0 0 0 calc(var(--u) * .16) color-mix(in srgb, #f1dfab, var(--night) calc(var(--n) * .7)), 0 0 0 calc(var(--u) * .22) color-mix(in srgb, #fff, var(--night) calc(var(--n) * .7)), 0 0 0 calc(var(--u) * .6) color-mix(in srgb, #86c9e0, var(--night) calc(var(--n) * .7)); }
+.bridge { position: absolute; z-index: 1; background: color-mix(in srgb, #59626a, #0d1230 calc(var(--n) * .75)); box-shadow: 0 0 0 3px color-mix(in srgb, #fff, var(--night) calc(var(--n) * .7)); }
+.pier { position: absolute; z-index: 1; background: repeating-linear-gradient(45deg, #b98f5c 0 5px, #cba56f 5px 10px); filter: brightness(calc(100% - var(--n) * .5)); }
 .viewport.summer { --grass: #a0c465; --wild: #7ba953; } .viewport.autumn { --grass: #c9b060; --wild: #b98a45; } .viewport.winter { --grass: #dfe9ea; --wild: #c0d2d2; }
 .roads { position: absolute; background-color: color-mix(in srgb, #59626a, #0d1230 calc(var(--n) * .75)); }
 .tile, .lot { position: absolute; width: calc(var(--u) * .8); height: calc(var(--u) * .8); border-radius: 5px; padding: 0; overflow: hidden; }
@@ -300,7 +303,7 @@ figure.plot { margin: 0 0 14px; --s1: #007a52; --s2: #d0691e; } .plot figcaption
 @keyframes siren { 50% { box-shadow: 0 0 10px 4px #ff4b2b; } }
 .night .vehicle { box-shadow: 0 0 9px 1px #ffeeb0; }
 .scene { font: 700 12px/1.05 var(--mono); white-space: pre; color: #fff; text-shadow: 0 1px 2px #000; }
-.scene.train { background: #d9583c; padding: 2px 4px; border-radius: 3px; text-shadow: none; } .scene.plane { font-size: 17px; z-index: 3; }
+.scene.train { background: #d9583c; padding: 2px 4px; border-radius: 3px; text-shadow: none; } .scene.plane { font-size: 17px; z-index: 3; } .scene.ship { color: #fff; background: #40527f; padding: 5px 8px; border-radius: 4px 4px 14px 14px; z-index: 3; } .scene.boat { font-size: 10px; }
 .scene.cow { color: transparent; text-shadow: none; filter: drop-shadow(0 1px 1px #000); background: linear-gradient(90deg, #ffa04d 12%, #ffe066 30%, #8ee67c 48%, #6fe3f2 66%, #8fbdff 84%); background-clip: text; -webkit-background-clip: text; } .scene.busker { animation: sway 1s ease-in-out infinite alternate; } @keyframes sway { to { rotate: 5deg; } }
 .scene.balloon { color: #fff; background: #d6498f; border-radius: 50% 50% 42% 42%; padding: 8px 10px; font-size: 13px; z-index: 3; box-shadow: 26px 60px 0 -14px #0003; text-shadow: none; }
 .float { translate: -50% 0; font-weight: 800; font-size: 13px; white-space: nowrap; animation: rise 1.5s ease-out forwards; text-shadow: 0 0 3px #000, 0 0 2px #000; color: #fff; }

@@ -13,7 +13,7 @@ import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
 import type { Command, Emit, GameState, Good, Opening, Person, Result, SimEvent, Structure } from './types';
-import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, place, think, topLevel } from './util';
+import { cell, cellPos, clamp, dayOf, deed, defOf, districtAt, doorById, doorOf, earn, index, isBuilt, isDepot, isDeveloped, isOpen, log, makeTrip, maxJobs, mod, interrupt, nameRoads, onCoast, place, think, topLevel } from './util';
 import { clearWild, layLand, wildAt } from './wild';
 
 export function createState(seed = 1, town = 'Modtown', opening: Opening = 'settled'): GameState {
@@ -81,6 +81,8 @@ function split(s: GameState, full: number, site?: Structure): Quote {
 }
 /** Why another of these can't be built, or null if it can. */
 export const buildWait = (s: GameState, def: string) => (STRUCTURES[def].only && index(s).structures.some((x) => x.def === def) ? `A town can only have one ${STRUCTURES[def].name.toLowerCase()}.` : null);
+/** Why a building can't go on a particular block, or null if it can. */
+export const siteWait = (def: string, c: number, r: number) => (STRUCTURES[def].coast && !onCoast(c, r) ? `A ${STRUCTURES[def].name.toLowerCase()} has to be by the sea.` : null);
 export const quote = (s: GameState, def: string) => split(s, STRUCTURES[def].cost);
 /** Homes a camp can be turned into: anything unlocked with room for everyone in it. */
 export const campOptions = (s: GameState) => STRUCTURE_LIST.filter((d) => (d.beds ?? 0) >= STRUCTURES.camp.beds! && s.unlocked.includes(d.id));
@@ -137,7 +139,7 @@ export function apply(s: GameState, cmd: Command): Result {
       if (!STRUCTURES[cmd.def] || !s.unlocked.includes(cmd.def)) return no('That blueprint is still locked.');
       if (!isDeveloped(s, cmd.c, cmd.r)) return no('That block has not been developed yet.');
       if (index(s).grid.has(cell(cmd.c, cmd.r))) return no('That block is taken.');
-      const only = buildWait(s, cmd.def);
+      const only = buildWait(s, cmd.def) ?? siteWait(cmd.def, cmd.c, cmd.r);
       if (only) return no(only);
       const q = quote(s, cmd.def);
       if (s.cash < q.cost) return short(s, q.cost);
@@ -514,6 +516,12 @@ function migrate13(s: GameState) {
   for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
 }
 
+/** Version 15 added tinned fish. The sea all round the map needs nothing, because every block was already where it is. */
+function migrate14(s: GameState) {
+  s.version = 15;
+  for (const g of ALL_GOODS) { s.market[g] ??= 1; s.keep[g] ??= DEFAULT_KEEP; }
+}
+
 /** What a UI talks to: read `state`, send commands, listen for events. */
 export class Game {
   private listeners = new Set<Emit>();
@@ -546,6 +554,7 @@ export class Game {
       if (s?.version === 11) migrate11(s);
       if (s?.version === 12) migrate12(s);
       if (s?.version === 13) migrate13(s);
+      if (s?.version === 14) migrate14(s);
       // Version 2 works the level out afresh, so it already fits what levels take now.
       if (s && !hadLevels) delete s.headStart;
       if (s?.version !== SAVE_VERSION) return null;

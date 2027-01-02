@@ -1,9 +1,9 @@
 import { isCamp } from './camp';
-import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES } from './data';
+import { CAMPAIGN, CROPS, GOODS, STRUCTURES, TAG_NAMES, type LineKind } from './data';
 import { FORM } from './flavours';
 import { lumberGap } from './logistics';
 import { lakeActivity, venueOpen } from './people';
-import { buildSpeed, crews, growthFactor } from './production';
+import { buildSpeed, crews, dockFull, growthFactor, stormBound } from './production';
 import type { GameState, Person, Structure, Vehicle } from './types';
 import { nightMachines } from './production';
 import { bookedAt, campaignCost, campaignWait, fairOn, lineWait, nextFair, nextLine, ridersOf, roomsOf } from './travel';
@@ -13,6 +13,8 @@ import { bedsOf, clockText, daysToSpring, defOf, offSeason, index, isBuilt, isSh
 
 export type Tone = 'good' | 'idle' | 'warn' | 'alert' | 'build';
 export interface Status { tone: Tone; short: string; long: string }
+/** What comes in on each kind of line, and how to say that nothing is. */
+const LINES: Record<LineKind, { one: string; none: string }> = { train: { one: 'train', none: 'no trains' }, plane: { one: 'flight', none: 'grounded' }, ship: { one: 'ship', none: 'no ships' } };
 const st = (tone: Tone, short: string, long = short): Status => ({ tone, short, long });
 
 const workDone = (x: Structure) => Math.floor((1 - (x.workLeft ?? 0) / (x.workTotal || 1)) * 100);
@@ -71,6 +73,12 @@ export function statusOf(s: GameState, x: Structure): Status {
     if (!duty && nightMachines(s, x)) return st('good', 'night machines', `Night machines are slowly making ${GOODS[d.recipe.out].name}`);
     return st(duty ? 'good' : 'idle', duty ? 'working' : 'off shift', duty ? `Making ${GOODS[d.recipe.out].name}` : 'Closed until the next shift');
   }
+  if (d.boats) {
+    const what = GOODS[d.boats.good].name, pc = `${Math.floor(x.progress)}%`;
+    if (dockFull(x)) return st('warn', 'full', `No room for another catch. ${whyNoTruck(s)}`);
+    if (stormBound(s, x)) return st('idle', 'boats in', 'Too rough out there. The boats are staying in until the storm passes.');
+    return duty ? st('good', `fishing ${pc}`, `Boats are out after ${what}, ${pc}`) : st('idle', 'boats in', 'Boats are tied up until the morning shift');
+  }
   if (d.venue) {
     const n = ix.guests.get(x.id) ?? 0;
     if (d.fair && !fairOn(s.time)) { const { fair, days } = nextFair(s.time); return st('idle', `fair in ${days}d`, `An open field for now. The ${fair.name} comes in ${days === 1 ? '1 day' : `${days} days`}.`); }
@@ -90,8 +98,8 @@ export function statusOf(s: GameState, x: Structure): Status {
     return wait ? st(x.campaign ? 'warn' : 'idle', x.campaign ? 'on hold' : 'no campaign', wait) : st('good', c!.name.toLowerCase(), `Running: ${c!.name}, for $${campaignCost(s, c!).toLocaleString('en-US')} a day`);
   }
   if (d.line) {
-    const wait = lineWait(s, x), what = d.only ? 'flight' : 'train';
-    return wait ? st('warn', d.only ? 'grounded' : 'no trains', wait) : st('good', clockText(nextLine(s, x)), `The next ${what} is at ${clockText(nextLine(s, x))}, with about ${ridersOf(s, x)} visitors`);
+    const wait = lineWait(s, x), { one, none } = LINES[d.line.by];
+    return wait ? st('warn', none, wait) : st('good', clockText(nextLine(s, x)), `The next ${one} is at ${clockText(nextLine(s, x))}, with about ${ridersOf(s, x)} visitors`);
   }
   if (d.power) {
     const pay = powerPay(s, x), sun = d.power.from === 'sun';

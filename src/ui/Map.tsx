@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, wildAt, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, GATE, seaward, siteWait, index, landCost, wildAt, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
   rainbowNow,
 } from '../sim';
 import { Dish } from './dishes';
 import { Icon } from './icons';
 import { pride } from './vessels';
-import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
+import { ARC, FLAMES, arrowsAlong, flamesOf, busyness, LINE_COLOURS, tileColor, districtSign, isLit, lakeArt, boatSpots, lineSpot, nightness, roadLabels, withTrim, GOOD_COLOR, SCENE, WILD, LAND_ART, artOf, shirt } from './theme';
 import { clearing, isPhone, isTouch, onSim, pickCorner, pickLot, pickPlace, set, ui, useUi } from './store';
 import { PaperMap, paper } from './Paper';
 
@@ -16,8 +16,10 @@ const ROAD = 0.2;
 let unit = 100;
 /** The whole map, bought or not. */
 const LAND = { c0: WORLD.c0, c1: WORLD.c0 + WORLD.cols, r0: WORLD.r0, r1: WORLD.r0 + WORLD.rows };
-/** The block at the map's top left. */
-const origin = { c: LAND.c0, r: LAND.r0 };
+/** Blocks of sea around the island. */
+const SEA = 3;
+/** The block at the map's top left, out at sea. */
+const origin = { c: LAND.c0 - SEA, r: LAND.r0 - SEA };
 const px = (p: Point) => ({ x: (p.x - origin.c + ROAD / 2) * unit, y: (p.y - origin.r + ROAD / 2) * unit });
 const spot = (c: number, r: number) => ({ left: `calc(var(--u) * ${c - origin.c + ROAD})`, top: `calc(var(--u) * ${r - origin.r + ROAD})` });
 /** Blocks currently on screen, with a margin. Nothing outside is drawn. */
@@ -76,8 +78,8 @@ function Lot({ c, r }: { c: number; r: number }) {
   const looks = Math.round(appealAt(s, c, r));
   const waiting = ui.spot?.c === c && ui.spot.r === r;
   return (
-    <button class={`lot ${ui.placing ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
-      {ui.placing ? <><b>{STRUCTURES[ui.placing].name}</b>{guideShows(s, 'extras') && <span>looks {looks > 0 ? '+' : ''}{looks}</span>}</> : <b>+</b>}
+    <button class={`lot ${ui.placing && !siteWait(ui.placing, c, r) ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
+      {ui.placing && !siteWait(ui.placing, c, r) ? <><b>{STRUCTURES[ui.placing].name}</b>{guideShows(s, 'extras') && <span>looks {looks > 0 ? '+' : ''}{looks}</span>}</> : <b>+</b>}
     </button>
   );
 }
@@ -90,6 +92,16 @@ function Tract({ id }: { id: string }) {
     <pre aria-hidden="true">{Array.from({ length: 3 }, (_, r) => [0, 1, 2].map((n) => WILD[(r * 2 + n) % WILD.length].split('\n').map((l) => l.padEnd(12)).slice(0, 3)).reduce((x, y) => x.map((l, i) => `${l}      ${y[i] ?? ''}`)).join('\n')).join('\n\n\n')}</pre>
     <span><b>{d.name}</b>{districtSign(s, id)}</span>
   </button>;
+}
+/** The island the town stands on, the bridge to it, and a pier for each place that has one. */
+function Shore() {
+  const s = useUi().game.state, at = (x: number, y: number, w: number, h: number) => ({ left: `calc(var(--u) * ${x - origin.c})`, top: `calc(var(--u) * ${y - origin.r})`, width: `calc(var(--u) * ${w})`, height: `calc(var(--u) * ${h})` });
+  return <>
+    <div class="bridge" style={at(GATE.x - SEA, GATE.y, SEA, ROAD)} />
+    <div class="island" style={at(LAND.c0, LAND.r0, WORLD.cols + ROAD, WORLD.rows + ROAD)} />
+    {index(s).structures.map((x) => { const w = defOf(x).coast && isBuilt(x) ? seaward(x.c, x.r) : null, long = defOf(x).line ? 1.25 : 0.65;
+      return w && <div key={x.id} class="pier" style={w.c ? at(x.c + (w.c > 0 ? 1 + ROAD : -long), x.r + 0.5, long, 0.14) : at(x.c + 0.5, x.r + (w.r > 0 ? 1 + ROAD : -long), 0.14, long)} />; })}
+  </>;
 }
 /** Names painted on the roads, once per district. */
 function RoadNames() {
@@ -181,6 +193,7 @@ function drawVehicle(v: Vehicle) {
   q.el.classList.toggle('full', v.cargo > 0);
   place(q, v.pos, v.trip, 0.025, v.pace);
 }
+const CRAFT = { plane: '<=-o', train: '[o][o]', ship: '    _|||_\n  _|o o o|__\n  \\_______/', boat: '  |\\\n__|_\\\n\\___/' };
 export function drawFrame() {
   if (ui.look === 'paper') return paper.draw();
   if (!layer) return;
@@ -196,7 +209,8 @@ export function drawFrame() {
   for (const c of s.scenes) place(sprite(`s${c.id}`, `scene ${c.kind}`, SCENE[c.kind]), c.pos, c.trip, 0);
   for (const x of index(s).structures) {
     const at = defOf(x).line && isBuilt(x) ? lineSpot(s, x, minuteOf(s.time) + ui.alpha) : null, y = x.r + 0.5;
-    if (at) place(sprite(`l${x.id}`, `scene ${at.kind}`, at.kind === 'plane' ? '<=-o' : '[o][o]'), { x: x.c + 0.5 + at.x / 10, y: y - (at.kind === 'plane' ? at.y / 20 : 0.1) }, null, 0);
+    if (at) place(sprite(`l${x.id}`, `scene ${at.kind}`, CRAFT[at.kind]), { x: x.c + 0.5 + at.x / 10, y: at.kind === 'ship' ? y + at.z / 10 : y - (at.kind === 'plane' ? at.y / 20 : 0.1) }, null, 0);
+    if (defOf(x).boats && isBuilt(x)) boatSpots(s, x).forEach((q, i) => place(sprite(`b${x.id}:${i}`, 'scene boat', CRAFT.boat), { x: x.c + 0.5 + q.x / 10, y: y + q.z / 10 }, null, 0));
   }
   if (frameNo % 30 === 0) follow();
   for (const [k, q] of sprites) if (q.seen !== frameNo) { q.el.remove(); sprites.delete(k); }
@@ -332,12 +346,13 @@ function TownMap({ zoom, setZoom }: { zoom: number; setZoom: (f: (z: number) => 
   return (
     <div class={`viewport ${seasonOf(s.time)}`} ref={box} style={{ '--n': `${night * 100}%` }} onScroll={() => look(true)} onPointerDown={down} onPointerMove={move} onClickCapture={grab}>
       <div class={`map ${s.weather} ${night > 0.45 ? 'night' : ''} ${u < 62 ? 'far' : ''} ${ui.layer ? 'layered' : ''}`}
-        style={{ '--u': `${u}px`, width: `${(b.c1 - b.c0 + ROAD) * u}px`, height: `${(b.r1 - b.r0 + ROAD) * u}px` }}>
+        style={{ '--u': `${u}px`, width: `${(b.c1 - b.c0 + ROAD + SEA * 2) * u}px`, height: `${(b.r1 - b.r0 + ROAD + SEA * 2) * u}px` }}>
+        <Shore />
         <Roads />
         <RoadNames />
         <Tiles />
         <Lines />
-        <div class="gate" style={{ top: `calc(var(--u) * ${3 - b.r0 + ROAD / 2})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
+        <div class="gate" style={{ top: `calc(var(--u) * ${GATE.y - origin.r + ROAD / 2})`, left: `calc(var(--u) * ${GATE.x - origin.c - 0.42})` }} title="Visitors and exports use this road">&lt;=&gt;</div>
         <div class="movers" ref={over} aria-hidden="true" />
         <div class="sky" aria-hidden="true">{rainbowNow(s) && <div class="arcs">{[0, 1].slice(0, rainbowNow(s)!.double ? 2 : 1).map((k) => <svg key={k} class={`arc ${k ? 'second' : ''}`} viewBox="0 0 200 104">{(k ? [...ARC].reverse() : ARC).map((c, i) => <path key={c} d={`M${6 + i * 4} 104a${94 - i * 4} ${94 - i * 4} 0 0 1 ${188 - i * 8} 0`} fill="none" stroke={c} stroke-width="4.200" />)}</svg>)}</div>}</div>
       </div>
