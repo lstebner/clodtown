@@ -1,4 +1,4 @@
-import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
+import { TRANSIT, stopWait, transitOpen, type Structure, buildWait, campaignCost, CAMPAIGNS, openPlans, crews, guideNow, guideSteps, topLevel, isCamp, isDepot, upgradeQuote, DISTRICTS, STRUCTURES, cellPos, districtAt, districtCost, districtState, bedsOf, canBuyLand, defOf, index, isBuilt, clearCost, isOpen, landCost, quote, type Game, owed } from '../src/sim';
 
 /** Improves whatever is busiest, as a player would: full homes, crowded venues, stretched warehouses. */
 function upgradeBest(g: Game) {
@@ -63,9 +63,10 @@ export function botTurn(g: Game, upgrades = true) {
   if (s.guide) {
     // Do as the guide says until it has nothing left to ask for.
     if (!s.guide.met) g.dispatch({ type: 'meet', person: ix.people[0]?.id ?? 0 });
-    const step = guideNow(s);
-    if (step?.id === 'end') g.dispatch({ type: 'endGuide' });
-    if (step?.short && step.loan) g.dispatch({ type: 'borrow', amount: Math.ceil(step.short / 100) * 100 });
+    // It builds the lot at once, without waiting to be asked.
+    const now = guideNow(s), step = guideSteps(s).find((q) => q.state === 'todo') ?? now;
+    if (now && now.kind !== 'step') g.dispatch({ type: 'heardGuide', id: now.id });
+    if (now?.short && now.loan) g.dispatch({ type: 'borrow', amount: Math.ceil(now.short / 100) * 100 });
     if (step?.def && step.state === 'todo') {
       const i = s.owned.findIndex((own, k) => own && !ix.grid.has(k));
       if (i >= 0) g.dispatch({ type: 'build', def: step.def, ...cellPos(i) });

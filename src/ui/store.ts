@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { fillAgain } from './app';
-import { deckOf, type DeckId } from './decks';
+import { cameBackTo, comeBackTo, fillAgain, openBeside } from './app';
+import { deckOf, openDecks, wanted, type DeckId } from './decks';
 import { backUp, freeSlot, keepTown, lastTown, loadTown, type Slot } from './saves';
 import { Game, cell, TICKS_PER_SECOND, SPEEDS, createState, minuteOf, statusOf, type Command, stopWait, type Mood, type Branch, type Opening, type Point, type TransitKind } from '../sim';
 
@@ -59,8 +59,10 @@ export const ui = {
   look: (stored(LOOK) === 'ascii' ? 'ascii' : 'paper') as Look,
   /** Whether to show live views round the edge. Each one is a second, smaller picture of the town to draw. */
   portholes: stored(PORTS) === 'on',
-  /** The guide is folded down to a tab. It opens again by itself to say goodbye. */
+  /** The guide is folded down to a tab. It opens again by itself for a tip. */
   guideSmall: false,
+  /** What the guide is shining its spotlight for, if it is on. */
+  lamp: null as string | null,
   /** Level to announce over the map, briefly. */
   banner: 0,
   /** Fraction of the way to the next tick, for smooth movement. */
@@ -113,11 +115,16 @@ export function setPortholes(on: boolean) {
   try { localStorage.setItem(PORTS, on ? 'on' : 'off'); } catch { /* it lasts until the page closes */ }
   set({ portholes: on });
 }
+/** Gets out the cards. The one the guide is asking for is raised if it is in that deck. If it isn't, finding the deck is up to the player. */
+export function deal(deck: DeckId = ui.deck) {
+  const s = ui.game.state, next = wanted(s), open = openDecks(s), hand = open.includes(deck) ? deck : open[0];
+  return { hand, raised: next && deckOf(next) === hand ? next : null };
+}
 /** A click on an empty block: builds there, offers to develop it, or gets out the cards. */
 export function pickLot(c: number, r: number) {
   const s = ui.game.state;
   if (!s.owned[cell(c, r)]) return set({ selection: { kind: 'lot', c, r }, placing: null });
-  if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, hand: ui.hand ?? ui.deck, raised: ui.raised });
+  if (!ui.placing) return set({ selection: { kind: 'lot', c, r }, ...(ui.hand ? { hand: ui.hand, raised: ui.raised } : deal()) });
   // A finger is easy to misplace, so the first tap only marks the block.
   if (isTouch() && !(ui.spot?.c === c && ui.spot.r === r)) return set({ spot: { c, r } });
   if (send({ type: 'build', def: ui.placing, c, r }).ok) set({ placing: null, selection: null });
@@ -178,10 +185,12 @@ const attach = () => { for (const l of listeners) ui.game.on(l); };
 export function onSim(l: Listener) { listeners.push(l); }
 
 /** Everything put away, as it should be when a town opens. */
-const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, folders: [], speed: SPEEDS[0], spot: null, stamped: null, guideSmall: false, page: null });
+const tidy = () => ({ selection: null, placing: null, dialog: null, layer: null, board: null, hand: null, raised: null, deck: 'homes', act: 'look', side: 'now', places: false, plan: null, folders: [], speed: SPEEDS[0], spot: null, stamped: null, guideSmall: false, lamp: null, page: null });
 /** How long the map takes to hide, and the title screen to leave. In step with title.css. */
 const VEIL = 260, LEAVE = 750;
 let veiling = 0, starting = false;
+// The browser's own back button may bring back the page just as it was, with the town still open.
+addEventListener('pageshow', (e) => { if (e.persisted) cameBackTo(); });
 /** Swaps the town on the map, out of sight. */
 function swap(then: () => void) {
   clearTimeout(veiling); set({ veil: true });
@@ -224,6 +233,21 @@ export function newTown(name: string, opening: Opening = 'fresh', seed: number |
   starting = true; fillAgain();
   swap(() => play(new Game(createState(seed ?? chance(), name.trim().slice(0, 24) || 'Modtown', opening)), n));
   return true;
+}
+/** Puts the town down and opens the manual in its place. */
+export function readManual() {
+  set({ dialog: null });
+  // A town that can't be saved would be lost, so that one stays where it is.
+  if (!save()) return void openBeside();
+  comeBackTo(slot!); location.href = './manual.html';
+}
+/** Coming back from the manual skips the title screen. */
+export function pickUp() {
+  const n = cameBackTo() as Slot | null;
+  if (!n || !openTown(n)) return;
+  ui.leaving = null;
+  // Browsers leave full screen for another page, and only go back to it after a press.
+  addEventListener('click', fillAgain, { once: true, capture: true });
 }
 /** Saves, and goes back to the title screen with a copy of the town behind it. */
 export function quitToTitle() {

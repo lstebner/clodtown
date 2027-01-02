@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
-  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, wildAt, seasonOf, statusOf,
+  BIKE_FROM, cornerName, crowds, footfall, lineOf, linePath, loopPath, linesAt, stopPrice, stopWait, isBuilt, minuteOf, cellPos, isCamp, topLevel, COLS, DISTRICTS, ROWS, STRUCTURES, along, appealAt, canBuyLand, guideShows, cell, clamp, comboOf, defOf, districtAt, isOpen, lakeActivity, townBounds, WORLD, index, landCost, wildAt, seasonOf, statusOf,
   type Person, type Point, type Structure, type Trip, type Vehicle,
   rainbowNow,
 } from '../sim';
@@ -69,7 +69,7 @@ function Lot({ c, r }: { c: number; r: number }) {
     if (!buy) return <button class="lot wild" style={at} tabIndex={-1} onClick={() => pickLot(c, r)} aria-label={`Forest, column ${c + 1}, row ${r + 1}`}>{pic}</button>;
     return (
       <button class={`lot wild buy ${kind} ${on ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} title={w?.name} aria-label={`${name} to ${w ? 'clear' : 'develop'}, column ${c + 1}, row ${r + 1}`}>
-        {pic}{!w && <span>${landCost(s).toLocaleString('en-US')}</span>}
+        {pic}{!w && guideShows(s, 'land') && <span>${landCost(s).toLocaleString('en-US')}</span>}
       </button>
     );
   }
@@ -77,7 +77,7 @@ function Lot({ c, r }: { c: number; r: number }) {
   const waiting = ui.spot?.c === c && ui.spot.r === r;
   return (
     <button class={`lot ${ui.placing ? 'ready' : ''} ${on || waiting ? 'on' : ''}`} style={at} onClick={() => pickLot(c, r)} aria-label={`Empty block, column ${c + 1}, row ${r + 1}`}>
-      {ui.placing ? <><b>{STRUCTURES[ui.placing].name}</b><span>looks {looks > 0 ? '+' : ''}{looks}</span></> : <b>+</b>}
+      {ui.placing ? <><b>{STRUCTURES[ui.placing].name}</b>{guideShows(s, 'extras') && <span>looks {looks > 0 ? '+' : ''}{looks}</span>}</> : <b>+</b>}
     </button>
   );
 }

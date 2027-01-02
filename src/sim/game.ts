@@ -8,6 +8,7 @@ import { salvage, saleQuote, sellGoods, stopSale, lumberGap, lumberPrice, lumber
 import { hire, jobHunt, makePerson, settle, updateArrivals, updatePeople, vacancy } from './people';
 import { repairCost, updateStructures } from './production';
 import { choosePlan } from './plans';
+import { noteGuide } from './guide';
 import { applyTransit, updateTransit } from './transit';
 import { fillHand, takeCard, trimHand } from './cards';
 import { updateTown } from './town';
@@ -34,10 +35,12 @@ export function createState(seed = 1, town = 'Modtown', opening: Opening = 'sett
     counted: { cash: 0, goods: 0 }, best: null, asked: [],
   };
   s.streets = nameRoads(s); s.wild = layLand(s);
+  // Both openings are shown around. A head start only means that some of it is done.
+  s.guide = { met: false, helped: [], seen: [], told: [] };
   if (opening === 'fresh') {
     // The money the home and farm would have cost, for the player to spend their own way.
     s.cash += STRUCTURES.apartment.cost + STRUCTURES.farm.cost;
-    s.guide = { met: false, helped: [] }; s.quick = QUICK_BUILDS;
+    s.quick = QUICK_BUILDS;
     const camp = campWithRoom(s, 1)!;
     for (let i = 0; i < 4; i++) {
       const p = makePerson(s, 'resident');
@@ -257,6 +260,7 @@ export function apply(s: GameState, cmd: Command): Result {
       return OK;
     }
     case 'meet': if (p && s.guide) s.guide.met = true; return OK;
+    case 'heardGuide': if (s.guide) s.guide.told = [...new Set([...s.guide.told ?? [], cmd.id])]; return OK;
     case 'endGuide': s.guide = undefined; return OK;
     case 'renameTown': s.town = cmd.name.trim().slice(0, 24) || 'Modtown'; return OK;
     case 'assignJob': {
@@ -394,6 +398,7 @@ export function tick(s: GameState, emit: Emit = () => {}) {
   updateTransit(s, emit);
   updatePeople(s, emit);
   updateArrivals(s);
+  noteGuide(s);
 }
 
 /** Version 2 made lumber a requirement. */
@@ -506,6 +511,7 @@ export class Game {
   dispatch(cmd: Command): Result {
     const r = apply(this.state, cmd);
     this.state.rev++;
+    noteGuide(this.state);
     return r;
   }
   save() { return JSON.stringify(this.state); }

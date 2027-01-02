@@ -12,12 +12,13 @@ import './style.css';
 import './title.css';
 import { GAME } from './brand';
 import { startOffline } from './app';
-import { SPEEDS, cell, districtState } from '../sim';
-import { isPhone, isTouch, refresh, send, set, startLoop, ui, useUi } from './store';
+import { SPEEDS, cell, districtState, guideShows } from '../sim';
+import { isPhone, isTouch, pickUp, refresh, send, set, startLoop, ui, useUi } from './store';
 import { Stage, drawFrame } from './Map';
 import { placePins } from './pins';
 import { Bubbles, Compass, Guide, Knobs, PackBag, Puck, Sign, Speeds, Ticker } from './Hud';
 import { Hammer, Hand, Placing } from './Hand';
+import { Lamp } from './Lamp';
 import { Ring } from './Ring';
 import { PersonCard } from './Person';
 import { District, Forest } from './Land';
@@ -40,7 +41,7 @@ function Selected() {
   return s.owned[cell(sel.c, sel.r)] ? null : <Forest c={sel.c} r={sel.r} />;
 }
 function App() {
-  const u = useUi(), phone = isPhone(), busy = !!(u.placing || u.layer || (u.selection && !u.hand)), laying = u.layer?.adding && isTouch(), ringed = u.selection?.kind === 'structure' && !u.hand;
+  const u = useUi(), s = u.game.state, phone = isPhone(), busy = !!(u.placing || u.layer || (u.selection && !u.hand)), laying = u.layer?.adding && isTouch(), ringed = u.selection?.kind === 'structure' && !u.hand;
   const [, again] = useState(0);
   // Turning a phone changes which layout is in use.
   useEffect(() => { const f = () => again((n) => n + 1); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
@@ -58,14 +59,15 @@ function App() {
       {!u.hand && !busy && !u.board && <Guide />}
       {!(u.layer && !phone) && !u.board && !(phone && (u.hand || ringed)) && <Portholes />}
       <div class="corner-l"><Ticker /><div class="toasts" role="status">{u.toasts.map((t) => <div key={t.id} class={t.mood}>{t.text}</div>)}</div><Puck />{!(u.hand && !phone) && <Knobs />}</div>
-      <div class="corner-r"><Compass /><LayerSwitch /><Speeds /></div>
+      <div class="corner-r">{guideShows(s, 'people') && <Compass />}<LayerSwitch />{guideShows(s, 'speed') && <Speeds />}</div>
     </div>
     <Selected />
     {u.layer && !laying && <TransitPanel />}
     {u.hand && <Hand />}
     {u.placing ? <Placing /> : laying ? <Laying /> : !u.board && <Hammer />}
     {u.board && <BoardPanel key={u.board} />}
-    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b><span>{toChoose() ? 'Pick a card and a blueprint' : 'Pick a card'}</span></div>}
+    {u.banner > 0 && <div class="banner" key={u.banner} role="status"><b>Level {u.banner}</b>{guideShows(s, 'cards') && <span>{toChoose() && guideShows(s, 'plans') ? 'Pick a card and a blueprint' : 'Pick a card'}</span>}</div>}
+    {u.lamp && <Lamp />}
     {u.dialog && <Dialog key={u.dialog} />}
   </div>;
 }
@@ -74,7 +76,8 @@ addEventListener('keydown', (e) => {
   if (ui.title || ui.dialog || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches?.('input, select, textarea')) return;
   if (e.key === 'Escape') {
     const l = ui.layer;
-    if (ui.places) set({ places: false });
+    if (ui.lamp) set({ lamp: null });
+    else if (ui.places) set({ places: false });
     else if (l) set({ layer: l.adding ? { ...l, adding: false, spot: null } : l.closing ? { ...l, closing: false } : l.stop ? { ...l, stop: null } : l.line ? { ...l, line: null } : null });
     else set({ placing: null, selection: null, hand: null, board: null, raised: null });
   }
@@ -84,6 +87,7 @@ addEventListener('keydown', (e) => {
 });
 // Lettering that arrives late changes how big the floating cards are.
 document.fonts.ready.then(refresh);
+pickUp();
 render(<App />, document.getElementById('app')!);
 startLoop(() => { drawFrame(); placePins(); });
 document.title = GAME.name;

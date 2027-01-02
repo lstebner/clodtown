@@ -115,9 +115,9 @@ const Noticeboard = () => <>
 const FirstDay = () => {
   const steps = guideSteps(createState(1, '', 'fresh')).filter((q) => q.def);
   return <>
-    <p class="lead">A guide at the top of the screen walks you through these. Do them in any order. The first few buildings go up extra fast.</p>
+    <p class="lead">A guide takes you through these one at a time, and the buttons turn up as you need them.</p>
     <div class="first">{steps.map((q, i) => <div key={q.id}><i class="mark">{i + 1}</i><Pic def={q.def!} /><p><em>{money(STRUCTURES[q.def!].cost)}</em><b>{STRUCTURES[q.def!].name}</b>{{ apartment: 'Your founders are in tents. Six beds fixes that, and leaves room for two more people.', farm: 'Work for the founders, and something to sell.', warehouse: 'Nothing moves without trucks, and trucks need somewhere to live.', stand: 'Sells the harvest to visitors, who are already on their way.' }[q.id]}</p></div>)}</div>
-    <p><b>5. Meet someone.</b> Pick anybody on the map to see what's on their mind.</p>
+    <p><b>And say hello!</b> Once the home is up, pick anybody on the map to see what's on their mind.</p>
     <H>And then?</H>
     <p>Crops take a day or two, so don't wait around. More homes bring more workers, a restaurant or arcade gives them somewhere to go, and a park makes the whole corner nicer.</p>
     <Tip title="Short of cash?"><p>If you can't afford a step, the bank may lend you the rest. If it won't, the county chips in at midnight.</p></Tip>

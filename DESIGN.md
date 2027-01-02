@@ -396,17 +396,27 @@ The player names it on the title screen, picks how it opens, and may give it a *
 in a town comes from its seed: who turns up, street names, weather, cards, and which flavours people there love. So the same seed
 always starts the same town, and what happens next depends on what the player does. The town menu shows the seed, for sharing.
 
-Four founders walk in and pitch tents. The player builds the first home and farm, with a guide at the top of the screen.
+Four founders walk in and pitch tents, and a guide shows the player around (`guide.ts`). People who don't play this sort of game found
+everything at once too much, and didn't know what to do, so there is **one thing to do at a time, and the screen fills in as it goes**.
 
-The guide reads the town's state, so its steps can be done in any order and never go out of date. A step is done
-when its building opens. The first few buildings go up quickly, so the guide is over within minutes. It **never waits
-for a harvest**: it explains that crops take time, then leaves. The county pays towards a step if a new town can't
-afford it or borrow enough. While there is nothing to do but wait for the builders, it shrinks and points out the speed button. It can also be folded
-down to a tab. The player can skip the guide, or choose the older "settled" opening, with a home and
-farm already there.
+- **It starts almost empty:** the sign, the money, the hammer and the menu, where the manual is. Everything else turns up when it first matters, and then stays: speeds with the
+  first site, People and zooming with the first home, each deck when its building is asked for. Once the steps are done come the other decks, how blocks look, the lumber choice and what
+  people say. Trade comes with the first harvest, the pack with level 2, and blueprints after the pack. The bank and the prices on land come when they are needed, or at the end. Nothing is ever
+  out of bounds: pressing forest still offers to develop it.
+- **Five steps:** a home, saying hello, a farm, a warehouse and a stand. They are read from the town's state, so they never go out of date, and one done early
+  is skipped. A step is done when its building opens. The first few go up quickly. Nobody has to sit through a slow one: the guide moves on. While
+  there is nothing to do but wait, it points out the speed button. The county pays towards a step if a new town can't afford it or borrow enough.
+- **It points, and never opens anything itself,** so that people learn where things are. "Show me where" darkens everything but the button, and they press it themselves:
+  the hammer, then the deck if it isn't the one on top, the pack, blueprints, Trade, People, the bank or the town sign. Pressing anywhere dark, or Escape, puts the light out. For the same reason, the
+  hammer opens at the last deck used, even when the guide is asking for a card in another.
+- **Then it steps aside,** because crops take a day or two. A small tab stays to say what comes next, and opens to say what to do meanwhile.
+- **It comes back with a tip** the first time something happens: a harvest, a sale, a pack, a blueprint, an order, running out of money. Then it says goodbye. The first
+  order can come after that, and so can the tip that the bank lends money, which a player who has already borrowed never sees.
+- **Skipping it** brings out everything at once, and so does level 3. Towns that were being shown around before this kept everything on the screen.
+- **The head start,** with a home and farm already there, has the same guide, with those steps done.
 
 ## Interface
-**The title screen** comes first, every time, and works like the one on a console game. Continue is already chosen, so one press
+**The title screen** comes first, every time except when coming back from the manual, and works like the one on a console game. Continue is already chosen, so one press
 carries on with the last town played.
 - **A town plays behind it:** the one Continue would open, or in the list of towns, whichever is being pointed at. It is only a copy, so nothing
   that happens there is kept, and Continue picks up at the minute the player left. Anyone without a town sees the busy one
@@ -474,8 +484,9 @@ sidebars or toolbars. Pick something in the world for a new control to be.
   should be big enough for a thumb.
 - **Charts** never rely on colour alone.
 
-**The manual** is an instruction booklet like the ones that came in a PlayStation 2 case. It opens in a tab of its own, from the title screen and from the town
-menu. In the installed game on a phone or tablet there are no tabs, so it takes the game's place and has a button to go back. This is the one place that explains how the rules work, so the game itself doesn't have to.
+**The manual** is an instruction booklet like the ones that came in a PlayStation 2 case. It opens in the game's place, from the title screen and from the town
+menu, with a button to go back, which carries straight on with the town that was open. Another button moves it to a tab of its own, and the game comes back in this one, so that both can be open at once.
+The installed game on a phone or tablet has no tabs, so that button isn't there. This is the one place that explains how the rules work, so the game itself doesn't have to.
 - **It lies open on a table,** two pages at a time, and turns by arrow keys, buttons, page edges or the tabs down the side. On a phone it is one long
   strip to scroll. It can be printed.
 - **Seals** keep secrets. A page, or part of one, about something none of the reader's towns has found is sealed. It opens by itself when
@@ -645,7 +656,8 @@ Settled with Luke. Ask before going against one.
 | Do structures have their own bank accounts? | No, only ledgers. This replaces the business and income taxes in the original idea. |
 | Can shops stock straight from farms? | Yes, but trucks always come from a depot. |
 | Is lumber required? | Yes, for everything built or upgraded. It can be bought. |
-| Should the guide wait for a first harvest, or start with a half-grown crop? | Neither. Waiting was too slow, and a head start would mislead people about later harvests. |
+| Should the guide wait for a first harvest, or start with a half-grown crop? | Neither. Waiting was too slow, and a head start would mislead people about later harvests. It steps aside, and comes back with a tip when the harvest is in. |
+| Is everything on the screen from the start? | No, it fills in as the guide goes. It used to be, on purpose, but new players found it too much. |
 | How high is pay? | Closer to real life, and different for each kind of work. An earlier version was too high. |
 | What if a Construction Co loses all its staff? | Sites that had started may stop until a crew is free, and their status says so. That makes sense, so leave it. |
 | How much does demolishing pay back? | 30% of the building's price, plus 10% for each upgrade. |

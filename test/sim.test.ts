@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALL_GOODS, BANK, creditGain, creditLimit, interestOn, interestRate, CARD, SAVE_VERSION, guideNow, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
+import { ALL_GOODS, BANK, creditGain, creditLimit, interestOn, interestRate, CARD, CARDS, SAVE_VERSION, guideDefs, guideNow, guideShows, guideSteps, addressOf, avenueName, isCamp, seasonOf, streetName, sunOf, STRUCTURES, defOf, happinessTarget, isDepot, milestoneAt, appealAt, expectedVisitors, upgradeQuote, DAY, DISTRICTS, Game, STRUCTURE_LIST, cell, cellPos, districtCost, isOpen, activityOf, createState, index, isBehind, lakeActivity, owed, levelProgress, quote, statusOf, xpFor, xpOf, vehicleText, type SimEvent, landCost, canBuyLand, hasStreet, hasAvenue, along, districtState } from '../src/sim';
 import { isDaytime, makeTrip, rand, roadOpen } from '../src/sim/util';
 import { jobSeekers, rehouse } from '../src/sim/people';
 import { buildSpeed, growthFactor, updateStructures } from '../src/sim/production';
@@ -835,33 +835,112 @@ describe('a fresh start', () => {
     expect(guideNow(g.state)?.id).toBe('apartment');
     g.dispatch({ type: 'build', def: 'farm', ...lots(g)[0] });
     expect(state(g, 'farm')).toBe('wait');
+    // It goes up in no time, and then it is back to whatever comes first.
     expect(guideNow(g.state)?.id).toBe('apartment');
     g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
     expect(state(g, 'meet')).toBe('done');
   });
-  it('never waits for a harvest, then says what comes next and leaves', () => {
+  const open = (g: Game, def: string) => { expect(g.dispatch({ type: 'build', def, ...lots(g)[0] }).ok, def).toBe(true); const x = index(g.state).structures.find((q) => q.def === def)!; x.buildLeft = 0; g.dispatch({ type: 'renameTown', name: 'Newtown' }); };
+  const showing = (g: Game) => (['speed', 'people', 'extras', 'trade', 'cards', 'plans', 'bank', 'land'] as const).filter((q) => guideShows(g.state, q));
+  const settleIn = (g: Game) => { for (const def of ['apartment', 'farm', 'warehouse', 'stand']) open(g, def); g.dispatch({ type: 'meet', person: index(g.state).people[0].id }); g.state.cash = 5000; };
+  const heard = (g: Game, id: string) => g.dispatch({ type: 'heardGuide', id });
+  it('asks for one thing at a time, and brings out the cards and buttons as it goes', () => {
+    const g = fresh();
+    expect(showing(g)).toEqual([]);
+    expect(guideDefs(g.state)).toEqual(['apartment']);
+    g.dispatch({ type: 'build', def: 'apartment', ...lots(g)[0] });
+    expect(showing(g)).toEqual(['speed']);
+    expect(guideNow(g.state)).toMatchObject({ id: 'apartment', state: 'wait' });
+    index(g.state).structures.find((x) => x.def === 'apartment')!.buildLeft = 0; g.dispatch({ type: 'renameTown', name: 'Newtown' });
+    expect(showing(g)).toEqual(['speed', 'people']);
+    expect(guideNow(g.state)?.id).toBe('meet');
+    expect(guideDefs(g.state)).toEqual(['apartment', 'farm']);
+    g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
+    for (const [def, next] of [['farm', 'warehouse'], ['warehouse', 'stand']]) { expect(guideNow(g.state)?.id).toBe(def); open(g, def); expect(guideDefs(g.state)).toContain(next); }
+    g.state.cash = 5000; open(g, 'stand');
+    expect(showing(g)).toEqual(['speed', 'people', 'extras']);
+    expect(guideDefs(g.state)).toBeNull();
+  });
+  it("doesn't make anyone watch a long job", () => {
+    const g = fresh(); g.state.quick = 0;
+    g.dispatch({ type: 'build', def: 'apartment', ...lots(g)[0] });
+    expect(guideNow(g.state)?.id).toBe('meet');
+    g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
+    expect(guideNow(g.state)?.id).toBe('farm');
+    expect(guideDefs(g.state)).toEqual(['apartment', 'farm']);
+  });
+  it('gives each tip once, when it first matters, and then goes', () => {
+    const g = fresh(), s = g.state;
+    settleIn(g); g.dispatch({ type: 'renameTown', name: 'Newtown' });
+    expect(guideNow(s)).toMatchObject({ kind: 'rest', id: 'grow' });
+    s.stats.harvests = 1; g.step();
+    expect(guideNow(s)?.id).toBe('harvest'); expect(guideShows(s, 'trade')).toBe(true);
+    heard(g, 'harvest'); expect(guideNow(s)?.id).toBe('sell');
+    s.stats.sales = 1; expect(guideNow(s)?.id).toBe('sale');
+    heard(g, 'sale'); expect(guideNow(s)?.id).toBe('level');
+    // The pack first, and the blueprints only once it has been dealt with.
+    s.level = 2; s.blueprints = 1; s.offers.push({ id: 999, reason: 'Level 2', cards: [CARDS[0].id, CARDS[1].id] }); g.dispatch({ type: 'renameTown', name: 'Newtown' });
+    expect(guideNow(s)?.id).toBe('pack'); expect(showing(g)).toContain('cards'); expect(showing(g)).not.toContain('plans');
+    // Left for later, it is still what comes next.
+    heard(g, 'pack'); expect(guideNow(s)).toMatchObject({ kind: 'rest', id: 'open' });
+    g.dispatch({ type: 'pickCard', offer: 999, card: CARDS[0].id });
+    expect(guideNow(s)?.id).toBe('plan'); expect(showing(g)).toContain('plans');
+    heard(g, 'plan'); expect(guideNow(s)?.id).toBe('bye'); expect(showing(g)).not.toContain('land');
+    heard(g, 'bye'); expect(guideNow(s)).toBeUndefined(); expect(showing(g)).toHaveLength(8);
+    // The first order may take a while, so that tip can come after the goodbye.
+    expect(s.guide).toBeDefined();
+    s.orders.push({ id: 998, good: 'strawberry', qty: 5, filled: 0, accepted: false, until: s.time + DAY } as unknown as (typeof s.orders)[number]);
+    expect(guideNow(s)?.id).toBe('order');
+    heard(g, 'order'); expect(guideNow(s)).toBeUndefined();
+    // And so may the first time the money runs out.
+    s.cash = 40; expect(guideNow(s)?.id).toBe('loan');
+    heard(g, 'loan'); expect(s.guide).toBeUndefined();
+  });
+  it('mentions the bank once when the money runs out, unless the player has been there', () => {
+    const g = fresh(), s = g.state; settleIn(g);
+    expect(guideNow(s)?.id).toBe('grow');
+    s.cash = 40; expect(guideNow(s)?.id).toBe('loan'); expect(guideShows(s, 'bank')).toBe(true);
+    heard(g, 'loan'); expect(guideNow(s)?.id).toBe('grow');
+    const been = fresh(4); settleIn(been);
+    expect(been.dispatch({ type: 'borrow', amount: 500 }).ok).toBe(true);
+    been.state.cash = 40; expect(guideNow(been.state)?.id).toBe('grow');
+  });
+  it('shows everything by level 3, or when skipped, and never takes anything away again', () => {
+    const g = fresh(); g.state.level = 3;
+    expect(showing(g)).toHaveLength(8);
+    const skipped = fresh(); skipped.dispatch({ type: 'endGuide' });
+    expect(showing(skipped)).toHaveLength(8); expect(guideDefs(skipped.state)).toBeNull();
+    const sold = fresh(3); settleIn(sold); sold.dispatch({ type: 'renameTown', name: 'Newtown' });
+    sold.dispatch({ type: 'demolish', id: index(sold.state).structures.find((x) => x.def === 'stand')!.id });
+    expect(guideShows(sold.state, 'extras')).toBe(true); expect(guideNow(sold.state)?.kind).toBe('rest');
+  });
+  it('leaves everything on the screen of a town that was being shown around before', () => {
+    const g = fresh(); g.state.guide = { met: false, helped: [] };
+    const old = Game.load(g.save())!;
+    expect(showing(old)).toHaveLength(8);
+    old.step(5); expect(showing(old)).toHaveLength(8); expect(guideNow(old.state)?.id).toBe('apartment');
+  });
+  it('steps aside for the harvest instead of waiting for it', () => {
     const g = fresh();
     for (const def of ['apartment', 'farm', 'warehouse', 'stand']) expect(g.dispatch({ type: 'build', def, ...lots(g)[0] }).ok, def).toBe(true);
     g.dispatch({ type: 'meet', person: index(g.state).people[0].id });
     expect(guideNow(g.state)?.state).toBe('wait');
     let m = 0;
-    while (guideNow(g.state)?.id !== 'end' && m < 2 * DAY) { g.step(); m++; }
+    while (guideNow(g.state)?.kind !== 'rest' && m < 2 * DAY) { g.step(); m++; }
     expect(m).toBeLessThan(DAY);
     expect(g.state.stats.harvests).toBe(0);
     expect(guideNow(g.state)?.text).toMatch(/Crops take a day or two/);
-    g.step(DAY);
-    expect(guideNow(g.state)?.id).toBe('end');
     g.dispatch({ type: 'endGuide' });
     expect(guideNow(g.state)).toBeUndefined();
   });
-  it('is finished within two days by following it, and the first goals follow, on several seeds', () => {
+  it('has its steps done within two days by following it, says goodbye within ten, and the first goals follow, on several seeds', () => {
     for (const seed of [1, 2, 3, 4]) {
       const g = fresh(seed);
       let day = 0;
-      while (g.state.guide && day < 10) { run(g, 1); day++; }
-      expect(g.state.guide, `seed ${seed}`).toBeUndefined();
-      expect(day).toBeLessThanOrEqual(2);
-      run(g, 6 - day);
+      while (guideSteps(g.state).some((q) => q.state !== 'done') && day < 10) { run(g, 1); day++; }
+      expect(day, `seed ${seed}`).toBeLessThanOrEqual(2);
+      run(g, 6 - day); run(g, 4);
+      expect(g.state.guide?.told?.includes('bye') ?? true, `seed ${seed}`).toBe(true);
       expect(g.state.goalsDone).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     }
   }, 20000);
@@ -871,9 +950,10 @@ describe('a fresh start', () => {
     g.dispatch({ type: 'endGuide' });
     expect(guideSteps(g.state)).toEqual([]);
   });
-  it('leaves the settled opening and older towns alone', () => {
+  it('picks up a head start from where it is', () => {
     const s = createState(1);
-    expect(s.guide).toBeUndefined();
+    expect(guideSteps(s).filter((q) => q.state === 'done').map((q) => q.id)).toEqual(['apartment', 'farm']);
+    expect(guideNow(s)?.id).toBe('meet'); expect(guideShows(s, 'people')).toBe(true); expect(guideShows(s, 'trade')).toBe(false);
     expect(index(s).structures.map((x) => x.def)).toEqual(['apartment', 'farm']);
   });
   const spend = (def: string) => (g: Game) => { for (const at of lots(g)) if (!g.dispatch({ type: 'build', def, ...at }).ok) break; };

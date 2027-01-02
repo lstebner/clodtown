@@ -1,6 +1,6 @@
 /** The booklet itself: two pages side by side that turn, or on a small screen, one long strip of pages to scroll. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { oneWindow } from '../ui/app';
+import { inOwnTab, oneWindow, openBeside } from '../ui/app';
 import { Icon } from '../ui/icons';
 import { PAGES } from './book';
 import { PARTS, Seal, type PageDef, type PartId } from './kit';
@@ -8,6 +8,8 @@ import { useSeals } from './seals';
 
 /** Wide enough to lie open. Zooming in far enough leaves this behind, which makes the writing bigger. Matches the layout in manual.css. */
 const WIDE = matchMedia('(min-width: 980px) and (min-height: 560px)');
+/** In the game's place, so it needs a way back, and a little room above the booklet for it. */
+const VISITING = !inOwnTab(), ABOVE = VISITING ? 48 : 0;
 const LAST = PAGES.length >> 1, TURN = 560;
 /** Page 1 is on the right by itself, then 2 and 3, 4 and 5... The first page in the list is page 1. */
 const spreadOf = (i: number) => (i + 1) >> 1;
@@ -45,7 +47,7 @@ export function Booklet() {
   // The address may name a page, which isn't there until now.
   useLayoutEffect(() => { if (!wide && location.hash) document.getElementById(PAGES[named()].id)?.scrollIntoView(); }, [wide]);
   useLayoutEffect(() => {
-    const f = () => book.current?.style.setProperty('--k', String(Math.min((innerWidth - 176) / 1120, (innerHeight - 56) / 800, 1.7)));
+    const f = () => book.current?.style.setProperty('--k', String(Math.min((innerWidth - 176) / 1120, (innerHeight - 56 - ABOVE) / 800, 1.7)));
     f(); addEventListener('resize', f); return () => removeEventListener('resize', f);
   }, [wide]);
   useEffect(() => {
@@ -76,7 +78,10 @@ export function Booklet() {
     return s === from ? (right === forth ? `going ${forth ? 'forth' : 'backward'}` : 'under') : right === forth ? 'under' : `coming ${forth ? 'forth' : 'backward'}`;
   };
   const firsts = (Object.keys(PARTS) as PartId[]).map((k) => ({ k, i: PAGES.findIndex((p) => p.part === k && !p.bare) })), here = PAGES[Math.min(PAGES.length - 1, at * 2)].part;
-  return <main class={wide ? 'desk' : 'strip-mode'} onClick={click}>
+  /** The game comes back here, so that both are open side by side. The page being read comes along. */
+  const split = () => { if (openBeside(`#${PAGES[wide ? Math.max(0, at * 2 - 1) : nearest()].id}`)) location.href = './'; };
+  return <main class={`${wide ? 'desk' : 'strip-mode'} ${VISITING ? 'visiting' : ''}`} onClick={click}>
+    {VISITING && !oneWindow() && <button type="button" class="to-tab" onClick={split}><Icon of="tab" size={16} />Open in separate tab</button>}
     <div class={`book ${wide && at === 0 ? 'shut' : wide && at === LAST ? 'done' : ''}`} ref={book}>
       {wide && <nav class="tabs" aria-label="Parts of the booklet">{firsts.map(({ k, i }, j) => <a key={k} href={`#${PAGES[i].id}`} class={`${spreadOf(i) < at || (spreadOf(i) === at && i % 2) ? 'past' : ''} ${here === k ? 'here' : ''}`} style={{ '--c': PARTS[k].color, '--j': String(j) }} title={PARTS[k].name} aria-label={PARTS[k].name} aria-current={here === k || undefined}><Icon of={PARTS[k].icon} size={20} /></a>)}</nav>}
       {PAGES.map((p, i) => <Page key={p.id} p={p} n={i + 1} cls={pageClass(i)} shown={!wide || spreadOf(i) === at || spreadOf(i) === from} />)}
@@ -88,7 +93,7 @@ export function Booklet() {
       <button type="button" class="turn r" aria-label="Next page" disabled={at === LAST} onClick={() => turn(1)}><Icon of="right" size={24} /></button>
       <p class="sr" role="status">{at === 0 ? 'Cover' : at === LAST ? 'Back cover' : `Pages ${at * 2} and ${at * 2 + 1}`}</p>
     </> : <a class="to-contents" href="#contents"><Icon of="menu" size={18} />Contents</a>}
-    {oneWindow() && <a class="to-game" href="./" aria-label="Back to the game"><Icon of="left" size={18} /><span>Back to the game</span></a>}
+    {VISITING && <a class="to-game" href="./"><Icon of="left" size={18} />Back to the game</a>}
   </main>;
 }
 /** The page at the top of the screen, when they are one long strip. */

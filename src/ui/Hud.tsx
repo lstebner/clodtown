@@ -1,9 +1,9 @@
 /** What floats over the town: the sign, what people are saying, money, time and the buttons for everything else. */
 import { useEffect, useRef } from 'preact/hooks';
-import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState } from '../sim';
+import { COLS, DISTRICTS, ROWS, SPEEDS, STRUCTURES, calendar, clockText, districtAt, districtCost, districtState, guideNow, guideShows, guideSteps, index, isBehind, levelProgress, minuteOf, owed, rainbowNow, sunOf, type GameState, type GuidePart } from '../sim';
 import { WEATHER, nightness } from './theme';
-import { DECKS, answer, deckOf, saying } from './decks';
-import { isCalm, isPhone, isShort, send, set, showCard, ui, useUi, type Board } from './store';
+import { DECKS, answer, deckOf, leadsTo, saying } from './decks';
+import { isCalm, isPhone, isShort, send, set, ui, useUi, type Board } from './store';
 import { fitTown, lookAt, mapCentre, onScreen, zoomTown } from './Map';
 import { paper } from './Paper';
 import { pin } from './pins';
@@ -13,39 +13,45 @@ import { toChoose } from './Plans';
 import { respond } from './Hand';
 
 export const residents = (s: GameState) => index(s).people.filter((p) => p.kind === 'resident').length;
-const openBoard = (board: Board) => set({ board: ui.board === board ? null : board });
+/** Going where a tip leads is as good as reading it. */
+const follow = (at: string, open: Partial<typeof ui>) => { const s = st(), q = guideNow(s); if (q?.kind === 'tip' && leadsTo(s, null)?.at === at) send({ type: 'heardGuide', id: q.id }); set(open); };
+const openBoard = (board: Board) => (ui.board === board ? set({ board: null }) : follow(board, { board }));
 
 /** The town's sign, hanging from the corner of the screen. It leads to the noticeboard. */
 export function Sign() {
   const s = useUi().game.state, lv = levelProgress(s);
-  return <button class="sign" onClick={() => openBoard('town')} aria-expanded={ui.board === 'town'} title="Town noticeboard"><span class="plank"><b>{s.town}</b><span><span>Pop. {residents(s).toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {Math.round(s.rating)}</span><span>Level {lv.level}</span></span><span class="bar" role="img" aria-label={`${lv.need - lv.now} XP to level ${lv.level + 1}`}><i style={{ width: `${(lv.now / lv.need) * 100}%` }} /></span></span></button>;
+  return <button class="sign" onClick={() => openBoard('town')} aria-expanded={ui.board === 'town'} title="Town noticeboard"><span class="plank" data-at="town"><b>{s.town}</b><span><span>Pop. {residents(s).toLocaleString('en-US')}</span><span><Icon of="star" size={13} /> {Math.round(s.rating)}</span><span>Level {lv.level}</span></span><span class="bar" role="img" aria-label={`${lv.need - lv.now} XP to level ${lv.level + 1}`}><i style={{ width: `${(lv.now / lv.need) * 100}%` }} /></span></span></button>;
 }
 
 /** A pack of cards waiting to be opened, or somebody's plans waiting to be looked at. It hangs from the town sign, and isn't there the rest of the time. */
 export function PackBag() {
   const s = useUi().game.state, n = s.offers.length;
   if (!n && s.ideas?.pitch) return <button class="bag idea" onClick={() => set({ dialog: 'pitch' })} title={`${s.ideas.pitch.byName} has an idea for a new place`}><b><Icon of="idea" size={36} /></b><span>Got a minute?</span></button>;
-  return n ? <button class="bag" onClick={() => set({ dialog: 'cards' })} title="Open your cards"><b>{n > 1 ? n : '!'}</b><span>{s.offers[0].open ? 'Pick a card' : n > 1 ? 'packs to open' : 'Open me'}</span></button> : null;
+  return n && guideShows(s, 'cards') ? <button class="bag" data-at="cards" onClick={() => follow('cards', { dialog: 'cards' })} title="Open your cards"><b>{n > 1 ? n : '!'}</b><span>{s.offers[0].open ? 'Pick a card' : n > 1 ? 'packs to open' : 'Open me'}</span></button> : null;
 }
 
 /** With nothing to do but wait for the builders, the guide teaches speeding up time, and the button to press for it lights up. */
 const waiting = () => guideNow(st())?.state === 'wait' && !ui.hand && !ui.board && !ui.dialog;
 /** The speed to suggest: play if the town is paused, fast if it is not fast already. */
 const nudge = () => (!waiting() || ui.speed >= SPEEDS[1] ? null : ui.speed ? SPEEDS[1] : SPEEDS[0]);
+/** The round button the guide is talking about. */
+const pointsAt = () => leadsTo(st(), null)?.at;
 /** What to do next in a new town, at the top of the screen, or at the foot of a phone. It folds down to a tab. */
 export function Guide() {
   const s = useUi().game.state, now = guideNow(s), steps = guideSteps(s);
+  // A tip is worth unfolding for. In between, it stays a tab once the player has read what there is to get on with.
+  useEffect(() => { if (now && now.kind !== 'step') set({ guideSmall: now.kind === 'rest' && !!s.guide?.told?.includes('grow') }); }, [now?.id]);
   if (!now) return null;
-  const def = now.state === 'todo' ? now.def : undefined, end = now.id === 'end', at = steps.findIndex((k) => k.id === now.id);
-  const count = <i>{at + 1} of {steps.length}</i>, wait = now.state === 'wait';
-  if (ui.guideSmall && !end) return <button class="guide small" aria-label={`${now.title}, ${at + 1} of ${steps.length}. Open the guide`} onClick={() => set({ guideSmall: false })}><b>{now.title}</b>{count}<Icon of="plus" size={14} /></button>;
+  const def = now.state === 'todo' ? now.def : undefined, step = now.kind === 'step', at = steps.findIndex((k) => k.id === now.id), heard = () => send({ type: 'heardGuide', id: now.id });
+  const count = step && <i>{at + 1} of {steps.length}</i>, lead = leadsTo(s, null), wait = now.state === 'wait';
+  if (ui.guideSmall && now.kind !== 'tip') return <button class="guide small" aria-label={`${now.title}${step ? `, ${at + 1} of ${steps.length}` : ''}. Open the guide`} onClick={() => set({ guideSmall: false })}><b>{now.title}</b>{count}<Icon of="plus" size={14} /></button>;
   return <div class="guide" role="status">
-    <p><b>{now.title}</b>{!end && <>{count}<button class="fold" aria-label="Fold the guide away" title="Fold away" onClick={() => set({ guideSmall: true })}><Icon of="minus" size={16} /></button></>}</p>
-    <ol aria-hidden="true">{steps.map((q, i) => <li key={q.id} class={`${q.state} ${i === at ? 'now' : ''}`} />)}</ol>
+    <p><b>{now.title}</b>{now.kind !== 'tip' && <>{count}<button class="fold" aria-label="Fold the guide away" title="Fold away" onClick={() => set({ guideSmall: true })}><Icon of="minus" size={16} /></button></>}</p>
+    {step && <ol aria-hidden="true">{steps.map((q, i) => <li key={q.id} class={`${q.state} ${i === at ? 'now' : ''}`} />)}</ol>}
     <p>{now.short ? `${STRUCTURES[def!].name} needs $${now.short} more. ${now.loan ? 'The bank can lend it.' : 'The county will help tomorrow.'}` : wait ? `${now.note!.replace(/\.$/, '')}.${nudge() === SPEEDS[1] ? " Can't wait? Speed up time!" : nudge() ? ' Press play to get going!' : ''}` : now.text}</p>
-    {!wait && <div class="acts">{now.short && now.loan && <button class="main" onClick={() => set({ board: 'bank' })}>Open the bank</button>}
-      {def && !now.short && <button class="main" onClick={() => showCard(def)}>Show me the card</button>}
-      <button class={end ? 'main' : 'quiet'} onClick={() => send({ type: 'endGuide' })}>{end ? 'Got it' : 'Skip the guide'}</button></div>}
+    {!wait && <div class="acts">{lead && <button class="main" onClick={() => set({ lamp: now.id })}>Show me where</button>}
+      {step ? <button class="quiet" onClick={() => send({ type: 'endGuide' })}>Skip the guide</button>
+        : <button class={lead ? 'quiet' : 'main'} onClick={() => { heard(); if (now.kind === 'rest') set({ guideSmall: true }); }}>Got it</button>}</div>}
   </div>;
 }
 
@@ -66,15 +72,22 @@ export function Puck() {
   return <div class="puck glass" title={`${WEATHER[s.weather]}${rainbowNow(s) ? ', with a rainbow' : ''}. Sunrise ${clockText(sunOf(s.time).rise)}, sunset ${clockText(sunOf(s.time).set)}. ${c.season}, year ${c.year}.`}><Dial /><span><b class={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</b><small>{String(c.hour).padStart(2, '0')}:{String(c.minute - (c.minute % 5)).padStart(2, '0')}, {c.day} {isPhone() || isShort() ? c.month.slice(0, 3) : c.month}</small>{owed(s) > 0 && <small class="owes">owes {money(owed(s))}</small>}</span></div>;
 }
 
-const Knob = ({ icon, label, on, badge, go }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void }) => <button class="knob" aria-pressed={on} title={label} aria-label={badge === '!' ? `${label}, needs attention` : badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
+/** When each button turned up, so that it makes an entrance then and at no other time. */
+const hidden = new Set<string>(), arrived = new Map<string, number>();
+function shown(part: GuidePart) {
+  if (!guideShows(st(), part)) { hidden.add(part); return false; }
+  if (hidden.delete(part)) arrived.set(part, performance.now());
+  return true;
+}
+const Knob = ({ icon, label, on, badge, go, right }: { icon: IconName; label: string; on?: boolean; badge?: number | string; go: () => void; /** Beyond the hammer, on a phone. */ right?: boolean }) => <button data-at={icon} class={`knob ${right ? 'right' : ''} ${pointsAt() === icon ? 'call' : ''} ${performance.now() - (arrived.get(icon) ?? -9999) < 900 ? 'new' : ''}`} aria-pressed={on} title={label} aria-label={badge === '!' ? `${label}, needs attention` : badge ? `${label}, ${badge} waiting` : label} onClick={go}><Icon of={icon} size={26} /><span>{label}</span>{badge ? <i class="badge">{badge}</i> : null}</button>;
 /** Everything that isn't on the map itself. */
 export function Knobs() {
   const s = useUi().game.state;
   return <div class="knobs" role="group" aria-label="Town">
-    <Knob icon="people" label="People" on={ui.board === 'people'} go={() => openBoard('people')} />
-    <Knob icon="trade" label="Trade" on={ui.board === 'trade'} badge={s.orders.filter((o) => !o.accepted).length} go={() => openBoard('trade')} />
-    <Knob icon="plans" label="Plans" badge={toChoose()} go={() => set({ dialog: 'plans' })} />
-    <Knob icon="bank" label="Bank" on={ui.board === 'bank'} badge={isBehind(s) ? '!' : 0} go={() => openBoard('bank')} />
+    {shown('people') && <Knob icon="people" label="People" on={ui.board === 'people'} go={() => openBoard('people')} />}
+    {shown('trade') && <Knob icon="trade" label="Trade" on={ui.board === 'trade'} badge={s.orders.filter((o) => !o.accepted).length} go={() => openBoard('trade')} />}
+    {shown('plans') && <Knob right icon="plans" label="Plans" badge={toChoose()} go={() => follow('plans', { dialog: 'plans' })} />}
+    {shown('bank') && <Knob right icon="bank" label="Bank" on={ui.board === 'bank'} badge={isBehind(s) ? '!' : 0} go={() => openBoard('bank')} />}
     {!isPhone() && <Knob icon="menu" label="Menu" go={() => set({ dialog: 'menu' })} />}
   </div>;
 }
@@ -91,7 +104,7 @@ export function Speeds() {
 
 /** Zooming, and a signpost to the other districts. */
 export function Compass() {
-  const s = useUi().game.state, mid = mapCentre(), here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id, far = s.districts.length > 1 || s.cash >= districtCost(s);
+  const s = useUi().game.state, mid = mapCentre(), here = districtAt(Math.floor(mid.x), Math.floor(mid.y))?.id, far = guideShows(s, 'land') && (s.districts.length > 1 || s.cash >= districtCost(s));
   const go = (d: (typeof DISTRICTS)[number]) => { if (districtState(s, d.id) !== 'open') set({ selection: { kind: 'district', id: d.id } }); set({ places: false }); lookAt({ x: (d.dc + 0.5) * COLS, y: (d.dr + 0.5) * ROWS }, true); };
   return <div class="compass">
     {ui.places && <div class="signpost" role="group" aria-label="Districts">{DISTRICTS.map((d) => { const state = districtState(s, d.id);
@@ -130,7 +143,7 @@ export function Bubbles() {
   const s = useUi().game.state;
   if (!isCalm()) return null;
   const pitch = s.ideas?.pitch, by = pitch && s.people[pitch.by], out = by?.at === null && by.doing !== 'drive' && !by.ride;
-  return <div class="bubbles">{pitch && out && <div key="pitch" class="bubble" ref={pin(() => { const p = ui.game.state.people[pitch.by]; return p?.at === null ? onScreen(p.pos, undefined, p.id) : null; }, putBubble)}><button onClick={() => set({ dialog: 'pitch' })}>I've got an idea!<i style={{ '--hue': '#c97a1e' }}><Icon of="idea" size={15} /></i></button></div>}{chatter(isPhone() ? 1 : 2).map(([key, q]) => { const a = answer(s, key), go = () => { const place = respond(key); if (place) openThing('structure', place.place, { act: place.act }); };
+  return <div class="bubbles">{pitch && out && <div key="pitch" class="bubble" ref={pin(() => { const p = ui.game.state.people[pitch.by]; return p?.at === null ? onScreen(p.pos, undefined, p.id) : null; }, putBubble)}><button onClick={() => set({ dialog: 'pitch' })}>I've got an idea!<i style={{ '--hue': '#c97a1e' }}><Icon of="idea" size={15} /></i></button></div>}{guideShows(s, 'extras') && chatter(isPhone() ? 1 : 2).map(([key, q]) => { const a = answer(s, key), go = () => { const place = respond(key); if (place) openThing('structure', place.place, { act: place.act }); };
     return <div key={key} class="bubble" ref={pin(() => { const p = ui.game.state.people[q.who]; return p?.at === null ? onScreen(p.pos, undefined, q.who) : null; }, putBubble)}><button onClick={go} title={a && 'card' in a ? `See the card for ${STRUCTURES[a.card].name}` : undefined}>{saying(s, key)}{a && 'card' in a && <i style={{ '--hue': DECKS[deckOf(a.card)].color }}><Icon of="hammer" size={13} /></i>}</button></div>; })}</div>;
 }
 

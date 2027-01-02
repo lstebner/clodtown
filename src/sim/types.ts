@@ -221,7 +221,7 @@ export interface GameState {
   combos: string[];
   buzz: Record<string, { text: string; n: number; mood: Mood }>;
   log: LogEntry[]; history: Day[];
-  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[] }; /** Fast buildings left. */ quick?: number; bank: Bank;
+  rating: number; visitorSat: number; /** Names for the roads: every street from north to south, then every avenue from west to east. */ streets: string[]; festivalUntil: number; /** A rave review brings extra visitors until then. */ reviewUntil?: number; brokeDays: number; /** Present while a new player is being shown around. */ guide?: { met: boolean; /** Steps the county has already paid towards. */ helped: string[]; /** Parts of the screen that have turned up, and 'steps' once those are done. */ seen?: string[]; /** Tips the player has had. */ told?: string[] }; /** Fast buildings left. */ quick?: number; bank: Bank;
   stats: { visitors: number; sales: number; exports: number; deliveries: number; built: number; harvests: number; upgrades: number; /** Cash in and out over the town's life. Loans and grants are not income. */ earned: number; spent: number; /** Items sent abroad. */ goods: number };
   /** The days those last figures are counted from. Later than 0 in towns that began before they existed. */
   counted: { cash: number; goods: number };
@@ -266,6 +266,8 @@ export type Command =
   | { type: 'paintAll'; id: number; /** Gives every other structure of this type the same colours. */ }
   | { type: 'renameTown'; name: string }
   | { type: 'meet'; person: number }
+  /** The player has read a tip. */
+  | { type: 'heardGuide'; id: string }
   | { type: 'endGuide' }
   | { type: 'assignJob'; person: number; job: number | null }
   | { type: 'evict'; person: number }

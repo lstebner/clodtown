@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { seedFrom, type Opening } from '../sim';
-import { canFill, hasUpdate, isFull, oneWindow, setFull, update } from './app';
+import { canFill, hasUpdate, isFull, setFull, update } from './app';
 import { GAME, STUDIO } from './brand';
 import { Cow } from './Cow';
 import { Icon, Pawn } from './icons';
@@ -11,7 +11,7 @@ import { forgetTown, freeSlot, keepTown, keptTowns, lastTown, readFile, saveFile
 import { isTouch, newTown, openTown, refresh, set, showBehind, ui, useUi } from './store';
 
 const FULL = 'Every lot is taken! Bulldoze a town to make room.';
-/** Offered one after another, so that two towns don't end up with the same name. */
+/** One is offered at random, leaving out any that a town already has. */
 const NAMES = ['Modtown', 'Foldham', 'Paperton', 'Creaseville', 'Cardiff Cut', 'Snipswich'];
 const DAY_MS = 864e5;
 /** When a town was last played, in the player's own days. */
@@ -94,7 +94,7 @@ export function TitleScreen() {
       <span data-to="new" class="wrap"><Strip row={1} first={!latest} kind={latest ? '' : 'big'} go={start}><b>New town</b></Strip></span>
       <span data-to="towns" class="wrap"><Strip row={2} go={() => (any ? to('towns') : file.current!.click())}><b>{any ? 'Load a town' : 'Import a town'}</b></Strip></span>
       {hasUpdate() && <Strip row={2.5} kind="small" go={update}><Icon of="star" size={20} /> New version's here. Grab it!</Strip>}
-      <div class="foot"><a class="strip small" href="./manual.html" target={oneWindow() ? undefined : '_blank'} rel="noopener" data-row={3} data-col={0}><Icon of="book" size={22} /> Manual</a>
+      <div class="foot"><a class="strip small" href="./manual.html" data-row={3} data-col={0}><Icon of="book" size={22} /> Manual</a>
         <span data-to="studio" class="wrap"><Strip row={3} col={1} kind="small" go={() => to('studio')}><Cow width={42} /> About {STUDIO.name}</Strip></span></div>
     </nav>}
     {view === 'menu' && canFill() && <button type="button" class="full" data-row={3} data-col={2} aria-label="Full screen" title="Full screen" aria-pressed={isFull()} onClick={() => setFull(!isFull())}><Icon of="full" size={22} /></button>}
@@ -141,7 +141,7 @@ function About({ back }: { back: () => void }) {
 const OPENINGS: [Opening, string, string][] = [['fresh', 'From scratch', 'Four founders and their tents'], ['settled', 'Head start', 'A farm and some apartments']];
 /** Naming a town, and choosing how it begins. */
 function Founding({ names, back, full }: { names: string[]; back: () => void; full: () => void }) {
-  const name = useRef<HTMLInputElement>(null), seed = useRef<HTMLInputElement>(null), [opening, setOpening] = useState<Opening>('fresh'), [idea] = useState(() => NAMES.find((n) => !names.includes(n)) ?? NAMES[0]);
+  const name = useRef<HTMLInputElement>(null), seed = useRef<HTMLInputElement>(null), [opening, setOpening] = useState<Opening>('fresh'), [idea] = useState(() => { const free = NAMES.filter((n) => !names.includes(n)); return free[Math.floor(Math.random() * free.length)]; });
   return <form class="choices founding" onSubmit={(e) => { e.preventDefault(); if (!newTown(name.current!.value, opening, seedFrom(seed.current!.value)) && !freeSlot()) full(); refresh(); }}>
     <h2>New town</h2>
     <label>Name<input ref={name} name="town" data-row={0} data-col={0} data-first defaultValue={idea} maxLength={24} autocomplete="off" /></label>

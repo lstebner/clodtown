@@ -2,8 +2,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CARD, MOD_NAMES, cashText, mod, modText, modWith, type CardDef, type ModKey, type Offer } from '../sim';
-import { canFill, isFull, oneWindow, setFull } from './app';
-import { isTouch, quitToTitle, send, set, setPortholes, toast, ui } from './store';
+import { canFill, isFull, setFull } from './app';
+import { isTouch, quitToTitle, readManual, send, set, setPortholes, toast, ui } from './store';
 import { LookChoice } from './Paper';
 import { History } from './History';
 import { Plans } from './Plans';
@@ -79,7 +79,7 @@ export function Dialog() {
     {ui.dialog === 'history' && <Wood icon="chart" title={`${s.town} so far`} close={close}><History /></Wood>}
     {ui.dialog === 'menu' && <Wood icon="menu" title="Town menu" close={close}>
       <div class="ways"><button onClick={() => leave(() => set({ dialog: 'history' }))}><Icon of="chart" size={26} />Stats and charts</button>
-        <a href="./manual.html" target={oneWindow() ? undefined : '_blank'} rel="noopener" onClick={rename}><Icon of="book" size={26} />Read the manual</a></div>
+        <a href="./manual.html" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); leave(readManual); }}><Icon of="book" size={26} />Read the manual</a></div>
       <label>Town name<input ref={name} defaultValue={s.town} maxLength={24} onChange={rename} /></label>
       <div class="switches">
         <Flick on={ui.fastNights} flip={(on) => set({ fastNights: on })}>Speed through quiet nights</Flick>

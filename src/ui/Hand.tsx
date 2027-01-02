@@ -1,9 +1,9 @@
 /** Building: a hand of cards fanned out over the map, the decks they come from, and the card being played. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { QUICK_BUILD_TIME, STRUCTURES, addressOf, appealAt, buildWait, cell, guideNow, quote, type StructureDef, type TransitKind } from '../sim';
+import { QUICK_BUILD_TIME, STRUCTURES, addressOf, appealAt, buildWait, cell, guideShows, quote, type StructureDef, type TransitKind } from '../sim';
 import { ART, RIDES, artFor } from './theme';
-import { DECKS, answer, cardsIn, deckOf, openDecks, type DeckId } from './decks';
-import { isPhone, isShort, isTouch, send, set, tap, toast, ui, useUi } from './store';
+import { DECKS, answer, cardsIn, deckOf, openDecks, wanted as wantedIn, type DeckId } from './decks';
+import { deal, isPhone, isShort, isTouch, send, set, tap, toast, ui, useUi } from './store';
 import { Picture } from './Paper';
 import { openLayer } from './Transit';
 import { Icon } from './icons';
@@ -16,24 +16,26 @@ const facts = (d: StructureDef) => [d.beds && plural(d.beds, 'bed'), d.rooms && 
 const buildTime = (d: StructureDef) => timeText(st().quick ? Math.min(d.build, QUICK_BUILD_TIME) : d.build);
 /** The block that was picked before the card, if that is how it went. */
 const chosenLot = () => { const q = ui.selection; return q?.kind === 'lot' && st().owned[cell(q.c, q.r)] ? q : null; };
-const wanted = () => { const q = guideNow(st()); return q?.state === 'todo' ? q.def : undefined; };
+const wanted = () => wantedIn(st());
 
 /** The big yellow button. It gets the cards out, and puts them away. */
 export function Hammer() {
-  const s = useUi().game.state, out = !!ui.hand;
+  const out = !!useUi().hand;
   const go = () => {
     if (out) return set({ hand: null, selection: null, raised: null });
-    const next = wanted(), decks = openDecks(s);
-    set(next ? { hand: deckOf(next), raised: next } : { hand: decks.includes(ui.deck) ? ui.deck : decks[0] });
+    set(deal());
   };
-  return <button class={`hammer ${out ? 'out' : ''} ${wanted() && !out ? 'call' : ''}`} aria-expanded={out} aria-label={out ? 'Put the cards away' : 'Build'} title={out ? 'Put the cards away' : 'Build (B)'} onClick={go}><Icon of={out ? 'close' : 'hammer'} size={isPhone() || isShort() ? 38 : 48} /></button>;
+  return <button data-at="build" class={`hammer ${out ? 'out' : ''} ${wanted() && !out ? 'call' : ''}`} aria-expanded={out} aria-label={out ? 'Put the cards away' : 'Build'} title={out ? 'Put the cards away' : 'Build (B)'} onClick={go}><Icon of={out ? 'close' : 'hammer'} size={isPhone() || isShort() ? 38 : 48} /></button>;
 }
 
 function What({ def, lot }: { def: string | null; lot: ReturnType<typeof chosenLot> }) {
-  const s = st(), d = def ? STRUCTURES[def] : null;
+  const s = st(), d = def ? STRUCTURES[def] : null, next = wanted();
+  if (!d && next && deckOf(next) !== ui.hand) return <div class="what idle"><p class="do">The {STRUCTURES[next].name} card is under {DECKS[deckOf(next)].label}.</p></div>;
   if (!d) return <div class="what idle"><p>{lot ? `What should go on ${addressOf(s, lot)}?` : 'Pick a card, any card!'} {crewText()}</p></div>;
   const q = quote(s, d.id), only = buildWait(s, d.id), short = Math.ceil(q.cost - s.cash);
-  return <div class="what" role="status"><p><b>{d.name}.</b> {d.blurb}</p><p class="hint">{facts(d)}{facts(d) ? '. ' : ''}{only ?? `${lumberText(q)}, ${buildTime(d)} to build.`}</p>{!only && short > 0 && <p class="short">Just {money(short)} short!</p>}</div>;
+  const asked = next === d.id && !only && short <= 0;
+  // The rest is on the next card, while choosing a block. One thing at a time.
+  return <div class="what" role="status">{asked && <p class="do">{lot ? `${tap()} the card to build it here!` : `${tap()} this card to pick it up!`}</p>}<p><b>{d.name}.</b> {d.blurb}</p>{(!asked || lot) && <p class="hint">{facts(d)}{facts(d) ? '. ' : ''}{only ?? `${lumberText(q)}, ${buildTime(d)} to build.`}</p>}{!only && short > 0 && <p class="short">Just {money(short)} short!</p>}</div>;
 }
 
 export function Hand() {
@@ -65,7 +67,7 @@ export function Hand() {
       {rides.map((k: TransitKind, j) => <button key={k} class="bcard" style={{ ...pose(cards.length + j), '--i': String(cards.length + j) }} onClick={() => openLayer(k)}><span class="front"><span class="pic-box"><Picture def={k}><pre aria-hidden="true">{ART[k]}</pre></Picture></span><b>{RIDES[k]}</b><small>{plural(s.transit!.lines.filter((l) => l.kind === k).length, 'line')}</small></span><Coin>Map</Coin></button>)}
       {locked > 0 && <button class="bcard blue" style={{ ...pose(n - 1), '--i': String(n - 1) }} onClick={() => set({ dialog: 'plans' })}><span class="front"><Icon of="plans" size={40} /><b>{locked} more</b><small>in the blueprints</small></span></button>}
     </div>
-    <div class={`decks n${decks.length}`} role="group" aria-label="Decks">{decks.map((id: DeckId) => <button key={id} aria-pressed={deck === id} style={{ '--hue': DECKS[id].color }} onClick={() => set({ hand: id, selection: lot })}>{DECKS[id].label}{next && deckOf(next) === id && <i class="next dot" />}</button>)}</div>
+    {decks.length > 1 && <div class={`decks n${decks.length}`} role="group" aria-label="Decks">{decks.map((id: DeckId) => <button key={id} data-at={`deck-${id}`} class={next && deckOf(next) === id && deck !== id ? 'call' : ''} aria-pressed={deck === id} style={{ '--hue': DECKS[id].color }} onClick={() => set({ ...deal(id), selection: lot })}>{DECKS[id].label}{next && deckOf(next) === id && <i class="next dot" />}</button>)}</div>}
   </div>;
 }
 
@@ -76,9 +78,9 @@ export function Placing() {
   return <div class="playing" role="status" style={{ '--hue': DECKS[deckOf(def.id)].color, '--tint': DECKS[deckOf(def.id)].tint }}>
     <span class="pic-box"><Picture def={def.id}><pre aria-hidden="true">{artFor(def.id) ?? FIELD}</pre></Picture><Coin>{money(q.cost)}</Coin></span>
     <div><p><b>{def.name}</b><Close label="Cancel" go={() => set({ placing: null })} /></p>
-      <p class="do">{at ? `${addressOf(s, at)}, looks ${looks > 0 ? '+' : ''}${looks}` : `Where should it go? ${tap()} an empty block.`}</p>
+      <p class="do">{at ? `${addressOf(s, at)}${guideShows(s, 'extras') ? `, looks ${looks > 0 ? '+' : ''}${looks}` : ''}` : `Where should it go? ${tap()} an empty block.`}</p>
       <p class="hint">{facts(def)}{facts(def) ? '. ' : ''}{lumberText(q)}, {buildTime(def)} to build.</p>
-      {at ? <button class="main" onClick={build}>Build it! {money(q.cost)}</button> : <LumberChoice />}</div>
+      {at ? <button class="main" onClick={build}>Build it! {money(q.cost)}</button> : guideShows(s, 'extras') && <LumberChoice />}</div>
   </div>;
 }
 

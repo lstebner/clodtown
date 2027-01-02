@@ -1,7 +1,7 @@
 /** The papercraft map: loads the 3D scene, and turns fingers, mouse and keys into moves and choices. */
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
+import { WORLD, cornerName, crowds, stopPrice, stopWait, footfall, COLS, DISTRICTS, ROWS, addressOf, appealAt, canBuyLand, guideShows, cellPos, clamp, comboOf, districtAt, index, isOpen, clearCost, landCost, wildAt, townBounds, statusOf, topLevel, type Coat, type Person, type Point, type Structure } from '../sim';
 import { busyness, districtSign } from './theme';
 import { PITCH, SIZE, TILT, TURN } from './paper-size';
 import type { Hit, Lens, PaperScene } from './paper-scene';
@@ -139,17 +139,18 @@ function Tags({ hover }: { hover: Hit }) {
       <b>{x.name}{x.level > 1 && <i>{top ? ' ★' : ` ${x.level}`}</i>}</b><span>{far && loud && !on && !over ? '!' : st.short}</span>{comboOf(s, x) && (on || over) && <small>{comboOf(s, x)}</small>}
     </button>);
   }
+  const land = guideShows(s, 'land'), extras = guideShows(s, 'extras');
   s.owned.forEach((own, i) => {
     const { c, r } = cellPos(i);
     if (!seen(c, r) || !isOpen(s, c, r) || index(s).grid.has(i) || (!own && !canBuyLand(s, c, r) && !wildAt(s, c, r))) return;
-    const wild = wildAt(s, c, r), looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (ui.placing ? `looks ${looks > 0 ? '+' : ''}${looks}` : 'Build here') : `$${(wild ? clearCost(s, c, r) : landCost(s)).toLocaleString('en-US')}`;
-    out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : 0.3, (r + 0.5) * PITCH + 1])}
+    const wild = wildAt(s, c, r), looks = Math.round(appealAt(s, c, r)), over = hover?.kind === 'lot' && hover.c === c && hover.r === r, text = own ? (!ui.placing ? 'Build here' : extras ? `looks ${looks > 0 ? '+' : ''}${looks}` : '+') : `$${(wild ? clearCost(s, c, r) : landCost(s)).toLocaleString('en-US')}`;
+    out.push(<button key={`l${i}`} class={`tag plot ${own ? '' : 'forest'} ${(own ? ui.placing : land && !ui.placing && !wild) && !far ? 'loud' : ''} ${over ? 'open' : ''}`} ref={pin(() => [(c + 0.5) * PITCH, wild?.kind === 'mountain' ? 4 : 0.3, (r + 0.5) * PITCH + 1])}
       aria-label={own ? `Empty block at ${addressOf(s, { c, r })}` : `${wild?.name ?? 'Forest'} at ${addressOf(s, { c, r })}, ${text} to ${wild ? 'clear' : 'develop'}`} onClick={() => pickLot(c, r)}>{wild && <b>{wild.name}</b>}<span>{text}</span></button>);
   });
   for (const d of DISTRICTS) {
     const c = d.dc * COLS, r = d.dr * ROWS;
     if (s.districts.includes(d.id)) continue;
-    out.push(<button key={d.id} class="tag land loud" ref={pin(() => [(c + COLS / 2) * PITCH, 3, (r + ROWS / 2) * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtSign(s, d.id)}</span></button>);
+    out.push(<button key={d.id} class={`tag land ${land ? 'loud' : ''}`} ref={pin(() => [(c + COLS / 2) * PITCH, 3, (r + ROWS / 2) * PITCH])} onClick={() => set({ selection: { kind: 'district', id: d.id }, placing: null })}><b>{d.name}</b><span>{districtSign(s, d.id)}</span></button>);
   }
   for (const p of index(s).people) if (p.at === null && (p.star || p.critic || (sel?.kind === 'person' && sel.id === p.id)) && p.doing !== 'drive' && seen(p.pos.x - 0.5, p.pos.y - 0.5)) {
     const id = p.id;

@@ -25,4 +25,4 @@ export {
 } from './util';
 export { viewAt, wildAt } from './wild';
 export { isCamp } from './camp';
-export { guideNow, guideSteps, type GuideStep } from './guide';
+export { guideDefs, guideNow, guideShows, guideSteps, type GuidePart, type GuideStep } from './guide';

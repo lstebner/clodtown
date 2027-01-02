@@ -1,20 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, Game, createState } from '../src/sim';
-import { DECK_IDS, answer, cardsIn, deckOf, openDecks, saying } from '../src/ui/decks';
+import { DECK_IDS, answer, cardsIn, deckOf, leadsTo, openDecks, saying } from '../src/ui/decks';
 import { botTurn } from '../scripts/bot';
 
 describe('the hand of cards', () => {
   it('deals every structure once', () => {
-    const s = createState(1); s.unlocked = STRUCTURE_LIST.map((d) => d.id);
+    const s = createState(1); s.guide = undefined; s.unlocked = STRUCTURE_LIST.map((d) => d.id);
     expect(DECK_IDS.flatMap((id) => cardsIn(s, id).cards.map((d) => d.id)).sort()).toEqual(STRUCTURE_LIST.map((d) => d.id).sort());
     // The last deck waits for the residents to come up with something.
     expect(openDecks(s)).toEqual(DECK_IDS.filter((id) => id !== 'ideas'));
   });
   it('counts what is still in the blueprints, and hides decks with nothing in them', () => {
-    const s = createState(1); s.unlocked = ['apartment', 'house'];
+    const s = createState(1); s.guide = undefined; s.unlocked = ['apartment', 'house'];
     expect(openDecks(s)).toEqual(['homes']);
     expect(cardsIn(s, 'homes').cards.map((d) => d.id)).toEqual(['house', 'apartment']);
     expect(cardsIn(s, 'homes').locked).toBe(STRUCTURE_LIST.filter((d) => deckOf(d.id) === 'homes').length - 2);
+  });
+});
+
+describe("the guide's spotlight", () => {
+  it('leads to the hammer, then the deck, and then leaves the card to the player', () => {
+    const s = createState(1, '', 'fresh');
+    expect(leadsTo(s, null)?.at).toBe('build'); expect(leadsTo(s, 'farms')?.at).toBe('deck-homes'); expect(leadsTo(s, 'homes')).toBeNull();
+  });
+  it('leads to the bank when a step needs a loan', () => {
+    const s = createState(1, '', 'fresh'); s.cash = 100;
+    expect(leadsTo(s, null)?.at).toBe('bank');
+  });
+  it('leads to whatever a tip is about', () => {
+    const s = createState(1, '', 'fresh'); s.guide = { met: true, helped: [], seen: ['steps'], told: [] };
+    const at = () => leadsTo(s, null)?.at;
+    expect(at()).toBeUndefined();
+    s.level = 2; s.stats.harvests = s.stats.sales = 1; s.guide.told = ['pack', 'harvest', 'sale']; s.blueprints = 1; expect(at()).toBe('plans');
+    s.guide.told.push('plan'); expect(at()).toBe('town');
+    s.guide.told = ['plan', 'pack', 'sale']; expect(at()).toBe('trade');
   });
 });
 

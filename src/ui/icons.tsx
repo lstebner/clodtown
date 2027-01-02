@@ -37,6 +37,7 @@ const PATHS = {
   export: 'M17 3h6v14h7L20 28 10 17h7zM4 25h6v6h20v-6h6v12H4z',
   import: 'M20 3l10 11h-7v14h-6V14h-7zM4 25h6v6h20v-6h6v12H4z',
   chart: 'M4 22h8v14H4zM16 12h8v24h-8zM28 4h8v32h-8z',
+  tab: 'M22 3h15v15l-5-5-12 12-5-5L27 8zM3 9h13v6H9v16h16v-7h6v13H3z',
   book: 'M4 6c6-2 12-1 15 2v27c-4-3-9-4-15-2zM36 6c-6-2-12-1-15 2v27c4-3 9-4 15-2z',
   star: 'M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z',
 } as const;

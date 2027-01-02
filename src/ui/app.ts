@@ -33,8 +33,19 @@ export function fillAgain() {
   if (canFill() && !isFull() && (want ? want === 'on' : windowed())) void fill(true);
 }
 
-/** An app on a phone or tablet has one window and no back button, so the manual takes the game's place and needs a way back. */
+/** An app on a phone or tablet has one window, so nothing can be put beside the game. */
 export const oneWindow = () => installed() && matchMedia('(pointer: coarse)').matches;
+const MANUAL = 'modtown-manual', RETURN = 'modtown-return';
+/** The manual takes the game's place, unless it has been given a tab of its own. That tab keeps its name through a reload. */
+export const inOwnTab = () => window.name === MANUAL;
+/** Opens the manual beside the game, at the page the address names. False if the browser wouldn't. */
+export function openBeside(hash = '') { const w = window.open(`./manual.html${hash}`, MANUAL); w?.focus(); return !!w; }
+/** Notes which town was put down to read the manual, so that coming back carries straight on with it. */
+export const comeBackTo = (slot: number) => { try { sessionStorage.setItem(RETURN, String(slot)); } catch { /* the title screen it is, then */ } };
+/** That town, once. */
+export function cameBackTo() {
+  try { const n = Number(sessionStorage.getItem(RETURN)); sessionStorage.removeItem(RETURN); return n || null; } catch { return null; }
+}
 
 let fresh: ServiceWorker | null = null;
 /** A newer version has been fetched, and is waiting to be used. */

@@ -1,5 +1,5 @@
 /** Which deck each building's card is in, and which card answers what people are saying. */
-import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, index, isBuilt, quote, theName, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
+import { PLANS, STRUCTURES, STRUCTURE_LIST, TAG_NAMES, guideDefs, guideNow, guideShows, index, isBuilt, quote, theName, type GameState, type StructureDef, type Tag, type TransitKind } from '../sim';
 
 /** The dark colour is behind white writing. The pale one is behind the picture. */
 export const DECKS = {
@@ -31,9 +31,28 @@ const dreamt = (s: GameState) => s.unlocked.map((d) => STRUCTURES[d]).filter((d)
 /** The cards in a deck that the town can build from, cheapest first, and how many more there are to unlock. */
 export function cardsIn(s: GameState, deck: DeckId): { cards: StructureDef[]; locked: number } {
   const all = [...STRUCTURE_LIST, ...dreamt(s)].filter((d) => deckOf(d.id) === deck), cards = all.filter((d) => s.unlocked.includes(d.id));
-  return { cards: cards.sort((a, b) => a.cost - b.cost), locked: all.length - cards.length };
+  return { cards: cards.sort((a, b) => a.cost - b.cost), locked: guideShows(s, 'plans') ? all.length - cards.length : 0 };
 }
-export const openDecks = (s: GameState) => DECK_IDS.filter((id) => s.unlocked.some((d) => STRUCTURES[d] && deckOf(d) === id) || (id === 'services' && !!s.transit?.open.length));
+/** The building the guide is asking for. */
+export const wanted = (s: GameState) => { const q = guideNow(s); return q?.state === 'todo' ? q.def : undefined; };
+/** What the guide's spotlight falls on, by its `data-at`, and what to say about it. */
+export interface Lead { at: string; say: string }
+const BANK = { at: 'bank', say: 'The bank is over here.' }, TRADE = { at: 'trade', say: 'Trade is over here.' }, CARDS = { at: 'cards', say: "Here's your pack. Rip it open!" };
+const LEADS: Record<string, Lead> = {
+  meet: { at: 'people', say: 'Everyone in town is in here.' }, pack: CARDS, open: CARDS, plan: { at: 'plans', say: 'Your blueprints are in here.' },
+  harvest: TRADE, order: TRADE, loan: BANK, bye: { at: 'town', say: 'Press the sign to see your goals.' },
+};
+/** Where the player has to go for what the guide is asking. It only ever points, so that they learn the way. */
+export function leadsTo(s: GameState, hand: DeckId | null): Lead | null {
+  const q = guideNow(s);
+  if (!q || q.state === 'wait') return null;
+  if (q.short) return q.loan ? BANK : null;
+  if (!q.def) return LEADS[q.id] ?? null;
+  const deck = deckOf(q.def);
+  return !hand ? { at: 'build', say: 'Everything you can build is in here.' } : hand !== deck ? { at: `deck-${deck}`, say: `Now look under ${DECKS[deck].label}.` } : null;
+}
+/** A new town only gets the decks the guide has come to. */
+export const openDecks = (s: GameState) => DECK_IDS.filter((id) => guideDefs(s)?.some((d) => deckOf(d) === id) ?? true).filter((id) => s.unlocked.some((d) => STRUCTURES[d] && deckOf(d) === id) || (id === 'services' && !!s.transit?.open.length));
 
 /** What a speech bubble leads to: a card, the blueprint it needs, a building, or the bus or subway map. */
 export type Answer = { card: string } | { plan: string } | { place: number; act: 'look' | 'price' | 'grow' } | { transit: TransitKind; line?: number } | null;
