@@ -42,7 +42,7 @@ Contents: [Pillars](#pillars) · [Words](#words) · [The loop](#the-loop) · [Ti
    can hold something up needs a status message to go with it.
 
 Look: **a papercraft model of a town,** in 3D, standing on a cutting mat. Buildings are folded card with pale edges.
-People, trees and signs are flat cut-outs with a white border. Everything around it is
+People, trees, signs and the Rainbow Cow are flat cut-outs with a white border. Everything around it is
 a toy or a game piece: a hand of cards, wooden figures, coins, a noticeboard, brass portholes. Only the town's
 name is on a highway sign. The original look, CSS boxes with a little ASCII art, is still there as the classic map.
 
@@ -550,7 +550,7 @@ one tick must count them live.
 | `Map.tsx` | The whole classic map, and zooming and finding places on either map |
 | `Paper.tsx` | The papercraft map: loading it, fingers, mouse and keys, tags |
 | `paper-scene.ts` | The 3D scene: ground, buildings, everything that moves, light, weather, camera, blimp, portholes, pictures for the cards |
-| `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and the Rainbow Cow, and what a two-in-one place wears on its roof |
+| `paper-models.ts` | A recipe for each building, field, site, vehicle and invention, and what a two-in-one place wears on its roof |
 | `paper-land.ts` | Lakes and mountains, folded to fit whichever blocks they cover |
 | `paper-kit.ts` | Tools for folding card, the sheet of cut-outs, and the materials |
 | `paper-size.ts` | Sizes and camera limits, apart so that using them doesn't load the 3D library |
@@ -579,7 +579,7 @@ are eased between ticks. A test runs a full six-district city and checks that th
   quality by itself, a step at a time.
 - Portholes are drawn one a frame, in a corner of the same canvas, and copied out before the main picture is drawn over
   them. They come round less often on a device that can't keep up.
-- People and trees are flat, so the camera can only turn and tilt so far.
+- People, trees and the Rainbow Cow are flat, so the camera can only turn and tilt so far. Her cut-out is the same drawing as the logo (`Cow.tsx`).
 - Where a train or plane is follows from the time of day alone (`lineSpot` in `theme.ts`), so nothing about it is saved.
   Planes come and go over the street, to stay clear of the buildings next door.
 

@@ -2,7 +2,7 @@
     A block's middle is 0,0 and its street is at +z. Keep models within 3.1 of the middle, so the pavement stays clear. */
 import * as T from 'three';
 import { STRUCTURES, partsOf, type Farm, type Good, type TransitKind, type VehicleKind } from '../sim';
-import { GOOD_COLOR, RAINBOW } from './theme';
+import { GOOD_COLOR } from './theme';
 import { MARK, Model, PAPER as C, tint, twistColour, type SignName } from './paper-kit';
 import { VESSEL, mixOf, type Vessel } from './vessels';
 
@@ -602,34 +602,6 @@ export function foldVehicle(m: Model, kind: VehicleKind | 'train' | 'plane' | 'k
   return m;
 }
 /** A town bus or a subway train, in the colour of its line. */
-/** Where the cow's legs and head join her body, from her feet and facing z. Each leg: across, along, colour. */
-export const COW = { hip: 0.72, legs: [[-0.3, 0.62, RAINBOW.indigo], [0.3, 0.62, RAINBOW.violet], [-0.3, -0.78, RAINBOW.orange], [0.3, -0.78, RAINBOW.orange]] as [number, number, string][], neck: [1.55, 1.0] as [number, number] };
-/** The Rainbow Cow's body, striped from tail to shoulder. Her head and legs are folded apart, so that they can move. */
-export function foldCow(m: Model) {
-  const R = RAINBOW, strips: [number, number, string][] = [[-1.15, 0.5, R.orange], [-0.65, 0.5, R.yellow], [-0.15, 0.45, R.green], [0.3, 0.4, R.cyan], [0.7, 0.3, R.blue]];
-  for (const [z, d, c] of strips) m.box(0, 0.62, z + d / 2, 1, 1, d, c);
-  // A white card at each end shows round the edge, like the border on a cut-out.
-  for (const z of [-1.16, 1.01]) m.box(0, 0.57, z, 1.1, 1.1, 0.05, R.paper, { plain: true });
-  // Patches are glued on, and two of them fold over her back.
-  m.box(-0.14, 1.2, -0.98, 0.78, 0.45, 0.3, R.black, { plain: true }).box(0.2, 1.3, 0.5, 0.66, 0.35, 0.36, R.black, { plain: true });
-  for (const x of [-0.5, 0.5]) m.cyl(x, 0.79, 0.12, 0.33, 0.33, 0.06, R.black, { rz: HALF, seg: 10 });
-  m.box(0, 0.5, -0.55, 0.36, 0.16, 0.34, R.pink, { plain: true });
-  return m.box(0, 0.75, -1.24, 0.08, 0.75, 0.08, R.black, { plain: true, rx: 0.16 }).box(0, 0.58, -1.3, 0.16, 0.16, 0.16, R.yellow, { plain: true }).box(0, 0.44, -1.31, 0.16, 0.15, 0.16, R.cyan, { plain: true });
-}
-/** One leg, hanging from the hip. */
-export const foldCowLeg = (m: Model, colour: string) => m.box(0, -0.5, 0, 0.27, 0.6, 0.27, colour, { plain: true }).box(0, -0.7, 0, 0.3, 0.2, 0.3, RAINBOW.black, { plain: true });
-/** Her head, from where it joins the neck. */
-export function foldCowHead(m: Model) {
-  const R = RAINBOW;
-  // The stripes run down her face too.
-  [R.orange, R.yellow, R.green, R.cyan, R.blue].forEach((c, i) => m.box((i - 2) * 0.2, -0.42, 0.3, 0.2, 0.95, 0.6, c, { plain: true }));
-  m.box(0, -0.48, 0.55, 1.12, 1.07, 0.06, R.paper, { plain: true }).box(0, -0.52, 0.66, 1.06, 0.45, 0.3, R.pink);
-  for (const x of [-1, 1]) m.box(x * 0.66, 0.3, 0.2, 0.42, 0.24, 0.14, R.black, { plain: true, rz: x * 0.3 })
-    .box(x * 0.25, 0.02, 0.61, 0.34, 0.42, 0.04, R.black, { plain: true }).box(x * 0.25, 0.07, 0.63, 0.23, 0.32, 0.04, R.paper, { plain: true }).box(x * 0.25, 0.08, 0.65, 0.1, 0.2, 0.04, R.black, { plain: true })
-    .box(x * 0.2, -0.26, 0.82, 0.13, 0.12, 0.03, R.black, { plain: true });
-  return m.box(0, -0.44, 0.82, 0.36, 0.05, 0.03, R.black, { plain: true });
-}
-
 export function foldCar(m: Model, kind: TransitKind, colour: string) {
   const wheels = (...z: number[]) => { for (const q of z) for (const x of [-0.5, 0.5]) m.cyl(x, 0.02, q, 0.24, 0.24, 0.16, C.dark, { rz: HALF, seg: 9 }); }, windows = (z: number[], y: number, w: number) => { for (const q of z) for (const x of [1, -1]) m.win(x * 0.56, y, q, w, 0.46, x * HALF, { lit: true, bars: false }); };
   if (kind === 'bus') {

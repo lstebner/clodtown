@@ -11,7 +11,7 @@ import { STAR_ROW, LAMP, MARK, Model, PAPER as C, dice, makeMaterials, uniforms,
 import { foldLake, foldMountain } from './paper-land';
 import { PITCH, SIZE, TILT } from './paper-size';
 import { pride } from './vessels';
-import { COW, KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldCow, foldCowHead, foldCowLeg, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
+import { KART, OPEN_AIR, POST, TURBINES, foldBlimp, foldBulb, foldCar, foldDish, foldPost, foldStop, foldField, foldRotor, foldSite, foldStructure, foldVehicle, rowsOf } from './paper-models';
 
 const FOV = 26, HALF_TAN = Math.tan((FOV * Math.PI) / 360);
 const GRASS = { spring: '#a9cf78', summer: '#b3cc72', autumn: '#cdb873', winter: '#d5dfd2' }, WILD = { spring: '#94bf74', summer: '#9aba6b', autumn: '#c6a565', winter: '#cad7cf' }, DEEP = { spring: '#7aa963', summer: '#80a45b', autumn: '#ad8b50', winter: '#b7c7bf' };
@@ -35,7 +35,7 @@ type Dye = { wall?: string; trim?: string; burnt?: boolean };
 const dyeOf = (coat?: Coat): Dye => ({ wall: coat?.wall && PAINT[coat.wall], trim: coat?.trim && PAINT[coat.trim] });
 const coatKey = (coat?: Coat) => (coat ? `~${coat.wall ?? ''}~${coat.trim ?? ''}` : '');
 interface Entry { x: Structure; key: string; /** The folded model it uses. */ model: string; group: T.Group; body: T.Mesh | null; top: number; box: T.Box3; /** 0 folded flat to 1 standing. */ up: number; speed: number; site: boolean; flames: T.Mesh[]; /** Smoke and embers, each rising from a point on the building. */ fx: { mesh: T.Mesh; x: number; y: number; z: number; smoke: boolean }[]; glow?: T.Mesh; /** Over the roof while somebody inside is working on an idea. */ bulb?: T.Mesh }
-interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string }
+interface Mover { x: number; z: number; turn: number; seen: number; seenAt?: number; mesh?: T.Mesh; key?: string; /** Which way a cut-out faces: 1 as drawn, -1 mirrored, and between the two while it flips over. */ flip?: number }
 const KART_PAINT = [C.red, C.yellow, C.teal, C.blue, C.orange];
 /** Alike buildings differ a little. A fairground changes with whatever fair is on. */
 const variantOf = (s: GameState, x: Structure) => (x.def === 'wind' ? 3 : x.def !== 'fairground' ? x.id % 3 : fairOn(s.time) ? 1 + SEASONS.indexOf(seasonOf(s.time)) : 0);
@@ -627,19 +627,15 @@ export class PaperScene {
       m.position.set(q.x, c.kind === 'balloon' ? 11 + Math.sin(now * 0.0007) * 0.7 : 0.03, q.z);
     }
   }
-  /** The Rainbow Cow plods along, and looks round at whoever is watching. */
+  /** The Rainbow Cow is a cut-out like the people. She plods along, and flips over like a page when she turns back the other way. */
   private drawCow(c: Scene, ease: number, now: number) {
     const q = this.mover(`s${c.id}`); this.travel(q, c.pos, c.trip, 0.9, ease);
-    if (!q.mesh) {
-      q.mesh = this.mesh(this.fold('cow', foldCow).card, this.m.lit, this.scene)!;
-      const head = this.mesh(this.fold('cow-head', foldCowHead).card, this.m.lit, q.mesh)!; head.position.set(0, ...COW.neck);
-      for (const [x, z, colour] of COW.legs) this.mesh(this.fold(`cow-leg${colour}`, (m) => foldCowLeg(m, colour)).card, this.m.lit, q.mesh)!.position.set(x, COW.hip, z);
-    }
-    const m = q.mesh, [head, ...legs] = m.children, step = isPaused() ? 0 : Math.sin(now * 0.006), look = Math.atan2(Math.sin(this.view.turn - q.turn), Math.cos(this.view.turn - q.turn));
-    m.position.set(q.x, 0.02 + Math.abs(step) * 0.05, q.z); m.rotation.set(0, q.turn, step * 0.025, 'YXZ'); m.scale.setScalar(Math.max(1.25, 150 / this.view.unit));
-    head.rotation.set(step * 0.04, Math.max(-1.1, Math.min(1.1, look)), 0, 'YXZ');
-    // Opposite corners step together.
-    legs.forEach((leg, i) => { leg.rotation.x = step * (i === 0 || i === 3 ? 0.4 : -0.4); });
+    q.mesh ??= this.mesh(this.fold('cow', (m) => m.cut('cow', 0, 0, 0, 1.7)).cut, this.m.cut, this.scene)!;
+    // She is drawn facing right. Walking straight towards the camera or away from it, she stays as she was.
+    const right = Math.sin(q.turn - this.view.turn), way = Math.abs(right) > 0.15 ? Math.sign(right) : Math.sign(q.flip ?? 1), step = isPaused() ? 0 : Math.sin(now * 0.005), size = Math.max(1.25, 150 / this.view.unit);
+    q.flip = q.flip === undefined ? way : q.flip + (way - q.flip) * ease;
+    q.mesh.position.set(q.x, 0.03 + Math.abs(step) * 0.08, q.z); q.mesh.rotation.set(-0.3, this.view.turn, step * 0.045, 'YXZ');
+    q.mesh.scale.set(size * (Math.abs(q.flip) < 0.05 ? 0.05 * way : q.flip), size, size);
   }
   private highlight(s: GameState) {
     const at = (m: T.Mesh, c: number, r: number, w = 1, h = 1) => { m.visible = true; m.position.set((c + w / 2) * PITCH, 0, (r + h / 2) * PITCH); m.scale.set((w * PITCH - 2.1) / 7.9, 1, (h * PITCH - 2.1) / 7.9); };

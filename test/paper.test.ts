@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CARDS, STRUCTURE_LIST, type Farm, type Good } from '../src/sim';
 import { Model, dice, type Sheet } from '../src/ui/paper-kit';
 import { paintable } from '../src/ui/theme';
-import { foldCow, foldCowHead, foldCowLeg, foldField, foldSite, foldStructure, foldVehicle, hasRecipe, rowsOf } from '../src/ui/paper-models';
+import { foldField, foldSite, foldStructure, foldVehicle, hasRecipe, rowsOf } from '../src/ui/paper-models';
 
 // Drawing the real sheet of cut-outs needs a browser. Here every cut-out is a plain square.
 const square = { u: 0, v: 0, w: 0.1, h: 0.1, ratio: 1 };
@@ -54,7 +54,6 @@ describe('papercraft', () => {
   it('folds building sites and vehicles', () => {
     for (const stage of ['waiting', 'ready', 'working'] as const) check(stage, fold((m) => foldSite(m, stage, 6)));
     for (const kind of ['truck', 'garbage', 'fire', 'bus', 'train', 'plane', 'kart'] as const) check(kind, fold((m) => foldVehicle(m, kind)));
-    check('cow', fold(foldCow)); check('cow head', fold(foldCowHead)); check('cow leg', fold((m) => foldCowLeg(m, '#ffffff')));
   });
 });
 
